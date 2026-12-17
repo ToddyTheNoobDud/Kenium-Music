@@ -1,8 +1,7 @@
 import type { Database, SQLQueryBindings, Statement } from 'bun:sqlite'
 
 type JsonPrimitive = string | number | boolean | null
-export type JsonValue =
-  JsonPrimitive | JsonValue[] | { [key: string]: JsonValue }
+type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue }
 
 type QueryOps = Partial<{
   $ne: JsonPrimitive

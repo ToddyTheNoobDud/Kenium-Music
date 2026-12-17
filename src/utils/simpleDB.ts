@@ -6,7 +6,7 @@ import {
   SQLiteCollection
 } from './storage/collection.ts'
 
-export { generateSortableId, type JsonValue } from './storage/collection.ts'
+export { generateSortableId } from './storage/collection.ts'
 
 interface SimpleDBOptions {
   dbPath?: string

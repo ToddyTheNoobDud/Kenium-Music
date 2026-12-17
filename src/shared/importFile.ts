@@ -1,5 +1,5 @@
-export const IMPORT_FILE_MAX_BYTES = 1024 * 1024
-export const IMPORT_FILE_TIMEOUT_MS = 10_000
+const IMPORT_FILE_MAX_BYTES = 1024 * 1024
+const IMPORT_FILE_TIMEOUT_MS = 10_000
 
 export class ImportFileError extends Error {
   constructor(message: string) {

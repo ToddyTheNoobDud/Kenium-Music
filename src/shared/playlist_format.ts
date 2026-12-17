@@ -416,7 +416,7 @@ export function buildTrackResolveQueries(track: PlaylistFileTrack): string[] {
   return [...queries]
 }
 
-export function playlistTracksToCsv(
+function playlistTracksToCsv(
   playlistName: string,
   tracks: PlaylistFileTrack[]
 ): string {

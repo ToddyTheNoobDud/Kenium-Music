@@ -3,7 +3,7 @@ export const BRACKET_JUNK =
 
 export const norm = (value: string) => value.replace(/\s+/g, ' ').trim()
 
-export const stripDiacritics = (value: string) =>
+const stripDiacritics = (value: string) =>
   value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
 
 export const safeText = (value: unknown) =>

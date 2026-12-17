@@ -1,7 +1,7 @@
 import type { ConnectionOptions, PlayOptions } from 'aqualink'
 import type { GuildMember, User } from 'seyfert'
 
-export type MaybePromise<T> = T | Promise<T>
+type MaybePromise<T> = T | Promise<T>
 
 export type DeferReplyOptionsLike = boolean | number | { flags?: number }
 
@@ -25,7 +25,7 @@ export interface QueueLike<T = TrackLike> {
   toArray(): T[]
 }
 
-export interface TrackInfoLike {
+interface TrackInfoLike {
   title?: string
   author?: string
   length?: number

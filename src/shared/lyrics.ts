@@ -149,7 +149,7 @@ export const buildLyricsQueryFromHints = (
   hints: LyricsSearchHints | undefined
 ): string => hints?.title || hints?.artist || ''
 
-export const lyricsTrackMatchesHints = (
+const lyricsTrackMatchesHints = (
   hints: LyricsSearchHints | undefined,
   track: MatchedLyricsTrack | undefined
 ): boolean => {

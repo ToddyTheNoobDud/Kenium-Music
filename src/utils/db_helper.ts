@@ -19,7 +19,7 @@ export interface GuildSettings extends Record<string, unknown> {
   updatedAt?: string
 }
 
-export class DatabaseError extends Error {
+class DatabaseError extends Error {
   override cause?: unknown
 
   constructor(message: string, cause?: unknown) {
@@ -29,7 +29,7 @@ export class DatabaseError extends Error {
   }
 }
 
-export class ValidationError extends Error {
+class ValidationError extends Error {
   field: string | null = null
   value: unknown = null
   constructor(message: string, field?: string, value?: unknown) {

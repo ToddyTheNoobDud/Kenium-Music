@@ -35,7 +35,7 @@ export const getQueueItems = <TTrack = TrackLike>(
 export const getQueueSize = (player: QueueSourceLike<TrackLike>): number =>
   player?.queue?.size ?? 0
 
-export const formatTime = (ms: number | undefined) => {
+const formatTime = (ms: number | undefined) => {
   const s = Math.floor((ms || 0) / 1000)
   const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -65,7 +65,7 @@ export const truncateText = (
 const titleCaseWordBoundaries = (text: string | undefined) =>
   String(text || '').replace(WORD_START_RE, (c) => c.toUpperCase())
 
-export const getPlatform = (uri: string | null | undefined) => {
+const getPlatform = (uri: string | null | undefined) => {
   if (!uri) {
     return MUSIC_PLATFORMS.youtube
   }

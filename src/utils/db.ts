@@ -7,7 +7,6 @@ let initPromise: Promise<void> | null = null
 export {
   getDatabase,
   getPlaylistsCollection,
-  getSettingsCollection,
   getTracksCollection
 } from './collections.ts'
 

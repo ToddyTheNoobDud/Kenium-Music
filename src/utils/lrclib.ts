@@ -100,16 +100,15 @@ const toDurationSeconds = (durationMs: number | undefined) => {
 // Only a variant: the untouched title is always tried first, so
 // music-video timings that only exist under the full title still match.
 // cuz lrclib has some nice support for music video synced lyrics.
-export const stripPipeSuffix = (value: string) =>
-  (value.split('|')[0] ?? value).trim()
+const stripPipeSuffix = (value: string) => (value.split('|')[0] ?? value).trim()
 
 const DASH_JUNK_SUFFIX =
   /\s+-\s+(?:ncs\b.*|copyright.*|official(?:\s+music)?\s+video|official\s+audio|lyrics?\s+video|(?:official\s+)?audio|visualizer|\bmvs?\b)$/i
 
-export const stripDashJunkSuffix = (value: string) =>
+const stripDashJunkSuffix = (value: string) =>
   value.replace(DASH_JUNK_SUFFIX, '').trim()
 
-export const buildTitleVariants = (title: string): string[] => {
+const buildTitleVariants = (title: string): string[] => {
   const direct = norm(title)
   const withoutGuests = norm(stripCollaboratorSuffix(title))
   const cleanedBase = stripDashJunkSuffix(stripPipeSuffix(title))
@@ -122,7 +121,7 @@ export const buildTitleVariants = (title: string): string[] => {
   )
 }
 
-export const buildArtistVariants = (artist: string): string[] => {
+const buildArtistVariants = (artist: string): string[] => {
   const direct = norm(artist)
   const head = stripFeaturing(artist)
     .split(/\s*(?:&|,|\+|×)\s*|\s+x\s+/i)
