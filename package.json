@@ -2,7 +2,8 @@
   "type": "module",
   "scripts": {
     "startBun": "bun ./index.ts",
-    "startNode": "node ./index.ts"
+    "startNode": "node ./index.ts",
+    "check": "tsc --noEmit && biome lint --only=plugin src && bun test ./tests"
   },
   "dependencies": {
     "@slipher/cooldown": "2.0.0",

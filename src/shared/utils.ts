@@ -5,9 +5,12 @@ import {
   ButtonStyle,
   Embed
 } from 'seyfert'
-import { type getPlaylistsCollection, getPlaylistTracks } from '../utils/db.ts'
+import { createPlaylistNameCache } from '../playlists/nameCache.ts'
+import {
+  type getPlaylistsCollection,
+  getPlaylistTracks
+} from '../storage/db.ts'
 import { COLORS, ICONS } from './constants.ts'
-import { createPlaylistNameCache } from './playlistNameCache.ts'
 
 const MAX_AUTOCOMPLETE_OPTIONS = 25
 const PLAYLIST_NAME_CACHE = createPlaylistNameCache()

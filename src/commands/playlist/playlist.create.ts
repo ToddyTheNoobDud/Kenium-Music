@@ -6,18 +6,18 @@ import {
   Options,
   SubCommand
 } from 'seyfert'
+import { validatePlaylistCreation } from '../../playlists/mutations.ts'
+import type { Playlist } from '../../playlists/types.ts'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
-import type { Playlist } from '../../shared/types.ts'
+import { getContextTranslations } from '../../shared/i18n.ts'
 import {
   createButtons,
   createEmbed,
   invalidatePlaylistNameCache
 } from '../../shared/utils.ts'
-import { getPlaylistsCollection } from '../../utils/db.ts'
-import { getContextTranslations } from '../../utils/i18n.ts'
-import { validatePlaylistCreation } from '../../utils/playlistMutations.ts'
-import { generateId } from '../../utils/simpleDB.ts'
+import { getPlaylistsCollection } from '../../storage/db.ts'
+import { generateId } from '../../storage/simpleDB.ts'
 
 const options = {
   name: createStringOption({ description: 'Playlist name', required: true })

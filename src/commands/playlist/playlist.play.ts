@@ -8,24 +8,24 @@ import {
   Options,
   SubCommand
 } from 'seyfert'
+import { getQueueLoadState } from '../../playback/playback.ts'
+import { getOrCreatePlayer } from '../../playback/player.ts'
 import {
   decidePlaylistPlayer,
   registerPendingPlaylistLoads,
   topUpPlaylistBuffer
-} from '../../events/playlistPlayback.ts'
+} from '../../playlists/playback.ts'
 import { ICONS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
-import { getQueueLoadState } from '../../shared/playback.ts'
-import { getOrCreatePlayer } from '../../shared/player.ts'
+import { getContextTranslations } from '../../shared/i18n.ts'
+import { safeDefer } from '../../shared/interactions.ts'
 import {
   createEmbed,
   formatDuration,
   handlePlaylistAutocomplete,
   shuffleArray
 } from '../../shared/utils.ts'
-import { getPlaylistsCollection, getPlaylistTracks } from '../../utils/db.ts'
-import { getContextTranslations } from '../../utils/i18n.ts'
-import { safeDefer } from '../../utils/interactions.ts'
+import { getPlaylistsCollection, getPlaylistTracks } from '../../storage/db.ts'
 
 const FIRST_CHUNK_TRACKS = 10
 

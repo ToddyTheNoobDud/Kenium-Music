@@ -18,27 +18,27 @@ import {
   hasKaraokeSession,
   resyncKaraokeSession,
   syncKaraokeSessionTrack
-} from './src/commands/karaoke.ts'
-import { presenceState } from './src/events/botReady.ts'
-import {
-  dropPendingPlaylistLoads,
-  topUpPlaylistBuffer
-} from './src/events/playlistPlayback.ts'
+} from './src/commands/lyrics/karaoke.ts'
+import { presenceState } from './src/events/gateway/botReady.ts'
 import {
   registerVoiceManager,
   setVoiceGatewayHealthy
 } from './src/events/voiceStateUpdate.ts'
 import type English from './src/languages/en.ts'
 import { middlewares } from './src/middlewares/middlewares.ts'
-import { APP_VERSION } from './src/shared/constants.ts'
 import {
   createNowPlayingEmbed,
   deleteNowPlayingMessage,
   truncateText
-} from './src/shared/nowPlaying.ts'
-import { RecoveryAqua } from './src/shared/player.ts'
-import { closeDatabase, initDatabase } from './src/utils/db.ts'
-import { isTwentyFourSevenEnabled } from './src/utils/db_helper.ts'
+} from './src/playback/nowPlaying.ts'
+import { RecoveryAqua } from './src/playback/player.ts'
+import {
+  dropPendingPlaylistLoads,
+  topUpPlaylistBuffer
+} from './src/playlists/playback.ts'
+import { APP_VERSION } from './src/shared/constants.ts'
+import { closeDatabase, initDatabase } from './src/storage/db.ts'
+import { isTwentyFourSevenEnabled } from './src/storage/guildSettings.ts'
 
 const plugins = definePlugins(cooldown())
 

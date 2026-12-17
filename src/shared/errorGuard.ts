@@ -1,4 +1,4 @@
-import { getErrorCode, isInteractionExpired } from '../utils/interactions.ts'
+import { getErrorCode, isInteractionExpired } from './interactions.ts'
 
 type DiscordApiErrorLike = {
   body?: { code?: unknown }

@@ -6,8 +6,14 @@ import {
   Options,
   SubCommand
 } from 'seyfert'
+import {
+  appendPlaylistTracks,
+  resolvePlaylistTracks
+} from '../../playlists/add.ts'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
+import { getContextTranslations } from '../../shared/i18n.ts'
+import { safeDefer } from '../../shared/interactions.ts'
 import {
   createButtons,
   createEmbed,
@@ -15,13 +21,7 @@ import {
   handlePlaylistAutocomplete,
   handleTrackAutocomplete
 } from '../../shared/utils.ts'
-import { getPlaylistsCollection } from '../../utils/db.ts'
-import { getContextTranslations } from '../../utils/i18n.ts'
-import { safeDefer } from '../../utils/interactions.ts'
-import {
-  appendPlaylistTracks,
-  resolvePlaylistTracks
-} from '../../utils/playlistAdd.ts'
+import { getPlaylistsCollection } from '../../storage/db.ts'
 
 const options = {
   playlist: createStringOption({

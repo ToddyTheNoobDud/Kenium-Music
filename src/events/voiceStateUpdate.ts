@@ -10,32 +10,32 @@ import { lru } from 'tiny-lru'
 import {
   cleanupKaraokeSession,
   hasKaraokeSession
-} from '../commands/karaoke.ts'
+} from '../commands/lyrics/karaoke.ts'
+import { createPlayerConnection } from '../playback/player.ts'
 import { extractDiscordApiCode } from '../shared/errorGuard.ts'
-import { createPlayerConnection } from '../shared/player.ts'
+import {
+  get247ChannelIds,
+  getAll247Settings,
+  isTwentyFourSevenEnabled,
+  updateGuildSettingsSync
+} from '../storage/guildSettings.ts'
 import {
   MAX_REJOIN_FAILURES,
   REJOIN_DELAY,
   RejoinBackoff
-} from '../shared/voiceBackoff.ts'
+} from '../voice/backoff.ts'
 import {
   fetchGuild,
   getVoiceChannel,
   update247Nickname,
   usableTextChannel,
   type VoiceGuild
-} from '../shared/voiceChannels.ts'
+} from '../voice/channels.ts'
 import {
   isPlayerConnectedToChannel,
   isPlayerRecovering,
   playersRestoring
-} from '../shared/voiceLifecycle.ts'
-import {
-  get247ChannelIds,
-  getAll247Settings,
-  isTwentyFourSevenEnabled,
-  updateGuildSettingsSync
-} from '../utils/db_helper.ts'
+} from '../voice/lifecycle.ts'
 
 export default createEvent({
   data: { name: 'voiceStateUpdate', once: false },

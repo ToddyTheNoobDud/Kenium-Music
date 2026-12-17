@@ -1,10 +1,10 @@
 import { createMiddleware, Embed } from 'seyfert'
-import { getPlayerVoiceChannelId } from '../shared/playback.ts'
-import { authorizeVoiceControl } from '../shared/voiceAuthorization.ts'
+import { getPlayerVoiceChannelId } from '../playback/playback.ts'
 import {
   getMemberVoiceState,
   isInteractionExpired
-} from '../utils/interactions.ts'
+} from '../shared/interactions.ts'
+import { authorizeVoiceControl } from '../voice/authorization.ts'
 
 export const checkPlayer = createMiddleware<void>(
   async ({ context, stop, next }) => {

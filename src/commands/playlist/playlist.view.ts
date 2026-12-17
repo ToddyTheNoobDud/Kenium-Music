@@ -22,7 +22,7 @@ import {
   getPlaylistsCollection,
   getPlaylistTracks,
   getTracksCollection
-} from '../../utils/db.ts'
+} from '../../storage/db.ts'
 
 const options = {
   playlist: createStringOption({

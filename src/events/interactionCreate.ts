@@ -5,34 +5,37 @@ import {
   type StringSelectMenuInteraction,
   type UsingClient
 } from 'seyfert'
-import { getQueueLength, updateNowPlayingEmbed } from '../shared/nowPlaying.ts'
+import {
+  getQueueLength,
+  updateNowPlayingEmbed
+} from '../playback/nowPlaying.ts'
 import {
   ensureMemberCanControlPlayer,
   getQueueLoadState,
   playPreviousTrack
-} from '../shared/playback.ts'
-import { getOrCreatePlayer } from '../shared/player.ts'
-import { buildPlaylistPage } from '../shared/playlistPage.ts'
+} from '../playback/playback.ts'
+import { getOrCreatePlayer } from '../playback/player.ts'
+import {
+  classifyInteractionId,
+  type PlaylistInteraction
+} from '../playlists/interactions.ts'
+import { buildPlaylistPage } from '../playlists/page.ts'
+import {
+  decidePlaylistPlayer,
+  registerPendingPlaylistLoads,
+  topUpPlaylistBuffer
+} from '../playlists/playback.ts'
+import {
+  getMemberVoiceState,
+  isInteractionExpired,
+  safeDefer
+} from '../shared/interactions.ts'
 import { shuffleArray } from '../shared/utils.ts'
 import {
   getPlaylistsCollection,
   getPlaylistTracks,
   getTracksCollection
-} from '../utils/db.ts'
-import {
-  getMemberVoiceState,
-  isInteractionExpired,
-  safeDefer
-} from '../utils/interactions.ts'
-import {
-  classifyInteractionId,
-  type PlaylistInteraction
-} from './playlistInteraction.ts'
-import {
-  decidePlaylistPlayer,
-  registerPendingPlaylistLoads,
-  topUpPlaylistBuffer
-} from './playlistPlayback.ts'
+} from '../storage/db.ts'
 
 type MusicComponentInteraction = ButtonInteraction | StringSelectMenuInteraction
 

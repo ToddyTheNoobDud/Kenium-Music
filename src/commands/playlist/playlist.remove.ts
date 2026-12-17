@@ -8,6 +8,7 @@ import {
 } from 'seyfert'
 import { ICONS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
+import { getContextTranslations } from '../../shared/i18n.ts'
 import {
   createEmbed,
   extractYouTubeId,
@@ -20,8 +21,7 @@ import {
   getPlaylistsCollection,
   getPlaylistTracks,
   getTracksCollection
-} from '../../utils/db.ts'
-import { getContextTranslations } from '../../utils/i18n.ts'
+} from '../../storage/db.ts'
 
 const options = {
   playlist: createStringOption({

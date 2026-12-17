@@ -6,12 +6,15 @@ import {
   Options,
   SubCommand
 } from 'seyfert'
+import { playlistEmbed } from '../../playlists/embed.ts'
+import { playlistTracksToKeniumText } from '../../playlists/format.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
-import { playlistTracksToKeniumText } from '../../shared/playlist_format.ts'
-import { playlistEmbed } from '../../shared/playlistEmbed.ts'
+import { getContextTranslations } from '../../shared/i18n.ts'
 import { handlePlaylistAutocomplete } from '../../shared/utils.ts'
-import { getPlaylistsCollection, getTracksCollection } from '../../utils/db.ts'
-import { getContextTranslations } from '../../utils/i18n.ts'
+import {
+  getPlaylistsCollection,
+  getTracksCollection
+} from '../../storage/db.ts'
 
 const options = {
   name: createStringOption({
