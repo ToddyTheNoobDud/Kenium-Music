@@ -251,7 +251,7 @@ NODE_SECURE=false
 
 ### Step 6: Start the bot
 
-Run `node index.ts` for Node.js or `bun run startBun` for Bun.
+Run `node index.ts` for Node.js or `bun index.ts` for Bun.
 
 On startup Kenium logs in, connects to the audio server and registers its slash commands. In Discord, join a voice channel and type `/play` with a song name. If music plays, you are done.
 
