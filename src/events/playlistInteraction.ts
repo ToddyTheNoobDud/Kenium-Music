@@ -36,6 +36,7 @@ export function classifyInteractionId(customId: string): PlaylistInteraction {
   if (customId.startsWith('ignore_')) {
     return { kind: 'ignore' }
   }
+
   if (PLAYER_ACTIONS.has(customId)) {
     return { kind: 'player' }
   }
@@ -55,6 +56,7 @@ export function classifyInteractionId(customId: string): PlaylistInteraction {
       userId: idParts[3]
     }
   }
+
   if (
     idParts.length === 3 &&
     idParts[0] === 'playlist' &&
@@ -92,6 +94,7 @@ export function classifyInteractionId(customId: string): PlaylistInteraction {
     if (!Number.isFinite(page)) {
       return { kind: 'unknown' }
     }
+
     return {
       kind: 'playlist',
       action: parts[1] === 'prev' ? 'previous' : 'next',

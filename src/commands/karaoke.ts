@@ -1,23 +1,22 @@
 import { Cooldown } from '@slipher/cooldown'
 import type { Player, Track } from 'aqualink'
 import {
-  ActionRow,
-  Button,
-  ButtonStyle,
   Command,
   type CommandContext,
-  Container,
+  type Container,
   Declare,
   type Message,
   MessageFlags,
   Middlewares,
-  Section,
-  Separator,
-  Spacing,
-  TextDisplay,
-  Thumbnail,
   type WebhookMessage
 } from 'seyfert'
+import {
+  cleanLyricText,
+  endedContainer,
+  errorContainer,
+  karaokeContainer,
+  type LyricLine
+} from '../shared/karaokeView.ts'
 import {
   buildLyricsQueryFromHints,
   extractLyricsSearchHints
@@ -27,18 +26,10 @@ import { authorizeVoiceControl } from '../shared/voiceAuthorization.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 import { getMemberVoiceState, safeDefer } from '../utils/interactions.ts'
 
-const ACCENT_COLOR = '#100e09'
-const ERROR_COLOR = '#e74c3c'
 const SESSION_TIMEOUT_MS = 300000
 const SONG_END_BUFFER_MS = 5000
 const AUTO_DELETE_MS = 10000
 const POSITION_CHECK_MS = 250
-
-type LyricLine = {
-  line: string
-  timestamp?: number
-  range?: { start: number; end?: number }
-}
 
 interface KaraokeSession {
   message: Message | WebhookMessage
@@ -70,10 +61,7 @@ const autoDelete = (
   setTimeout(() => message.delete().catch(() => null), delay).unref()
 }
 
-const divider = () => new Separator().setDivider(true).setSpacing(Spacing.Small)
-
 const lineStart = (line: LyricLine) => line.range?.start ?? line.timestamp ?? 0
-const cleanLyricText = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 const isPaused = (player: Player) => player.paused || !player.playing
 
@@ -86,6 +74,7 @@ const getEstimatedPlayerPosition = (player: Player) => {
   ) {
     return position
   }
+
   return position + Math.max(0, Date.now() - player.timestamp)
 }
 
@@ -111,6 +100,7 @@ const getSessionPosition = (session: KaraokeSession) => {
         : Math.max(0, Date.now() - session.positionAtLastUpdateAt))
     updateSessionPosition(session, position)
   }
+
   return session.positionAtLastUpdate
 }
 
@@ -118,6 +108,7 @@ const trackKey = (track: Track | null | undefined) => {
   if (!track) {
     return ''
   }
+
   return [track.uri, track.identifier, track.title, track.author]
     .filter(Boolean)
     .join('|')
@@ -133,6 +124,7 @@ const findLyricIndex = (lines: LyricLine[], positionMs: number) => {
     if (!line) {
       break
     }
+
     const lineTime = lineStart(line)
     if (lineTime <= positionMs) {
       matchingIndex = middleIndex
@@ -141,117 +133,8 @@ const findLyricIndex = (lines: LyricLine[], positionMs: number) => {
       rightIndex = middleIndex - 1
     }
   }
+
   return matchingIndex
-}
-
-const errorContainer = (msg: string, lang: string, ctx: CommandContext) =>
-  new Container()
-    .setColor(ERROR_COLOR)
-    .addComponents(
-      new TextDisplay().setContent(`## [X] ${ctx.t.get(lang).karaoke.error}`),
-      divider(),
-      new TextDisplay().setContent(msg)
-    )
-
-const endedContainer = (reason: 'stopped' | 'finished' | 'error' | 'changed') =>
-  new Container().setColor(ERROR_COLOR).addComponents(
-    new TextDisplay().setContent('## KARAOKE STAGE'),
-    divider(),
-    new TextDisplay().setContent(
-      {
-        stopped: 'Session stopped by a user.',
-        finished: 'Track finished. Stage lights down.',
-        error: 'The karaoke display has been closed.',
-        changed: 'Track changed. Karaoke closed to avoid stale lyrics.'
-      }[reason]
-    )
-  )
-
-const viewportLine = (line: LyricLine, kind: 'past' | 'current' | 'next') => {
-  const t = cleanLyricText(line.line) || '...'
-  return kind === 'current' ? `## ${t}` : `-# ${t}`
-}
-
-const karaokeContainer = (
-  details: { artist: string; artworkUrl?: string; title: string; uri?: string },
-  lines: LyricLine[],
-  lineIndex: number
-) => {
-  const stop = new Button()
-    .setCustomId('ignore_karaoke-stop')
-    .setLabel('Stop')
-    .setStyle(ButtonStyle.Secondary)
-
-  const linked = details.uri
-    ? `[${details.title}](${details.uri})`
-    : details.title
-  const headerText = `## KARAOKE\n**${linked}**\n-# ${details.artist || 'Unknown artist'}  •  synchronized lyrics`
-  const header = details.artworkUrl
-    ? new Section()
-        .addComponents(new TextDisplay().setContent(headerText))
-        .setAccessory(new Thumbnail().setMedia(details.artworkUrl))
-    : new TextDisplay().setContent(headerText)
-
-  if (!lines.length) {
-    return new Container()
-      .setColor(ACCENT_COLOR)
-      .addComponents(
-        header,
-        divider(),
-        new TextDisplay().setContent(
-          'No time-synced lyrics available for this track.'
-        )
-      )
-  }
-
-  if (lineIndex < 0) {
-    const preview = lines
-      .slice(0, 2)
-      .map((line) => viewportLine(line, 'next'))
-      .join('\n')
-    return new Container()
-      .setColor(ACCENT_COLOR)
-      .addComponents(
-        header,
-        divider(),
-        new TextDisplay().setContent(
-          `### Mic check\n-# First line coming up\n\n${preview}`
-        ),
-        divider(),
-        new ActionRow().addComponents(stop)
-      )
-  }
-
-  const currentLine = lines[lineIndex]
-  if (!currentLine) {
-    return new Container()
-      .setColor(ACCENT_COLOR)
-      .addComponents(new TextDisplay().setContent('...'))
-  }
-
-  const past = lineIndex > 0 ? lines[lineIndex - 1] : undefined
-  const next = lines[lineIndex + 1]
-
-  const parts: string[] = []
-  if (past) {
-    parts.push(viewportLine(past, 'past'), '')
-  }
-  parts.push(viewportLine(currentLine, 'current'))
-  if (next) {
-    parts.push('', '-# UP NEXT', viewportLine(next, 'next'))
-  } else if (lineIndex === lines.length - 1) {
-    parts.push('', '-# FINAL LINE  •  bring it home')
-  }
-
-  return new Container()
-    .setColor(ACCENT_COLOR)
-    .addComponents(
-      header,
-      divider(),
-      new TextDisplay().setContent(parts.join('\n')),
-      divider(),
-      new ActionRow().addComponents(stop)
-    )
 }
 
 const fetchLyrics = async (track: Track | null) => {
@@ -260,6 +143,7 @@ const fetchLyrics = async (track: Track | null) => {
   if (!q) {
     return null
   }
+
   try {
     const res = await findLyrics(q, hints, { requireSynced: true })
     const lines = ((res?.lines ?? []) as LyricLine[])
@@ -269,6 +153,7 @@ const fetchLyrics = async (track: Track | null) => {
     if (!lines.length) {
       return null
     }
+
     return { lines, track: res?.track }
   } catch {
     return null
@@ -283,10 +168,13 @@ const refreshSession = async (guildId: string) => {
   clearTimeout(session.timer)
   if (session.player.destroyed) {
     await cleanup(guildId, 'error')
+
     return
   }
+
   if (trackKey(session.player.current) !== session.trackKey) {
     await cleanup(guildId, 'changed')
+
     return
   }
 
@@ -299,6 +187,7 @@ const refreshSession = async (guildId: string) => {
   const endPosition = (lastLine ? lineStart(lastLine) : 0) + SONG_END_BUFFER_MS
   if (!paused && position >= endPosition) {
     await cleanup(guildId, 'finished')
+
     return
   }
 
@@ -309,6 +198,7 @@ const refreshSession = async (guildId: string) => {
       components: [karaokeContainer(session, session.lines, lineIndex)],
       flags: MessageFlags.IsComponentsV2
     })
+
     try {
       await session.pendingEdit
       session.editLatencyMs = Date.now() - startedAt
@@ -316,6 +206,7 @@ const refreshSession = async (guildId: string) => {
       const code = (error as { code?: number }).code
       if (code === 10008 || code === 10065) {
         await cleanup(guildId, 'error')
+
         return
       }
     } finally {
@@ -326,6 +217,7 @@ const refreshSession = async (guildId: string) => {
   if (sessions.get(guildId) !== session) {
     return
   }
+
   const currentPosition = getSessionPosition(session)
   const nextPosition = nextLine
     ? lineStart(nextLine) - session.editLatencyMs
@@ -378,6 +270,7 @@ export default class KaraokeCommand extends Command {
     if (!(await safeDefer(ctx))) {
       return
     }
+
     const lang = getContextLanguage(ctx)
     const t = ctx.t.get(lang)
     const guildId = ctx.guildId
@@ -391,15 +284,19 @@ export default class KaraokeCommand extends Command {
         ctx,
         errorContainer(t.karaoke.noActivePlayer, lang, ctx)
       )
+
       return
     }
+
     if (sessions.get(guildId)?.player?.connected) {
       await this.sendError(
         ctx,
         errorContainer(t.karaoke.sessionAlreadyActive, lang, ctx)
       )
+
       return
     }
+
     await cleanup(guildId, 'error')
 
     const res = await fetchLyrics(player.current)
@@ -411,13 +308,16 @@ export default class KaraokeCommand extends Command {
         ctx,
         errorContainer(t.karaoke.noActivePlayer, lang, ctx)
       )
+
       return
     }
+
     if (!res) {
       await this.sendError(
         ctx,
         errorContainer(t.karaoke.noLyricsAvailable, lang, ctx)
       )
+
       return
     }
 
@@ -486,8 +386,10 @@ export default class KaraokeCommand extends Command {
             content: 'You must be in the voice channel to stop karaoke.',
             flags: 64
           })
+
           return
         }
+
         await cleanup(guildId, 'stopped')
         await interaction.write({
           content: `Karaoke session stopped by <@${interaction.user.id}>.`,
@@ -543,6 +445,7 @@ export const resyncKaraokeSession = (guildId: string, position: unknown) => {
   if (!session || session.player.destroyed) {
     return
   }
+
   if (typeof position !== 'number' || !Number.isFinite(position)) {
     return
   }
@@ -558,11 +461,13 @@ export const syncKaraokeSessionTrack = async (
   if (!session) {
     return
   }
+
   const currentTrackKey = trackKey(track)
   if (!currentTrackKey || currentTrackKey !== session.trackKey) {
     await cleanup(guildId, 'changed')
   }
 }
+
 export const cleanupAllKaraokeSessions = async () => {
   for (const guildId of [...sessions.keys()]) {
     await cleanup(guildId, 'error')

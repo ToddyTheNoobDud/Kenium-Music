@@ -59,18 +59,23 @@ export default class importcmds extends Command {
       if (!ctx.guildId) {
         return
       }
+
       const player = client.aqua.players.get(ctx.guildId)
       if (!player) {
         return
       }
+
       if (!getQueueCapacity(player)) {
         await ctx.editOrReply({ content: 'The queue limit is 1,000 tracks.' })
+
         return
       }
+
       const state = getQueueLoadState(player)
       const fileContent = await fetchImportFile(file)
       if (state.cancelled || player.destroyed) {
         await ctx.editOrReply({ content: 'Import cancelled.' })
+
         return
       }
 
@@ -82,8 +87,10 @@ export default class importcmds extends Command {
               .setColor(0xff0000)
           ]
         })
+
         return
       }
+
       const parsed = parsePlaylistFile(fileContent, 'Kenium Queue')
       const validTracks =
         parsed?.tracks.filter(
@@ -102,6 +109,7 @@ export default class importcmds extends Command {
               .setColor(0xff0000)
           ]
         })
+
         return
       }
 
@@ -115,6 +123,7 @@ export default class importcmds extends Command {
 
       let successCount = 0
       let failCount = 0
+
       for (
         let offset = 0;
         offset < tracks.length && getQueueCapacity(player);
@@ -129,8 +138,10 @@ export default class importcmds extends Command {
         )
         if (state.cancelled || player.destroyed) {
           await ctx.editOrReply({ content: 'Import cancelled.' })
+
           return
         }
+
         for (const track of resolved) {
           if (enqueueTrack(player, track, state)) {
             successCount += 1
@@ -138,6 +149,7 @@ export default class importcmds extends Command {
         }
         failCount += batch.length - resolved.length
       }
+
       await maybeStartPlayback(player)
 
       const completeTitle = t?.import?.complete || '🔥 Import Complete'
@@ -179,10 +191,12 @@ export default class importcmds extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       const message =
         error instanceof ImportFileError
           ? error.message
           : 'The file could not be imported. Please try again.'
+
       try {
         await ctx.editOrReply({
           embeds: [
@@ -194,6 +208,7 @@ export default class importcmds extends Command {
         if (isExpiredInteraction(responseError)) {
           return
         }
+
         throw responseError
       }
     }

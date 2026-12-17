@@ -50,6 +50,7 @@ export default class PingCommand extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       const t = ctx.t.get('en')
       await ctx.write({
         content: t.errors?.general || 'An error occurred',

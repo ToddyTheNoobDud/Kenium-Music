@@ -1,4 +1,41 @@
+import { Aqua, type Player } from 'aqualink'
 import type { AquaClientLike } from './helperTypes.ts'
+
+// Aqualink's node-restart loop calls restorePlayer without a pacing option.
+export class RecoveryAqua extends Aqua {
+  private pendingRestoration: Promise<void> = Promise.resolve()
+  private nextRestorationAt = 0
+
+  override restorePlayer(player: Player): Promise<void> {
+    const node = player.node
+    const sessionId = node.sessionId
+    const restoration = this.pendingRestoration.then(async () => {
+      const delay = this.nextRestorationAt - Date.now()
+      if (delay > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delay))
+      }
+
+      if (
+        !node.isUsable ||
+        node.sessionId !== sessionId ||
+        player.node !== node ||
+        player.destroyed ||
+        !player.guildId ||
+        this.players.get(player.guildId) !== player
+      ) {
+        throw new Error(
+          'Player restoration was cancelled after its node or player changed.'
+        )
+      }
+
+      this.nextRestorationAt = Date.now() + 2500
+      await super.restorePlayer(player)
+    })
+    this.pendingRestoration = restoration.catch(() => {})
+
+    return restoration
+  }
+}
 
 type PlayerConnectionOptions = {
   guildId: string
@@ -36,9 +73,11 @@ export const getOrCreatePlayer = async (
         ...(options.textChannel ? { textChannel: options.textChannel } : {})
       })
     }
+
     if (options.textChannel && player.textChannel !== options.textChannel) {
       player.textChannel = options.textChannel
     }
+
     return player
   }
 

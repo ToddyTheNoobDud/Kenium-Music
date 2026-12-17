@@ -35,6 +35,7 @@ export default class nowplayngcmds extends Command {
           content: t?.player?.noTrack || '❌ There is no music playing.',
           flags: 64
         })
+
         return
       }
 
@@ -59,6 +60,7 @@ export default class nowplayngcmds extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

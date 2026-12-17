@@ -23,6 +23,7 @@ export const getQueueLoadState = (player: PlayerLike): QueueLoadState => {
     state = { cancelled: false, pending: 0 }
     queueLoadStates.set(player, state)
   }
+
   return state
 }
 
@@ -50,6 +51,7 @@ export const enqueueTrack = (
     return false
   }
   player.queue.add(track)
+
   return true
 }
 
@@ -79,11 +81,13 @@ export const ensurePlayerForVoice = async (
   if (!guildId) {
     return null
   }
+
   const voiceState = await getMemberVoiceState(ctx)
   const voiceChannelId = voiceState?.channelId
   if (!voiceChannelId) {
     return null
   }
+
   return (
     (await getOrCreatePlayer(ctx.client, {
       guildId,
@@ -103,6 +107,7 @@ export const maybeStartPlayback = async (
   if (player.playing && player.connected) {
     return false
   }
+
   try {
     if (player.playing) {
       // Silent state: Aqualink deferred the start while voice wasn't
@@ -112,9 +117,12 @@ export const maybeStartPlayback = async (
       if (voiceChannel && player.guildId) {
         await player.connect({ guildId: player.guildId, voiceChannel })
       }
+
       return false
     }
+
     await player.play()
+
     return true
   } catch (error) {
     const code = getErrorCode(error)
@@ -122,6 +130,7 @@ export const maybeStartPlayback = async (
       return false
     }
     console.error('[playback] Failed to start playback:', error)
+
     return false
   }
 }
@@ -136,19 +145,22 @@ export const resolveAndQueue = async ({
   if (!getQueueCapacity(player)) {
     return { result: null, added: [], loadType: '' }
   }
+
   const state = getQueueLoadState(player)
   const result = await client.aqua.resolve({
     query,
     requester,
     ...(source ? { source } : {})
   })
-  const tracks = Array.isArray(result?.tracks) ? result.tracks : []
+  const tracks = result?.tracks ?? []
   if (!tracks.length) {
     return { result, added: [], loadType: String(result?.loadType || '') }
   }
+
   const loadType = String(result?.loadType || '').toLowerCase()
   const candidates = loadType === 'playlist' ? tracks : tracks.slice(0, 1)
   const added = candidates.filter((track) => enqueueTrack(player, track, state))
+
   return { result, added, loadType }
 }
 
@@ -159,6 +171,7 @@ export const playPreviousTrack = async (
   if (!previous) {
     return false
   }
+
   const current = player.current
   // Park the interrupted track at the front so skip() returns to it.
   if (current && current !== previous) {
@@ -166,12 +179,15 @@ export const playPreviousTrack = async (
     if (!enqueueTrack(player, current)) {
       return false
     }
+
     const queueSize = queue.size
     if (queueSize > 1) {
       ;(queue as Pick<Queue, 'move'>).move(queueSize - 1, 0)
     }
   }
+
   await player.play(previous, { noReplace: false })
+
   return true
 }
 
@@ -200,10 +216,36 @@ export const ensureMemberCanControlPlayer = async (
         : authorization.reason === 'player-channel'
           ? 'You must be in the same voice channel as the player.'
           : 'You must be in a voice channel to use this button.'
+
     return {
       ok: false,
       reason
     }
   }
+
   return { ok: true, memberVoiceChannelId, playerVoiceChannelId }
+}
+
+export async function canUsePlayerControl(
+  interaction: ComponentInteraction,
+  guildId: string | null | undefined,
+  player: PlayerLike | undefined
+) {
+  const memberVoice = await getMemberVoiceState(interaction)
+  const authorization = authorizeVoiceControl({
+    guildId,
+    memberChannelId: memberVoice?.channelId ?? null,
+    playerChannelId: player?.voiceChannel ?? null,
+    hasPlayer: Boolean(player),
+    requirePlayer: true,
+    playerDestroyed: player?.destroyed === true
+  })
+  if (!authorization.ok) {
+    await interaction.followup({
+      content: 'You must be in the same voice channel as the active player.',
+      flags: 64
+    })
+  }
+
+  return authorization.ok
 }

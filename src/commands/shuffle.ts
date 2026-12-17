@@ -36,6 +36,7 @@ export default class shuffleCmds extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

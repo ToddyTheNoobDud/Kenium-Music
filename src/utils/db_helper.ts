@@ -117,6 +117,7 @@ export const getGuildSettings = (guildId: string) => {
       : createDefaultSettings(guildId)
 
     settingsCache.set(guildId, { ...settings })
+
     return { ...settings }
   } catch (error) {
     throw new DatabaseError('Failed to retrieve guild settings', error)
@@ -152,6 +153,7 @@ export const updateGuildSettingsSync = (
 
     collection.insert(next)
     settingsCache.set(guildId, { ...next })
+
     return { ...next }
   } catch (error) {
     throw new DatabaseError('Failed to update guild settings', error)
@@ -163,6 +165,7 @@ export const isTwentyFourSevenEnabled = (guildId: string): boolean => {
     return getGuildSettings(guildId).twentyFourSevenEnabled
   } catch (error) {
     console.error('[db_helper] Failed to check 24/7 for', guildId, error)
+
     return false
   }
 }
@@ -170,6 +173,7 @@ export const isTwentyFourSevenEnabled = (guildId: string): boolean => {
 export const get247ChannelIds = (guildId: string) => {
   try {
     const settings = getGuildSettings(guildId)
+
     return settings.twentyFourSevenEnabled && settings.voiceChannelId
       ? {
           voiceChannelId: settings.voiceChannelId,
@@ -178,6 +182,7 @@ export const get247ChannelIds = (guildId: string) => {
       : null
   } catch (error) {
     console.error('[db_helper] Unexpected error:', error)
+
     return null
   }
 }
@@ -185,9 +190,11 @@ export const get247ChannelIds = (guildId: string) => {
 export const getGuildLang = (guildId: string): string => {
   try {
     const lang = String(getGuildSettings(guildId).lang || 'en')
+
     return isValidLang(lang) ? lang : 'en'
   } catch (error) {
     console.error('[db_helper] Failed to get language for', guildId, error)
+
     return 'en'
   }
 }
@@ -196,15 +203,18 @@ export const setGuildLang = (guildId: string, lang: string): boolean => {
   if (!isValidGuildId(guildId)) {
     throw new ValidationError('Invalid guild ID format', 'guildId', guildId)
   }
+
   if (!isValidLang(lang)) {
     throw new ValidationError('Invalid language code', 'lang', lang)
   }
 
   try {
     updateGuildSettingsSync(guildId, { lang })
+
     return true
   } catch (error) {
     console.error('[db_helper] Failed to set language for', guildId, error)
+
     return false
   }
 }
@@ -223,17 +233,20 @@ export const purgeInvalidSettings = async () => {
 
     if (toDelete.length > 0) {
       let count = 0
+
       for (let offset = 0; offset < toDelete.length; offset += 50) {
         const chunk = toDelete.slice(offset, offset + 50)
         collection.delete({ _id: { $in: chunk } })
         count += chunk.length
         await new Promise((resolve) => setTimeout(resolve, 0))
       }
+
       return count
     }
   } catch (err) {
     console.error('[DatabaseHelper] Failed to purge invalid settings:', err)
   }
+
   return 0
 }
 
@@ -247,10 +260,12 @@ export const getAll247Settings = () => {
       },
       { fields: ['guildId', 'voiceChannelId', 'textChannelId'] }
     )
+
     return docs.flatMap((doc) => {
       if (!doc.voiceChannelId) {
         return []
       }
+
       return {
         guildId: doc.guildId || String(doc._id),
         voiceChannelId: doc.voiceChannelId,
@@ -259,6 +274,7 @@ export const getAll247Settings = () => {
     })
   } catch (error) {
     console.error('[db_helper] Failed to get all 24/7 settings:', error)
+
     return []
   }
 }

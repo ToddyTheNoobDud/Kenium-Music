@@ -42,51 +42,45 @@ type VoiceContext = {
   [MEMBER_VOICE_STATE]?: VoiceStateLike | null
 }
 
-export const getErrorCode = (error: unknown) =>
-  typeof error === 'object' && error !== null && 'code' in error
-    ? (error as { code?: unknown }).code
-    : undefined
-
-const getErrorDetail = (error: unknown) => {
-  if (typeof error !== 'object' || error === null) {
-    return ''
-  }
-
-  const metadata =
-    'metadata' in error
-      ? (error as { metadata?: { detail?: unknown } }).metadata
-      : undefined
-  const message =
-    'message' in error ? (error as { message?: unknown }).message : undefined
-
-  return String(metadata?.detail || message || '')
+type InteractionError = {
+  code?: unknown
+  message?: unknown
+  metadata?: { detail?: unknown }
 }
 
-const isInteractionAlreadyHandled = (error: unknown) => {
-  const code = getErrorCode(error)
-  const detail = getErrorDetail(error)
+function interactionError(error: unknown): InteractionError {
+  return error !== null && typeof error === 'object'
+    ? (error as InteractionError)
+    : {}
+}
 
-  return (
+export const getErrorCode = (error: unknown) => interactionError(error).code
+
+function interactionStatus(error: unknown) {
+  const { code, metadata, message } = interactionError(error)
+  const detail = String(metadata?.detail || message || '')
+  if (
     code === 40060 ||
     code === 'INTERACTION_ALREADY_REPLIED' ||
     detail.includes('Interaction already replied') ||
     detail.includes('already been acknowledged')
-  )
-}
+  ) {
+    return 'handled'
+  }
 
-export const isInteractionExpired = (error: unknown) => {
-  const code = getErrorCode(error)
-  const detail = getErrorDetail(error)
-  return (
+  if (
     code === 10062 ||
     code === 10015 ||
-    code === 40060 ||
-    code === 'INTERACTION_ALREADY_REPLIED' ||
-    detail.includes('Interaction already replied') ||
-    detail.includes('already been acknowledged') ||
     detail.includes('Unknown interaction')
-  )
+  ) {
+    return 'expired'
+  }
+
+  return 'unknown'
 }
+
+export const isInteractionExpired = (error: unknown) =>
+  interactionStatus(error) !== 'unknown'
 
 const EPHEMERAL_FLAG = 64
 
@@ -94,9 +88,11 @@ const getDeferFlags = (option: DeferReplyOptionsLike): number | undefined => {
   if (typeof option === 'boolean') {
     return option ? EPHEMERAL_FLAG : undefined
   }
+
   if (typeof option === 'number') {
     return option || undefined
   }
+
   return option.flags || undefined
 }
 
@@ -107,13 +103,11 @@ export const safeDefer = async (
   ctx: DeferableContext,
   option: DeferReplyOptionsLike = false
 ): Promise<boolean> => {
-  if (!ctx.interaction && ctx.deferred) {
-    return true
-  }
-  if (ctx.replied) {
-    return true
-  }
-  if (ctx.interaction?.replied) {
+  if (
+    ctx.replied ||
+    ctx.interaction?.replied ||
+    (!ctx.interaction && ctx.deferred)
+  ) {
     return true
   }
 
@@ -123,15 +117,15 @@ export const safeDefer = async (
     } else {
       await (ctx as RawInteractionLike).deferReply(getDeferFlags(option))
     }
+
     return true
   } catch (error) {
-    if (isInteractionAlreadyHandled(error)) {
-      return true
+    const status = interactionStatus(error)
+    if (status === 'unknown') {
+      throw error
     }
-    if (isInteractionExpired(error)) {
-      return false
-    }
-    throw error
+
+    return status === 'handled'
   }
 }
 
@@ -143,12 +137,14 @@ export const getMemberVoiceState = async (
   }
 
   let voiceState: VoiceStateLike | null = null
+
   try {
     voiceState = (await ctx.member?.voice('flow')) ?? null
   } catch {
     voiceState = null
   }
 
-  ctx[MEMBER_VOICE_STATE] = voiceState ?? null
-  return ctx[MEMBER_VOICE_STATE] ?? null
+  ctx[MEMBER_VOICE_STATE] = voiceState
+
+  return voiceState
 }

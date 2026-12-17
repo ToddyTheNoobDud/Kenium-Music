@@ -36,6 +36,7 @@ export default class restartStuff extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

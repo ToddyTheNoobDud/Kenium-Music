@@ -3,28 +3,14 @@ import {
   type CommandContext,
   createStringOption,
   Declare,
-  Embed,
   Options,
   SubCommand
 } from 'seyfert'
 import { playlistTracksToKeniumText } from '../../shared/playlist_format.ts'
+import { playlistEmbed } from '../../shared/playlistEmbed.ts'
 import { handlePlaylistAutocomplete } from '../../shared/utils.ts'
 import { getPlaylistsCollection, getTracksCollection } from '../../utils/db.ts'
 import { getContextTranslations } from '../../utils/i18n.ts'
-
-const ICONS = {
-  music: 'Music',
-  tracks: 'Tracks',
-  export: 'Export'
-} as const
-
-const COLORS = {
-  primary: 0x100e09,
-  success: 0x100e09,
-  error: 0x100e09
-} as const
-
-type EmbedVariant = 'default' | 'success' | 'error'
 
 const options = {
   name: createStringOption({
@@ -33,45 +19,6 @@ const options = {
     autocomplete: async (interaction) =>
       handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
   })
-}
-
-function createEmbed(
-  type: EmbedVariant,
-  title: string,
-  description: string | null = null,
-  fields: Array<{ name: string; value: string; inline?: boolean }> = [],
-  iconUrl?: string | undefined
-) {
-  const colors: Record<EmbedVariant, number> = {
-    default: COLORS.primary,
-    success: COLORS.success,
-    error: COLORS.error
-  }
-
-  const icons: Record<EmbedVariant, string> = {
-    default: ICONS.music,
-    success: 'Success',
-    error: 'Error'
-  }
-
-  const embed = new Embed()
-    .setColor(colors[type])
-    .setTitle(`${icons[type]} ${title}`)
-    .setTimestamp()
-    .setFooter({
-      text: `${ICONS.tracks} Kenium Music - Playlist System`,
-      ...(iconUrl ? { iconUrl } : {})
-    })
-
-  if (description) {
-    embed.setDescription(`\`\`\`fix\n${description}\n\`\`\``)
-  }
-
-  if (fields.length > 0) {
-    embed.addFields(fields)
-  }
-
-  return embed
 }
 
 @Declare({
@@ -93,7 +40,7 @@ export class ExportCommand extends SubCommand {
     if (!playlist) {
       return ctx.write({
         embeds: [
-          createEmbed(
+          playlistEmbed(
             'error',
             t?.notFound || 'Playlist Not Found',
             (t?.notFoundDesc || 'No playlist named "{name}" exists!').replace(

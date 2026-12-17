@@ -10,6 +10,7 @@ export const getTrackRequester = (requester: unknown): TrackRequester => {
   }
 
   const separator = requester.indexOf(':')
+
   return separator === -1
     ? { id: requester }
     : {

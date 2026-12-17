@@ -42,6 +42,7 @@ export default class LanguageCommand extends Command {
         content: 'This command can only be used in a server.',
         flags: 64
       })
+
       return
     }
 
@@ -57,6 +58,7 @@ export default class LanguageCommand extends Command {
             'The language is already set to that option.',
           flags: 64
         })
+
         return
       }
 

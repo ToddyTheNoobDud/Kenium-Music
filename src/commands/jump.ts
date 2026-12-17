@@ -1,5 +1,6 @@
 import type { Player } from 'aqualink'
 import {
+  type AutocompleteInteraction,
   Command,
   type CommandContext,
   createIntegerOption,
@@ -17,108 +18,57 @@ import {
 import { getContextLanguage } from '../utils/i18n.ts'
 import { safeDefer } from '../utils/interactions.ts'
 
-type QueueItemLike = {
-  info?: {
-    title?: string
-  }
-  title?: string
-}
+async function suggestTracks(
+  interaction: AutocompleteInteraction,
+  byPosition: boolean
+) {
+  try {
+    const player = interaction.client.aqua.players.get(
+      interaction.guildId ?? ''
+    )
+    const query = interaction.getInput?.()?.toLowerCase() ?? ''
+    const results = []
+    const limit = byPosition ? 94 : 100
 
-function createAutocompleteResults(
-  queue: QueueItemLike[],
-  focused: string,
-  includePosition: true
-): { name: string; value: number }[]
-function createAutocompleteResults(
-  queue: QueueItemLike[],
-  focused: string,
-  includePosition?: false
-): { name: string; value: string }[]
-function createAutocompleteResults(
-  queue: QueueItemLike[],
-  focused: string,
-  includePosition = false
-): { name: string; value: number | string }[] {
-  if (!queue?.length) {
-    return []
-  }
+    for (const [index, item] of getQueueItems(player).entries()) {
+      const title = getTrackTitle(item)
+      if (!title) {
+        continue
+      }
 
-  const results: { name: string; value: number | string }[] = []
-  const focusedLower = focused.toLowerCase()
-  const maxResults = 25
+      if (!title.toLowerCase().includes(query)) {
+        continue
+      }
 
-  for (let i = 0; i < queue.length && results.length < maxResults; i++) {
-    const item = queue[i]
-    const title = getTrackTitle(item)
-    if (!title) {
-      continue
-    }
-    const titleLower = title.toLowerCase()
-
-    if (focused && !titleLower.includes(focusedLower)) {
-      continue
+      const label =
+        title.length > limit ? `${title.slice(0, limit - 3)}...` : title
+      const position = index + 1
+      results.push(
+        byPosition
+          ? { name: `${position}. ${label}`, value: position }
+          : { name: label, value: title }
+      )
+      if (results.length === 25) {
+        break
+      }
     }
 
-    if (includePosition) {
-      const truncatedTitle =
-        title.length > 94 ? `${title.slice(0, 91)}...` : title
-      results.push({
-        name: `${i + 1}. ${truncatedTitle}`,
-        value: i + 1
-      })
-    } else {
-      const truncatedTitle =
-        title.length > 100 ? `${title.slice(0, 97)}...` : title
-      results.push({
-        name: truncatedTitle,
-        value: title
-      })
-    }
+    return interaction.respond(results)
+  } catch {
+    return interaction.respond([])
   }
-
-  return results
 }
 
 const options = {
   name: createStringOption({
     description: 'The song to jump to',
     required: false,
-    autocomplete: async (interaction) => {
-      try {
-        const player = interaction.client.aqua.players.get(
-          interaction.guildId || ''
-        )
-        const focused = interaction.getInput?.()?.toLowerCase() || ''
-        const results = createAutocompleteResults(
-          getQueueItems(player),
-          focused,
-          false
-        )
-        return interaction.respond(results)
-      } catch {
-        return interaction.respond([])
-      }
-    }
+    autocomplete: (interaction) => suggestTracks(interaction, false)
   }),
   position: createIntegerOption({
     description: 'The song number to jump to',
     required: false,
-    autocomplete: async (interaction) => {
-      try {
-        const player = interaction.client.aqua.players.get(
-          interaction.guildId || ''
-        )
-        const focused = interaction.getInput?.()?.toLowerCase() || ''
-        const results = createAutocompleteResults(
-          getQueueItems(player),
-          focused,
-          true
-        )
-        return interaction.respond(results)
-      } catch {
-        return interaction.respond([])
-      }
-    }
+    autocomplete: (interaction) => suggestTracks(interaction, true)
   })
 }
 
@@ -143,6 +93,7 @@ export default class JumpCommand extends Command {
         content: t.jump?.noSongsInQueue || 'No songs in queue',
         flags: 64
       })
+
       return
     }
 
@@ -151,9 +102,11 @@ export default class JumpCommand extends Command {
     if (!player) {
       return
     }
+
     if (!(await safeDefer(ctx, true))) {
       return
     }
+
     try {
       if (position !== undefined) {
         return await this.handlePositionJump(ctx, player, position)
@@ -198,6 +151,7 @@ export default class JumpCommand extends Command {
         content: errorMsg,
         flags: 64
       })
+
       return
     }
 
@@ -206,10 +160,12 @@ export default class JumpCommand extends Command {
         content: 'Already at position 1',
         flags: 64
       })
+
       return
     }
 
     const itemsToRemove = position - 1
+
     for (let i = 0; i < itemsToRemove; i++) {
       player.queue.dequeue()
     }
@@ -238,6 +194,7 @@ export default class JumpCommand extends Command {
         content: errorMsg,
         flags: 64
       })
+
       return
     }
 
@@ -248,6 +205,7 @@ export default class JumpCommand extends Command {
         content: alreadyPlayingMsg,
         flags: 64
       })
+
       return
     }
 

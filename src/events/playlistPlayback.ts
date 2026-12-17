@@ -21,9 +21,7 @@ type PlaylistPlayerLike = {
 }
 
 export type PlaylistPlayerDecision =
-  | { action: 'create' }
-  | { action: 'reuse' }
-  | { action: 'reject' }
+  { action: 'create' } | { action: 'reuse' } | { action: 'reject' }
 
 export const decidePlaylistPlayer = (
   player: PlaylistPlayerLike | null | undefined,
@@ -35,6 +33,7 @@ export const decidePlaylistPlayer = (
 
   const playerChannelId =
     player.voiceChannel || player._lastVoiceChannel || null
+
   return playerChannelId === callerChannelId
     ? { action: 'reuse' }
     : { action: 'reject' }
@@ -68,32 +67,36 @@ export const resolveTrack = async (
   try {
     const sourceStr = String(track?.source || '').toLowerCase()
     const queries = buildTrackResolveQueries(track)
+
     for (const query of queries) {
       if (state?.cancelled) {
         return null
       }
-      const isUrl = /^https?:\/\//.test(query)
-      const res = await aqua.resolve({
+
+      const options: { query: string; requester: UserLike; source?: string } = {
         query,
-        requester,
-        ...(query.startsWith('isrc:')
-          ? { source: 'spsearch' }
-          : sourceStr.includes('youtube') && !isUrl
-            ? { source: 'ytsearch' }
-            : {})
-      })
+        requester
+      }
+
+      if (query.startsWith('isrc:')) {
+        options.source = 'spsearch'
+      } else if (sourceStr.includes('youtube') && !/^https?:\/\//.test(query)) {
+        options.source = 'ytsearch'
+      }
+
+      const res = await aqua.resolve(options)
 
       const loadType = String(res?.loadType || '').toUpperCase()
       if (!res || loadType === 'LOAD_FAILED' || loadType === 'NO_MATCHES') {
         continue
       }
 
-      const tracks = res.tracks
-      const firstTrack = Array.isArray(tracks) ? tracks[0] : null
+      const firstTrack = res.tracks?.[0]
       if (firstTrack) {
         return firstTrack
       }
     }
+
     return null
   } catch {
     return null
@@ -109,12 +112,14 @@ export const resolveTracksConcurrently = async <TItem, TResult>(
   if (!itemCount) {
     return []
   }
+
   const workerCount = Math.min(limit > 0 ? limit : 1, itemCount)
   const results: Array<TResult | null> = new Array(itemCount)
   let nextIndex = 0
   const workers = Array.from({ length: workerCount }, async () => {
     while (nextIndex < itemCount) {
       const itemIndex = nextIndex++
+
       try {
         const item = items[itemIndex]
         if (item !== undefined) {
@@ -147,10 +152,12 @@ export const registerPendingPlaylistLoads = (
   if (!player.guildId || player.destroyed) {
     return 0
   }
+
   const accepted = docs.slice(0, getQueueCapacity(player))
   if (!accepted.length) {
     return 0
   }
+
   let entry = pendingPlaylistLoads.get(player)
   if (!entry) {
     entry = { docs: [] }
@@ -158,6 +165,7 @@ export const registerPendingPlaylistLoads = (
   }
   entry.docs.push(...accepted.map((track) => ({ track, requester })))
   getQueueLoadState(player).pending += accepted.length
+
   return accepted.length
 }
 
@@ -179,15 +187,19 @@ export const topUpPlaylistBuffer = async (
   if (!player?.guildId || player.destroyed) {
     return 0
   }
+
   const running = topUpInflight.get(player)
   if (running) {
     await running
+
     return topUpPlaylistBuffer(aqua, player, targetSize)
   }
+
   const entry = pendingPlaylistLoads.get(player)
   if (!entry) {
     return 0
   }
+
   const state = getQueueLoadState(player)
   const work = (async () => {
     let loaded = 0
@@ -213,21 +225,26 @@ export const topUpPlaylistBuffer = async (
       }
       entry.docs.splice(0, chunk.length)
       state.pending -= chunk.length
+
       for (const track of resolved) {
         if (enqueueTrack(player, track, state)) {
           loaded += 1
         }
       }
     }
+
     if (!state.cancelled && pendingPlaylistLoads.get(player) === entry) {
       if (!entry.docs.length) {
         pendingPlaylistLoads.delete(player)
       }
+
       await maybeStartPlayback(player)
     }
+
     return loaded
   })()
   topUpInflight.set(player, work)
+
   try {
     return await work
   } finally {

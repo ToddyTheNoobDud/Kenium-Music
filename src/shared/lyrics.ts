@@ -36,16 +36,18 @@ const safeNumber = (value: unknown) => {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return value
   }
+
   if (typeof value === 'string' && value.trim() !== '') {
     const parsed = Number(value)
     if (Number.isFinite(parsed)) {
       return parsed
     }
   }
+
   return undefined
 }
 
-const normalize = (value: string | undefined) =>
+export const normalizeLyricsText = (value: string | undefined) =>
   String(value || '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -55,15 +57,17 @@ const normalize = (value: string | undefined) =>
     .trim()
 
 const similarity = (left: string | undefined, right: string | undefined) => {
-  const a = normalize(left)
-  const b = normalize(right)
+  const a = normalizeLyricsText(left)
+  const b = normalizeLyricsText(right)
 
   if (!a || !b) {
     return 0
   }
+
   if (a === b) {
     return 1
   }
+
   if (a.includes(b) || b.includes(a)) {
     return 0.9
   }
@@ -77,6 +81,7 @@ const similarity = (left: string | undefined, right: string | undefined) => {
       common++
     }
   }
+
   return (2 * common) / (aTokens.size + bTokens.size)
 }
 

@@ -39,6 +39,7 @@ export default class Seek extends Command {
       if (!player) {
         return
       }
+
       const { time } = ctx.options
 
       player.seek(time * 1000)
@@ -53,6 +54,7 @@ export default class Seek extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

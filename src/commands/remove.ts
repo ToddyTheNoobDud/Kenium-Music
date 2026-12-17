@@ -54,6 +54,7 @@ const options = {
         .map((track: TrackLike, index: number): ChoiceLike => {
           const title = getTrackTitle(track) || 'Unknown'
           const name = formatTrackName(`${index + 1}: ${title}`)
+
           return { name, value: index + 1 }
         })
         .filter(
@@ -89,6 +90,7 @@ export default class removecmds extends Command {
       if (!player) {
         return
       }
+
       const { position } = ctx.options
 
       const tracks = getQueueItems<Track>(player)
@@ -102,6 +104,7 @@ export default class removecmds extends Command {
           ],
           flags: 64
         })
+
         return
       }
 
@@ -118,6 +121,7 @@ export default class removecmds extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

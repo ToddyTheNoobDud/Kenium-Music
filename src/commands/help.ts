@@ -19,12 +19,7 @@ type CommandLike = {
 }
 
 type HelpCategoryId =
-  | 'start'
-  | 'playback'
-  | 'queue'
-  | 'library'
-  | 'tools'
-  | 'system'
+  'start' | 'playback' | 'queue' | 'library' | 'tools' | 'system'
 
 type HelpCategory = {
   id: HelpCategoryId
@@ -262,11 +257,13 @@ export default class HelpCommand extends Command {
     }
 
     const names = CATEGORY_COMMANDS[category]
+
     return commands.filter((command) => names.has(command.name))
   }
 
   private _getTotalPages(commands: CommandLike[], category: HelpCategoryId) {
     const categoryCommands = this._getCommandsForCategory(commands, category)
+
     return Math.max(1, Math.ceil(categoryCommands.length / COMMANDS_PER_PAGE))
   }
 
@@ -365,6 +362,7 @@ export default class HelpCommand extends Command {
             if (index < chunk.length - 1) {
               rows.push({ type: 14, divider: true, spacing: 1 })
             }
+
             return rows
           })
         : [

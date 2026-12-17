@@ -34,6 +34,7 @@ export default class resumecmds extends Command {
           ],
           flags: 64
         })
+
         return
       }
 
@@ -49,6 +50,7 @@ export default class resumecmds extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

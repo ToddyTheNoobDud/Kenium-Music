@@ -23,9 +23,7 @@ export const getQueueLength = (queue?: QueueLike<TrackLike> | null) =>
   queue?.size ?? 0
 
 type QueueSourceLike<TTrack> =
-  | { queue?: Pick<QueueLike<TTrack>, 'size' | 'toArray'> }
-  | null
-  | undefined
+  { queue?: Pick<QueueLike<TTrack>, 'size' | 'toArray'> } | null | undefined
 
 export const getTrackTitle = (track: TrackLike | null | undefined) =>
   track?.info?.title || track?.title || ''
@@ -40,6 +38,7 @@ export const getQueueSize = (player: QueueSourceLike<TrackLike>): number =>
 export const formatTime = (ms: number | undefined) => {
   const s = Math.floor((ms || 0) / 1000)
   const pad = (n: number) => String(n).padStart(2, '0')
+
   return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`
 }
 
@@ -50,6 +49,7 @@ export const truncateText = (
   if (!text) {
     return ''
   }
+
   if (text.length <= maxLength) {
     return text
   }
@@ -58,6 +58,7 @@ export const truncateText = (
   if (processed.length <= maxLength) {
     return processed
   }
+
   return `${processed.slice(0, maxLength - 3).trimEnd()}...`
 }
 
@@ -73,15 +74,19 @@ export const getPlatform = (uri: string | null | undefined) => {
   if (value.includes('soundcloud')) {
     return MUSIC_PLATFORMS.soundcloud
   }
+
   if (value.includes('spotify')) {
     return MUSIC_PLATFORMS.spotify
   }
+
   if (value.includes('deezer')) {
     return MUSIC_PLATFORMS.deezer
   }
+
   if (value.includes('youtu')) {
     return MUSIC_PLATFORMS.youtube
   }
+
   return MUSIC_PLATFORMS.youtube
 }
 
@@ -107,6 +112,7 @@ export const createNowPlayingEmbed = (
       client.me?.avatarURL({ extension: 'webp' }) ||
       ''
   })
+
   return container.addComponents(
     new ActionRow({
       type: 1,
@@ -155,6 +161,7 @@ export const updateNowPlayingEmbed = async (
     if (player) {
       player.nowPlayingMessage = null
     }
+
     return
   }
 
@@ -179,9 +186,11 @@ export const deleteNowPlayingMessage = async (
   if (player) {
     player.nowPlayingMessage = null
   }
+
   if (!message) {
     return
   }
+
   await message.delete().catch(() => {})
 }
 

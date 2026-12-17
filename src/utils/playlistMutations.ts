@@ -1,4 +1,16 @@
 import { LIMITS } from '../shared/constants.ts'
+import type { Track } from '../shared/types.ts'
+
+export const PLAYLIST_TRACK_MAX_BYTES = 4096
+
+export function exceedsPlaylistTrackBudget(track: Track): boolean {
+  return (
+    Object.values(track).some(
+      (value) =>
+        typeof value === 'string' && value.length > PLAYLIST_TRACK_MAX_BYTES
+    ) || Buffer.byteLength(JSON.stringify(track)) > PLAYLIST_TRACK_MAX_BYTES
+  )
+}
 
 export type PlaylistAggregate = {
   trackCount: number
@@ -6,9 +18,7 @@ export type PlaylistAggregate = {
 }
 
 export type PlaylistCreationValidation =
-  | 'name-too-long'
-  | 'playlist-limit'
-  | null
+  'name-too-long' | 'playlist-limit' | null
 
 export function calculatePlaylistAggregate(
   tracks: ReadonlyArray<{ duration?: number }>
@@ -29,9 +39,11 @@ export function validatePlaylistCreation(
   if (name.length > LIMITS.MAX_NAME_LENGTH) {
     return 'name-too-long'
   }
+
   if (playlistCount >= LIMITS.MAX_PLAYLISTS) {
     return 'playlist-limit'
   }
+
   return null
 }
 

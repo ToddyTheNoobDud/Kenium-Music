@@ -1,32 +1,19 @@
 import type { Player } from 'aqualink'
 import {
-  type APIContainerComponent,
-  type APITextDisplayComponent,
   type ButtonInteraction,
-  Container,
   createEvent,
   type StringSelectMenuInteraction,
   type UsingClient
 } from 'seyfert'
-import { ICONS, LIMITS } from '../shared/constants.ts'
-import {
-  getQueueLength,
-  truncateText,
-  updateNowPlayingEmbed
-} from '../shared/nowPlaying.ts'
+import { getQueueLength, updateNowPlayingEmbed } from '../shared/nowPlaying.ts'
 import {
   ensureMemberCanControlPlayer,
   getQueueLoadState,
   playPreviousTrack
 } from '../shared/playback.ts'
 import { getOrCreatePlayer } from '../shared/player.ts'
-import type { Playlist } from '../shared/types.ts'
-import {
-  createButtons,
-  extractYouTubeId,
-  formatDuration,
-  shuffleArray
-} from '../shared/utils.ts'
+import { buildPlaylistPage } from '../shared/playlistPage.ts'
+import { shuffleArray } from '../shared/utils.ts'
 import {
   getPlaylistsCollection,
   getPlaylistTracks,
@@ -37,7 +24,10 @@ import {
   isInteractionExpired,
   safeDefer
 } from '../utils/interactions.ts'
-import { classifyInteractionId } from './playlistInteraction.ts'
+import {
+  classifyInteractionId,
+  type PlaylistInteraction
+} from './playlistInteraction.ts'
 import {
   decidePlaylistPlayer,
   registerPendingPlaylistLoads,
@@ -49,7 +39,7 @@ type MusicComponentInteraction = ButtonInteraction | StringSelectMenuInteraction
 const VOLUME_STEP = 10
 const MAX_VOLUME = 100
 const MIN_VOLUME = 0
-const PAGE_SIZE = LIMITS.PAGE_SIZE
+
 const PLAYLIST_VIEW_FLAGS = 64 | 32768
 
 type ActionResult = {
@@ -57,44 +47,13 @@ type ActionResult = {
   shouldUpdate: boolean
 }
 
-type PlaylistSummary = Pick<
-  Playlist,
-  '_id' | 'name' | 'description' | 'totalDuration' | 'playCount' | 'trackCount'
->
-
-const getSourceIcon = (uri: string | undefined) => {
-  const source = uri?.toLowerCase() ?? ''
-  if (source.includes('youtu')) {
-    return ICONS.youtube
-  }
-  if (source.includes('spotify')) {
-    return ICONS.spotify
-  }
-  if (source.includes('soundcloud')) {
-    return ICONS.soundcloud
-  }
-  return ICONS.music
-}
-
-const safeReply = async (
+async function safeReply(
   interaction: MusicComponentInteraction,
-  content: string
-) => {
+  content: string,
+  method: 'editOrReply' | 'followup' = 'editOrReply'
+) {
   try {
-    await interaction.editOrReply({ content })
-  } catch (error) {
-    if (!isInteractionExpired(error)) {
-      throw error
-    }
-  }
-}
-
-const safeFollowup = async (
-  interaction: MusicComponentInteraction,
-  content: string
-) => {
-  try {
-    await interaction.followup({ content })
+    await interaction[method]({ content })
   } catch (error) {
     if (!isInteractionExpired(error)) {
       throw error
@@ -111,6 +70,7 @@ const adjustVolume = async (
     Math.max(MIN_VOLUME, player.volume + delta)
   )
   await player.setVolume(volume)
+
   return {
     message: `${delta > 0 ? '🔊' : '🔉'} Volume set to ${volume}%`,
     shouldUpdate: true
@@ -126,6 +86,7 @@ const actionHandlers: Record<
 
   previous: async (player: Player) => {
     const playedPrevious = await playPreviousTrack(player)
+
     return playedPrevious
       ? { message: '⏮️ Playing the previous track.', shouldUpdate: false }
       : {
@@ -136,11 +97,13 @@ const actionHandlers: Record<
 
   resume: async (player: Player) => {
     await player.pause(false)
+
     return { message: '▶️ Resumed playback.', shouldUpdate: true }
   },
 
   pause: async (player: Player) => {
     await player.pause(true)
+
     return { message: '⏸️ Paused playback.', shouldUpdate: true }
   },
 
@@ -151,114 +114,11 @@ const actionHandlers: Record<
         shouldUpdate: false
       }
     }
+
     await player.skip()
+
     return { message: '⏭️ Skipped to the next track.', shouldUpdate: false }
   }
-}
-
-const buildPlaylistPage = (
-  playlist: PlaylistSummary,
-  playlistName: string,
-  userId: string,
-  page: number | undefined
-) => {
-  const total = playlist.trackCount
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const currentPage = Math.min(Math.max(1, page || 1), totalPages)
-  const startIdx = (currentPage - 1) * PAGE_SIZE
-
-  const tracks = getPlaylistTracks(playlist._id, {
-    limit: PAGE_SIZE,
-    skip: startIdx,
-    fields: ['title', 'author', 'duration', 'uri']
-  })
-
-  const header = [
-    `## ${ICONS.playlist} ${playlistName}`,
-    `-# ${total} tracks • ${formatDuration(playlist?.totalDuration || 0)} • ${playlist?.playCount || 0} plays`
-  ]
-  if (playlist?.description) {
-    header.push(`-# ${playlist.description}`)
-  }
-
-  const content: APIContainerComponent['components'] = [
-    { type: 10, content: header.join('\n') },
-    { type: 14, divider: true, spacing: 1 }
-  ]
-
-  if (tracks.length) {
-    const range = `### Tracks (${startIdx + 1}-${startIdx + tracks.length} of ${total})`
-    const titleBlock: APITextDisplayComponent = { type: 10, content: range }
-    const firstVideoId = extractYouTubeId(tracks[0]?.uri)
-    content.push(
-      firstVideoId
-        ? {
-            type: 9,
-            components: [titleBlock],
-            accessory: {
-              type: 11,
-              media: {
-                url: `https://img.youtube.com/vi/${firstVideoId}/maxresdefault.jpg`
-              }
-            }
-          }
-        : titleBlock,
-      {
-        type: 10,
-        content: tracks
-          .map((track, index) => {
-            const position = String(startIdx + index + 1).padStart(2, '0')
-            const title = truncateText(track.title, 60)
-            const heading = track.uri
-              ? `**${position}.** [\`${title}\`](${track.uri})`
-              : `**${position}.** \`${title}\``
-            return `${heading}\n-# ${ICONS.artist} ${track.author || 'Unknown'} • ${ICONS.duration} ${formatDuration(track.duration || 0)} ${getSourceIcon(track.uri)}`
-          })
-          .join('\n\n')
-      }
-    )
-  } else {
-    content.push({
-      type: 10,
-      content: '-# No tracks in this playlist yet.'
-    })
-  }
-
-  content.push(
-    { type: 14, divider: true, spacing: 2 },
-    createButtons([
-      {
-        id: `play_playlist_${playlistName}_${userId}`,
-        label: 'Play',
-        emoji: ICONS.play,
-        style: 3
-      },
-      {
-        id: `shuffle_playlist_${playlistName}_${userId}`,
-        label: 'Shuffle',
-        emoji: ICONS.shuffle,
-        style: 1
-      },
-      ...(totalPages > 1
-        ? [
-            {
-              id: `playlist_prev_${currentPage}_${playlistName}_${userId}`,
-              label: 'Previous',
-              emoji: '◀️',
-              disabled: currentPage === 1
-            },
-            {
-              id: `playlist_next_${currentPage}_${playlistName}_${userId}`,
-              label: 'Next',
-              emoji: '▶️',
-              disabled: currentPage === totalPages
-            }
-          ]
-        : [])
-    ]).toJSON()
-  )
-
-  return { container: new Container({ components: content }) }
 }
 
 const displayPlaylistPage = async (
@@ -280,7 +140,7 @@ const displayPlaylistPage = async (
     return { message: '❌ Playlist not found.', shouldUpdate: false }
   }
 
-  const { container } = buildPlaylistPage(
+  const container = buildPlaylistPage(
     playlist,
     String(playlist.name || 'Playlist'),
     query.userId,
@@ -292,6 +152,7 @@ const displayPlaylistPage = async (
     components: [container],
     flags: PLAYLIST_VIEW_FLAGS
   })
+
   return { message: '', shouldUpdate: false }
 }
 
@@ -327,6 +188,7 @@ const playPlaylist = async (
       shouldUpdate: false
     }
   }
+
   if (!interaction.guildId) {
     return { message: '\u274c Guild not found', shouldUpdate: false }
   }
@@ -342,6 +204,7 @@ const playPlaylist = async (
       shouldUpdate: false
     }
   }
+
   const player =
     playerDecision.action === 'reuse'
       ? existingPlayer
@@ -368,6 +231,7 @@ const playPlaylist = async (
   if (!accepted) {
     return { message: 'The queue limit is 1,000 tracks.', shouldUpdate: false }
   }
+
   const loaded = await topUpPlaylistBuffer(client.aqua, player, 10)
   if (state.cancelled) {
     return { message: 'Playback loading was cancelled.', shouldUpdate: false }
@@ -391,6 +255,58 @@ const playPlaylist = async (
   }
 }
 
+type PlaylistControl = Extract<
+  PlaylistInteraction,
+  { kind: 'playlist' | 'playlist-select' }
+>
+
+async function runPlaylistControl(
+  interaction: MusicComponentInteraction,
+  client: UsingClient,
+  control: PlaylistControl
+) {
+  const { userId } = control
+  if (control.kind === 'playlist-select') {
+    const id = interaction.isStringSelectMenu()
+      ? interaction.values[0]
+      : undefined
+    if (!id) {
+      return { message: '❌ No playlist was selected.', shouldUpdate: false }
+    }
+
+    return displayPlaylistPage(interaction, { _id: id, userId })
+  }
+
+  switch (control.action) {
+    case 'view':
+      return displayPlaylistPage(interaction, {
+        _id: control.playlistId,
+        userId
+      })
+    case 'play':
+    case 'shuffle':
+      return playPlaylist(
+        interaction,
+        client,
+        userId,
+        control.playlistName,
+        control.action === 'shuffle'
+      )
+    case 'previous':
+    case 'next': {
+      const page = control.page || 1
+      const target =
+        control.action === 'previous' ? Math.max(1, page - 1) : page + 1
+
+      return displayPlaylistPage(
+        interaction,
+        { userId, name: control.playlistName },
+        target
+      )
+    }
+  }
+}
+
 export default createEvent({
   data: { name: 'interactionCreate' },
   run: async (interaction, client): Promise<void> => {
@@ -402,14 +318,17 @@ export default createEvent({
     if (classified.kind === 'ignore') {
       return
     }
+
     if (classified.kind === 'unknown') {
       if (!(await safeDefer(interaction, 64))) {
         return
       }
+
       await safeReply(
         interaction,
         '❌ This component action is not recognized.'
       )
+
       return
     }
 
@@ -421,10 +340,12 @@ export default createEvent({
         if (!(await safeDefer(interaction, 64))) {
           return
         }
+
         await safeReply(
           interaction,
           '❌ Only the playlist owner can use this control.'
         )
+
         return
       }
       // Page turns edit the detail card in place so flipping through a
@@ -439,49 +360,17 @@ export default createEvent({
           if (isInteractionExpired(error)) {
             return
           }
+
           throw error
         }
       } else if (!(await safeDefer(interaction, 64))) {
         return
       }
+
       try {
-        let result: ActionResult
-        if (classified.kind === 'playlist-select') {
-          const playlistId = interaction.isStringSelectMenu()
-            ? interaction.values[0]
-            : undefined
-          result = playlistId
-            ? await displayPlaylistPage(interaction, {
-                _id: playlistId,
-                userId: classified.userId
-              })
-            : { message: '❌ No playlist was selected.', shouldUpdate: false }
-        } else if (classified.action === 'view') {
-          result = await displayPlaylistPage(interaction, {
-            _id: classified.playlistId,
-            userId: classified.userId
-          })
-        } else if (
-          classified.action === 'play' ||
-          classified.action === 'shuffle'
-        ) {
-          result = await playPlaylist(
-            interaction,
-            client,
-            classified.userId,
-            classified.playlistName,
-            classified.action === 'shuffle'
-          )
-        } else {
-          const page = ('page' in classified ? classified.page : 1) || 1
-          result = await displayPlaylistPage(
-            interaction,
-            { userId: classified.userId, name: classified.playlistName },
-            classified.action === 'previous' ? Math.max(1, page - 1) : page + 1
-          )
-        }
+        const result = await runPlaylistControl(interaction, client, classified)
         if (result.message) {
-          await safeFollowup(interaction, result.message)
+          await safeReply(interaction, result.message, 'followup')
         }
       } catch (err) {
         if (isInteractionExpired(err)) {
@@ -490,17 +379,17 @@ export default createEvent({
         console.error('Playlist button error:', err)
         await safeReply(interaction, '❌ An error occurred.')
       }
+
+      return
+    }
+
+    if (!(await safeDefer(interaction, 64))) {
       return
     }
 
     if (!interaction.guildId) {
-      if (!(await safeDefer(interaction, 64))) {
-        return
-      }
       await safeReply(interaction, '❌ This control requires a server.')
-      return
-    }
-    if (!(await safeDefer(interaction, 64))) {
+
       return
     }
 
@@ -510,13 +399,16 @@ export default createEvent({
         interaction,
         '\u274c There is no active music player in this server.'
       )
+
       return
     }
+
     if (!player.current) {
       await safeReply(
         interaction,
         '\u274c There is no music playing right now.'
       )
+
       return
     }
 
@@ -532,6 +424,7 @@ export default createEvent({
         interaction,
         controlCheck.reason || '\u274c You are not allowed to use this button.'
       )
+
       return
     }
 
@@ -541,12 +434,13 @@ export default createEvent({
         interaction,
         '\u274c This button action is not recognized.'
       )
+
       return
     }
 
     try {
       const result = await handler(player)
-      await safeFollowup(interaction, result.message)
+      await safeReply(interaction, result.message, 'followup')
       if (result.shouldUpdate && player.current) {
         await updateNowPlayingEmbed(player, client)
       }

@@ -91,6 +91,7 @@ export const createButtons = (configs: ButtonConfig[]) => {
     if (config.emoji) {
       button.setEmoji(config.emoji)
     }
+
     if (config.disabled) {
       button.setDisabled(true)
     }
@@ -104,11 +105,13 @@ export const formatDuration = (ms: number | undefined) => {
   if (!ms) {
     return '00:00'
   }
+
   const totalSeconds = Math.floor(ms / 1000)
   const hours = Math.floor(totalSeconds / 3600)
   const minutes = Math.floor((totalSeconds % 3600) / 60)
   const seconds = totalSeconds % 60
   const paddedSeconds = String(seconds).padStart(2, '0')
+
   return hours > 0
     ? `${hours}:${String(minutes).padStart(2, '0')}:${paddedSeconds}`
     : `${minutes}:${paddedSeconds}`
@@ -118,16 +121,20 @@ export const determineSource = (uri: string | undefined) => {
   if (!uri) {
     return '\u2753 Unknown'
   }
+
   const source = uri.toLowerCase()
   if (source.includes('youtu')) {
     return `${ICONS.youtube} YouTube`
   }
+
   if (source.includes('spotify')) {
     return `${ICONS.spotify} Spotify`
   }
+
   if (source.includes('soundcloud')) {
     return `${ICONS.soundcloud} SoundCloud`
   }
+
   return `${ICONS.music} Music`
 }
 
@@ -135,7 +142,9 @@ export const extractYouTubeId = (url: string | undefined) => {
   if (!url) {
     return null
   }
+
   const match = YT_REGEX.exec(url)
+
   return match?.[1] ?? null
 }
 
@@ -158,6 +167,7 @@ export const handlePlaylistAutocomplete = async (
       .map((playlist) => playlist.name)
     PLAYLIST_NAME_CACHE.set(userId, names)
   }
+
   return interaction.respond(
     names.length
       ? names.map((name) => ({ name: name.slice(0, 100), value: name }))
@@ -238,12 +248,14 @@ export const handleTrackIndexAutocomplete = async (
 
 export const shuffleArray = <T>(array: T[]) => {
   const shuffled = [...array]
+
   for (let index = shuffled.length - 1; index > 0; index--) {
     const targetIndex = Math.floor(Math.random() * (index + 1))
     const current = shuffled[index] as T
     shuffled[index] = shuffled[targetIndex] as T
     shuffled[targetIndex] = current
   }
+
   return shuffled
 }
 
@@ -251,9 +263,11 @@ export const truncate = (text: string | undefined, max: number): string => {
   if (!text) {
     return ''
   }
+
   if (text.length <= max) {
     return text
   }
+
   return `${text.slice(0, Math.max(0, max - 1)).trimEnd()}\u2026`
 }
 
@@ -270,10 +284,12 @@ export const mapPool = async <T>(
       if (shouldStop?.()) {
         return
       }
+
       const itemIndex = nextIndex++
       if (itemIndex >= items.length) {
         return
       }
+
       try {
         const item = items[itemIndex]
         if (item !== undefined) {
@@ -284,6 +300,7 @@ export const mapPool = async <T>(
       }
     }
   }
+
   const runners = Array.from(
     { length: Math.min(concurrency, items.length) },
     next

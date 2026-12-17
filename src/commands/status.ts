@@ -8,6 +8,7 @@ import {
   Middlewares
 } from 'seyfert'
 import { presenceState as state } from '../events/botReady.ts'
+import { safeDefer } from '../utils/interactions.ts'
 
 const CPU_CACHE = {
   model: cpus()[0]?.model.replace(/®|™/g, '').trim().split('@') || [],
@@ -15,6 +16,7 @@ const CPU_CACHE = {
   lastCheck: 0,
   loadAvg: [0, 0, 0]
 }
+
 const BANNER_CACHE = {
   url: null as string | null,
   lastFetch: 0,
@@ -28,18 +30,24 @@ function formatDates(totalSeconds: number): string {
 
   if (totalSeconds >= SECONDS_IN_DAY) {
     const days = Math.floor(totalSeconds / SECONDS_IN_DAY)
+
     return `${days} day${days > 1 ? 's' : ''}`
   }
+
   if (totalSeconds >= SECONDS_IN_HOUR) {
     const hours = Math.floor(totalSeconds / SECONDS_IN_HOUR)
+
     return `${hours} hour${hours > 1 ? 's' : ''}`
   }
+
   if (totalSeconds >= SECONDS_IN_MINUTE) {
     const minutes = Math.floor(totalSeconds / SECONDS_IN_MINUTE)
+
     return `${minutes} minute${minutes > 1 ? 's' : ''}`
   }
 
   const seconds = Math.floor(totalSeconds)
+
   return `${seconds} second${seconds !== 1 ? 's' : ''}`
 }
 
@@ -61,6 +69,7 @@ async function getBannerURL(
   if (client.me?.banner) {
     return client.me.bannerURL?.({ extension: 'webp', size: 4096 }) || null
   }
+
   const now = Date.now()
 
   // Check if we have a cached banner and it's still valid
@@ -95,8 +104,8 @@ async function getBannerURL(
 export default class statusCmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     const { client } = ctx
-    if (!ctx.deferred) {
-      await ctx.deferReply()
+    if (!(await safeDefer(ctx))) {
+      return
     }
 
     const now = Date.now()
@@ -111,6 +120,7 @@ export default class statusCmds extends Command {
       if (a.connected !== b.connected) {
         return a.connected ? -1 : 1
       }
+
       return (a.options?.name || '').localeCompare(b.options?.name || '')
     })
 
@@ -127,6 +137,7 @@ export default class statusCmds extends Command {
         0
       )
     }
+
     const memory = process.memoryUsage()
     const gatewayLatency = client.gateway.latency
     const pingText = Number.isFinite(gatewayLatency)

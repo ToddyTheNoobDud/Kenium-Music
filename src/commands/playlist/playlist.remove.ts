@@ -15,12 +15,12 @@ import {
 } from '../../shared/utils.ts'
 import {
   getDatabase,
+  getPlaylistAggregate,
   getPlaylistsCollection,
   getPlaylistTracks,
   getTracksCollection
 } from '../../utils/db.ts'
 import { getContextTranslations } from '../../utils/i18n.ts'
-import { calculatePlaylistAggregate } from '../../utils/playlistMutations.ts'
 
 const options = {
   playlist: createStringOption({
@@ -81,6 +81,7 @@ export class RemoveCommand extends SubCommand {
 
     let totalTracks = 0
     let removedTrack: ReturnType<typeof getPlaylistTracks>[number] | undefined
+
     try {
       totalTracks = getTracksCollection().count({ playlistId: playlist._id })
       removedTrack =
@@ -114,12 +115,8 @@ export class RemoveCommand extends SubCommand {
         if (deleted !== 1) {
           throw new Error('Track was not deleted; playlist metadata unchanged')
         }
-        const aggregate = calculatePlaylistAggregate(
-          getTracksCollection().find(
-            { playlistId: playlist._id },
-            { fields: ['duration'] }
-          )
-        )
+
+        const aggregate = getPlaylistAggregate(playlist._id)
         const updated = getPlaylistsCollection().update(
           { _id: playlist._id },
           {
@@ -134,6 +131,7 @@ export class RemoveCommand extends SubCommand {
       })
     } catch (dbError) {
       console.error('Failed to update playlist after track removal:', dbError)
+
       return ctx.write({
         embeds: [
           createEmbed(

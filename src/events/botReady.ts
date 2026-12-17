@@ -44,11 +44,13 @@ export const updatePresence = (client: Client<true>) => {
   if (presenceState.presenceInterval) {
     clearInterval(presenceState.presenceInterval)
   }
+
   let activityIndex = 0
   presenceState.presenceInterval = setInterval(() => {
     if (!client.me?.id) {
       return
     }
+
     const now = Date.now()
     if (now - presenceState.lastCountUpdate > COUNT_CACHE_TTL) {
       presenceState.cachedGuildCount = client.cache.guilds?.count() ?? 0
@@ -90,6 +92,7 @@ const restoreSavedPlayers = async (client: UsingClient): Promise<void> => {
     return
   }
   startupStarted = true
+
   try {
     await client.aqua.loadPlayers()
     client.logger.info('[Aqua] Restored saved players from disk.')
@@ -124,22 +127,26 @@ const tryInitAqua = async (client: UsingClient) => {
   if (!client.botId) {
     return false
   }
+
   try {
     if (!hasReadyAqua(client)) {
       await client.aqua.init(client.botId)
       client.logger.info('[Aqua] Connected to Lavalink node(s).')
     }
+
     if (hasReadyAqua(client)) {
       void restoreSavedPlayers(client)
     } else {
       client.aqua.once('nodeReady', () => void restoreSavedPlayers(client))
     }
+
     return true
   } catch (err) {
     client.logger.warn(
       `[Aqua] Init failed: ${err instanceof Error ? err.message : String(err)}. Retrying in ${AQUA_RETRY_DELAY / 1000}s.`
     )
     scheduleAquaRetry(client)
+
     return false
   }
 }

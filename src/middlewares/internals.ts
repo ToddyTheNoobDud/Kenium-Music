@@ -33,11 +33,13 @@ export const checkPlayer = createMiddleware<void>(
           throw err
         }
       }
+
       return stop()
     }
 
     next()
-  }
+  },
+  { stage: 'beforeOptions' }
 )
 
 export const checkVoice = createMiddleware<void>(
@@ -69,11 +71,13 @@ export const checkVoice = createMiddleware<void>(
           throw err
         }
       }
+
       return stop()
     }
 
     next()
-  }
+  },
+  { stage: 'beforeOptions' }
 )
 
 export const checkTrack = createMiddleware<void>(
@@ -103,9 +107,11 @@ export const checkTrack = createMiddleware<void>(
           throw err
         }
       }
+
       return stop()
     }
 
     next()
-  }
+  },
+  { stage: 'beforeOptions' }
 )

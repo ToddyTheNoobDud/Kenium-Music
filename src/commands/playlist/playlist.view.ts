@@ -53,6 +53,7 @@ function createSelectMenu(
     if (opt.description) {
       option.setDescription(opt.description)
     }
+
     if (opt.emoji) {
       option.setEmoji(opt.emoji)
     }
@@ -66,15 +67,19 @@ function getSourceIcon(uri: string): string {
   if (!uri) {
     return ICONS.music
   }
+
   if (uri.includes('youtube.com') || uri.includes('youtu.be')) {
     return ICONS.youtube
   }
+
   if (uri.includes('spotify.com')) {
     return ICONS.spotify
   }
+
   if (uri.includes('soundcloud.com')) {
     return ICONS.soundcloud
   }
+
   return ICONS.music
 }
 
@@ -108,7 +113,7 @@ export class ViewCommand extends SubCommand {
           ]
         }
       )
-      if (!Array.isArray(playlists) || playlists.length === 0) {
+      if (!playlists.length) {
         const embed = createEmbed(
           'info',
           'No Playlists',
@@ -125,6 +130,7 @@ export class ViewCommand extends SubCommand {
           name: `${ICONS.add} Create One`,
           value: 'Use `/playlists create` to create your first playlist.'
         })
+
         return ctx.write({ embeds: [embed], flags: 64 })
       }
 
@@ -199,9 +205,8 @@ export class ViewCommand extends SubCommand {
     }
 
     const totalTracks =
-      typeof playlist.trackCount === 'number'
-        ? playlist.trackCount
-        : getTracksCollection().count({ playlistId: playlist._id })
+      playlist.trackCount ??
+      getTracksCollection().count({ playlistId: playlist._id })
 
     if (totalTracks === 0) {
       const embed = createEmbed(
@@ -265,6 +270,7 @@ export class ViewCommand extends SubCommand {
         const pos = String(startIdx + index + 1).padStart(2, '0')
         const duration = formatDuration(track.duration || 0)
         const source = getSourceIcon(track.uri)
+
         return `\`${pos}.\` **${track.title}**\n     ${ICONS.artist} ${track.author || 'Unknown'} - ${ICONS.duration} ${duration} ${source}`
       })
       .join('\n\n')

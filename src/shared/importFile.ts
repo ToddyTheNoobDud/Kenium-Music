@@ -31,10 +31,12 @@ export function decodeImportFileBytes(
 
   const bytes = new Uint8Array(totalBytes)
   let offset = 0
+
   for (const chunk of chunks) {
     bytes.set(chunk, offset)
     offset += chunk.byteLength
   }
+
   return new TextDecoder().decode(bytes)
 }
 
@@ -45,6 +47,7 @@ export async function fetchImportFile(
   validateImportFileSize(attachment.size, maxBytes)
 
   let response: Response
+
   try {
     response = await fetch(attachment.url, {
       signal: AbortSignal.timeout(IMPORT_FILE_TIMEOUT_MS)
@@ -55,6 +58,7 @@ export async function fetchImportFile(
         'The file download timed out. Please try again.'
       )
     }
+
     throw new ImportFileError('The file could not be downloaded.')
   }
 
@@ -79,6 +83,7 @@ export async function fetchImportFile(
   const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
   let totalBytes = 0
+
   try {
     while (true) {
       const { done, value } = await reader.read()
@@ -86,6 +91,7 @@ export async function fetchImportFile(
         break
       }
       totalBytes += value.byteLength
+
       try {
         validateImportFileSize(totalBytes, maxBytes)
       } catch (error) {
@@ -98,6 +104,7 @@ export async function fetchImportFile(
     if (error instanceof ImportFileError) {
       throw error
     }
+
     throw new ImportFileError('The file download was interrupted.')
   } finally {
     reader.releaseLock()
@@ -110,5 +117,6 @@ function formatBytes(bytes: number): string {
   if (bytes % (1024 * 1024) === 0) {
     return `${bytes / (1024 * 1024)} MiB`
   }
+
   return `${bytes} bytes`
 }

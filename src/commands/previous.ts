@@ -16,6 +16,7 @@ import { getContextLanguage } from '../utils/i18n.ts'
 export default class previoiusCmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     const t = ctx.t.get(getContextLanguage(ctx))
+
     try {
       const { client } = ctx
 
@@ -49,6 +50,7 @@ export default class previoiusCmds extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

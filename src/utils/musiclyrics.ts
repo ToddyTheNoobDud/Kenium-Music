@@ -1,3 +1,34 @@
+import { LyricsCache } from './lyrics/cache.ts'
+import {
+  durationScore,
+  norm,
+  normalizeArtist,
+  normalizeComparable,
+  normalizeTitle,
+  safeNumber,
+  safeText,
+  similarity,
+  stripCollaboratorSuffix,
+  uniqueBy
+} from './lyrics/matching.ts'
+import {
+  buildSearchTarget,
+  type LyricsFindOptions,
+  type LyricsResult,
+  type LyricsSearchHints,
+  type LyricsTrack,
+  parseQuery,
+  type SearchTarget
+} from './lyrics/query.ts'
+import { parseSubtitles } from './lyrics/timestamps.ts'
+
+export type {
+  LyricsFindOptions,
+  LyricsLine,
+  LyricsResult,
+  LyricsSearchHints
+} from './lyrics/query.ts'
+
 import { readFile, unlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -25,8 +56,7 @@ class MxmApiError extends Error {
 
 const APP_ID = 'android-player-v1.0'
 const REQUEST_TIMEOUT_MS = 8000
-const CACHE_TTL_MS = 300_000
-const MAX_CACHE_ENTRIES = 100
+
 const TOKEN_FILE = path.join(os.tmpdir(), 'mxm_token.json')
 const MANUAL_TOKEN_FILE = path.join(process.cwd(), 'musixmatch_token.txt')
 const TOKEN_TTL = 21_600_000
@@ -43,8 +73,7 @@ const ENDPOINTS = Object.freeze({
 })
 
 const TIMESTAMP_REGEX = /\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]/g
-const BRACKET_JUNK =
-  /\s*\[([^\]]*(?:official|lyrics?|video|audio|mv|visualizer|color\s*coded|hd|4k|karaoke)[^\]]*)\]/gi
+
 const FOOTER_LINE_PATTERNS = [
   /^\*{2,}.*this lyrics is not for commercial use.*$/i,
   /^\(\d+\)$/,
@@ -77,9 +106,6 @@ const DEFAULT_HEADERS: Record<string, string> = Object.freeze({
 const isAuthError = (err: unknown): err is MxmApiError =>
   err instanceof MxmApiError && (err.code === 401 || err.code === 403)
 
-const stripDiacritics = (value: string) =>
-  value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-
 const normalizeArtwork = (value: string | undefined) => {
   if (!value) {
     return ''
@@ -87,6 +113,7 @@ const normalizeArtwork = (value: string | undefined) => {
 
   try {
     const url = new URL(value)
+
     return `${url.hostname}${url.pathname}`
       .toLowerCase()
       .replace(/\/(?:100x100|350x350|800x800)(?=\/)/g, '')
@@ -98,43 +125,12 @@ const normalizeArtwork = (value: string | undefined) => {
 
 const takeLastPathBits = (value: string) => {
   const pieces = value.split('/').filter(Boolean)
+
   return pieces.slice(-2).join('/')
-}
-
-const safeText = (value: unknown) =>
-  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : ''
-
-const safeNumber = (value: unknown) => {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value
-  }
-  if (typeof value === 'string' && value.trim() !== '') {
-    const parsed = Number(value)
-    if (Number.isFinite(parsed)) {
-      return parsed
-    }
-  }
-  return undefined
 }
 
 const env = process.env as NodeJS.ProcessEnv & {
   MUSIXMATCH_TOKEN?: string
-}
-
-const uniqueBy = <T>(items: T[], mapper: (item: T) => string) => {
-  const seen = new Set<string>()
-  const output: T[] = []
-
-  for (const item of items) {
-    const key = mapper(item)
-    if (seen.has(key)) {
-      continue
-    }
-    seen.add(key)
-    output.push(item)
-  }
-
-  return output
 }
 
 interface SearchTrack {
@@ -216,59 +212,9 @@ const extractMacroCalls = (body: unknown) => {
   }
 }
 
-export interface LyricsSearchHints {
-  title?: string | undefined
-  artist?: string | undefined
-  albumArt?: string | undefined
-  durationMs?: number | undefined
-  isrc?: string | undefined
-  uri?: string | undefined
-}
-
-export interface LyricsFindOptions {
-  requireSynced?: boolean | undefined
-}
-
 interface TokenData {
   value: string
   expires: number
-}
-
-interface CacheEntry<T> {
-  value: T
-  expires: number
-}
-
-export interface LyricsLine {
-  range: { start: number }
-  line: string
-}
-
-interface LyricsTrack {
-  id?: number | undefined
-  title: string
-  author: string
-  albumArt?: string | undefined
-  durationMs?: number | undefined
-  isrc?: string | undefined
-}
-
-export interface LyricsResult {
-  text: string | null
-  lines: LyricsLine[] | null
-  track: LyricsTrack
-  source: string
-}
-
-interface SearchTarget {
-  rawQuery: string
-  title: string
-  artist?: string | undefined
-  albumArt?: string | undefined
-  durationMs?: number | undefined
-  isrc?: string | undefined
-  normalizedTitle: string
-  normalizedArtist?: string | undefined
 }
 
 interface CandidateTrack {
@@ -290,7 +236,7 @@ export class Musixmatch {
   private tokenData: TokenData | null = null
   private tokenPromise: Promise<string> | null = null
   private lastTokenPersist = 0
-  private readonly cache = new Map<string, CacheEntry<LyricsResult | null>>()
+  private readonly cache = new LyricsCache()
 
   buildUrl(base: string, params: Record<string, string | undefined>): string {
     const url = new URL(base)
@@ -312,6 +258,7 @@ export class Musixmatch {
 
     try {
       const value = (await readFile(MANUAL_TOKEN_FILE, 'utf-8')).trim()
+
       return value || null
     } catch {
       return null
@@ -394,6 +341,7 @@ export class Musixmatch {
     if (!token) {
       throw new MxmApiError(0, 'Missing user token')
     }
+
     return token
   }
 
@@ -414,6 +362,7 @@ export class Musixmatch {
     const expires = Date.now() + TOKEN_TTL
     this.tokenData = { value: token, expires }
     this.saveTokenToFile(token, expires).catch(() => {})
+
     return token
   }
 
@@ -446,6 +395,7 @@ export class Musixmatch {
     }
 
     this.tokenPromise = this.acquireNewToken()
+
     try {
       return await this.tokenPromise
     } finally {
@@ -459,8 +409,10 @@ export class Musixmatch {
     } catch (error) {
       if (isAuthError(error)) {
         await this.resetToken(true)
+
         return await this.storeToken(await this.fetchToken())
       }
+
       throw error
     }
   }
@@ -483,6 +435,7 @@ export class Musixmatch {
       if (!isAuthError(error)) {
         throw error
       }
+
       if (signal?.aborted) {
         throw error
       }
@@ -499,92 +452,6 @@ export class Musixmatch {
     }
   }
 
-  private norm(value: string): string {
-    return value.replace(/\s+/g, ' ').trim()
-  }
-
-  private normalizeComparable(value: string): string {
-    return stripDiacritics(this.norm(value))
-      .toLowerCase()
-      .replace(/&/g, ' and ')
-      .replace(/[\u2018\u2019']/g, '')
-      .replace(/[\u2013\u2014]/g, '-')
-      .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
-      .replace(/\b(?:feat|ft|featuring)\b/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-  }
-
-  private stripFeaturing(value: string): string {
-    const lower = value.toLowerCase()
-    let cut = -1
-
-    for (const marker of [' feat.', ' ft.', ' featuring ', ' feat ', ' ft ']) {
-      const index = lower.indexOf(marker)
-      if (index !== -1 && (cut === -1 || index < cut)) {
-        cut = index
-      }
-    }
-
-    return (cut === -1 ? value : value.slice(0, cut)).trim()
-  }
-
-  private stripArtistJunk(value: string): string {
-    return value.replace(/\s*-\s*(?:topic|vevo)$/i, '').trim()
-  }
-
-  private stripTrailingParensJunk(value: string): string {
-    let output = value
-
-    while (output.endsWith(')')) {
-      const openIndex = output.lastIndexOf('(')
-      if (openIndex === -1) {
-        break
-      }
-
-      const inside = output.slice(openIndex + 1, -1).toLowerCase()
-      if (
-        !/(official|lyrics?|video|audio|mv|visualizer|karaoke|hd|4k)/.test(
-          inside
-        )
-      ) {
-        break
-      }
-
-      output = output.slice(0, openIndex).trim()
-    }
-
-    return output
-  }
-
-  private normalizeTitle(value: string): string {
-    return this.normalizeComparable(
-      this.stripFeaturing(
-        this.stripTrailingParensJunk(
-          this.norm(value.replace(BRACKET_JUNK, ' '))
-        )
-      )
-    )
-  }
-
-  private normalizeArtist(value: string): string {
-    return this.normalizeComparable(
-      this.stripArtistJunk(
-        this.stripFeaturing(
-          this.stripTrailingParensJunk(
-            this.norm(value.replace(BRACKET_JUNK, ' '))
-          )
-        )
-      )
-    )
-  }
-
-  private tokenize(value: string): string[] {
-    return this.normalizeComparable(value)
-      .split(' ')
-      .filter((token) => token.length > 1)
-  }
-
   private deStylize(value: string): string {
     return value
       .replace(/\$/g, 's')
@@ -595,99 +462,23 @@ export class Musixmatch {
       .replace(/!/g, 'i')
   }
 
-  private stripCollaboratorSuffix(value: string): string {
-    return value
-      .replace(/\s+(?:feat\.?|ft\.?|featuring|part\.?|pt\.?|com)\s+.+$/iu, '')
-      .trim()
-  }
-
   private buildTitleVariants(title: string): string[] {
-    const direct = this.norm(title)
-    const withoutGuests = this.norm(this.stripCollaboratorSuffix(title))
-    const destylized = this.norm(this.deStylize(title))
-    const alnumOnly = this.norm(
+    const direct = norm(title)
+    const withoutGuests = norm(stripCollaboratorSuffix(title))
+    const destylized = norm(this.deStylize(title))
+    const alnumOnly = norm(
       this.deStylize(title).replace(/[^\p{L}\p{N}\s]/gu, ' ')
     )
 
     return uniqueBy(
       [direct, withoutGuests, destylized, alnumOnly].filter(Boolean),
-      (value) => this.normalizeTitle(value)
-    )
-  }
-
-  private tokenOverlap(a: string, b: string): number {
-    const aTokens = new Set(this.tokenize(a))
-    const bTokens = new Set(this.tokenize(b))
-
-    if (!aTokens.size || !bTokens.size) {
-      return 0
-    }
-
-    let common = 0
-    for (const token of aTokens) {
-      if (bTokens.has(token)) {
-        common++
-      }
-    }
-
-    return (2 * common) / (aTokens.size + bTokens.size)
-  }
-
-  private bigramDice(a: string, b: string): number {
-    const left = this.normalizeComparable(a)
-    const right = this.normalizeComparable(b)
-
-    if (!left || !right) {
-      return 0
-    }
-    if (left === right) {
-      return 1
-    }
-    if (left.length < 2 || right.length < 2) {
-      return 0
-    }
-
-    const counts = new Map<string, number>()
-    for (let index = 0; index < left.length - 1; index++) {
-      const gram = left.slice(index, index + 2)
-      counts.set(gram, (counts.get(gram) ?? 0) + 1)
-    }
-
-    let intersection = 0
-    for (let index = 0; index < right.length - 1; index++) {
-      const gram = right.slice(index, index + 2)
-      const count = counts.get(gram) ?? 0
-      if (count > 0) {
-        intersection++
-        counts.set(gram, count - 1)
-      }
-    }
-
-    return (2 * intersection) / (left.length + right.length - 2)
-  }
-
-  private similarity(a: string, b: string): number {
-    const left = this.normalizeComparable(a)
-    const right = this.normalizeComparable(b)
-
-    if (!left || !right) {
-      return 0
-    }
-    if (left === right) {
-      return 1
-    }
-    if (left.includes(right) || right.includes(left)) {
-      return 0.92
-    }
-
-    return Math.max(
-      this.tokenOverlap(left, right),
-      this.bigramDice(left, right)
+      (value) => normalizeTitle(value)
     )
   }
 
   private hasVersionMarker(value: string): boolean {
-    const normalized = this.normalizeComparable(value)
+    const normalized = normalizeComparable(value)
+
     return VERSION_MARKERS.some((marker) => normalized.includes(marker))
   }
 
@@ -698,6 +489,7 @@ export class Musixmatch {
     if (targetHasMarker === candidateHasMarker) {
       return 0
     }
+
     return candidateHasMarker ? 12 : 4
   }
 
@@ -714,6 +506,7 @@ export class Musixmatch {
     if (!target || !candidate) {
       return 0
     }
+
     if (target === candidate) {
       return 1
     }
@@ -726,30 +519,6 @@ export class Musixmatch {
       : 0
   }
 
-  private durationScore(
-    targetDurationMs: number | undefined,
-    candidateDurationMs: number | undefined
-  ) {
-    if (!targetDurationMs || !candidateDurationMs) {
-      return 0
-    }
-
-    const diff = Math.abs(targetDurationMs - candidateDurationMs)
-    if (diff <= 1500) {
-      return 1
-    }
-    if (diff <= 5000) {
-      return 0.8
-    }
-    if (diff <= 12_000) {
-      return 0.45
-    }
-    if (diff <= 25_000) {
-      return 0.2
-    }
-    return 0
-  }
-
   private isrcScore(
     targetIsrc: string | undefined,
     candidateIsrc: string | undefined
@@ -757,8 +526,9 @@ export class Musixmatch {
     if (!targetIsrc || !candidateIsrc) {
       return 0
     }
-    return this.normalizeComparable(targetIsrc) ===
-      this.normalizeComparable(candidateIsrc)
+
+    return normalizeComparable(targetIsrc) ===
+      normalizeComparable(candidateIsrc)
       ? 1
       : 0
   }
@@ -775,6 +545,7 @@ export class Musixmatch {
     }
 
     const searchTrack = track as SearchTrack
+
     return (
       searchTrack.album_coverart_800x800 ||
       searchTrack.album_coverart_350x350 ||
@@ -801,9 +572,9 @@ export class Musixmatch {
     track: MatchableTrack,
     target: SearchTarget
   ): number {
-    const titleScore = this.similarity(track.title, target.title)
+    const titleScore = similarity(track.title, target.title)
     const artistScore = target.artist
-      ? this.similarity(track.artist, target.artist)
+      ? similarity(track.artist, target.artist)
       : 0
 
     let score = titleScore * 60
@@ -818,15 +589,17 @@ export class Musixmatch {
     if (titleScore < 0.35) {
       score -= 18
     }
+
     if (titleScore === 1) {
       score += 12
     }
+
     if (target.artist && artistScore === 1) {
       score += 6
     }
 
     score += this.artworkScore(target.albumArt, track.albumArt) * 16
-    score += this.durationScore(target.durationMs, track.durationMs) * 10
+    score += durationScore(target.durationMs, track.durationMs) * 10
     score += this.isrcScore(target.isrc, track.isrc) * 80
     score += track.hasSubtitles ? 8 : 0
     score += track.hasLyrics ? 4 : 0
@@ -891,241 +664,20 @@ export class Musixmatch {
     return cleanedLines.join('\n').trim()
   }
 
-  parseSubtitles(subtitleBody: string): LyricsLine[] | null {
-    try {
-      const parsed = JSON.parse(subtitleBody) as
-        | Array<Record<string, unknown>>
-        | { subtitle?: Array<Record<string, unknown>> }
-        | undefined
-
-      const subtitleItems = Array.isArray(parsed)
-        ? parsed
-        : Array.isArray(parsed?.subtitle)
-          ? parsed.subtitle
-          : []
-
-      const lines = subtitleItems
-        .map((item) => {
-          const entry = item as {
-            time?: { total?: number; start?: number }
-            total?: unknown
-            start?: unknown
-            milliseconds?: unknown
-            text?: unknown
-            text_display?: unknown
-            text_highlighted?: unknown
-            lyrics?: unknown
-            line?: unknown
-          }
-          const seconds =
-            safeNumber(entry.time?.total) ??
-            safeNumber(entry.time?.start) ??
-            safeNumber(entry.total) ??
-            safeNumber(entry.start) ??
-            safeNumber(entry.milliseconds)
-
-          const line = this.norm(
-            safeText(entry.text) ||
-              safeText(entry.text_display) ||
-              safeText(entry.text_highlighted) ||
-              safeText(entry.lyrics) ||
-              safeText(entry.line)
-          )
-
-          if (!line) {
-            return null
-          }
-
-          const rawMs =
-            seconds === undefined
-              ? 0
-              : seconds > 1000
-                ? Math.round(seconds)
-                : Math.round(seconds * 1000)
-
-          return {
-            line,
-            range: { start: rawMs }
-          }
-        })
-        .filter((line): line is LyricsLine => Boolean(line))
-        .sort((left, right) => left.range.start - right.range.start)
-
-      if (!lines.length) {
-        return null
-      }
-
-      const deduped: LyricsLine[] = []
-      for (const line of lines) {
-        const previous = deduped[deduped.length - 1]
-        if (
-          previous &&
-          previous.line === line.line &&
-          previous.range.start === line.range.start
-        ) {
-          continue
-        }
-
-        deduped.push(line)
-      }
-
-      return deduped.length ? deduped : null
-    } catch {
-      return null
-    }
+  parseSubtitles(body: string) {
+    return parseSubtitles(body)
   }
 
-  parseQuery(query: string): { artist?: string; title: string } {
-    let cleaned = this.norm(query.replace(BRACKET_JUNK, ' '))
-    cleaned = this.stripTrailingParensJunk(cleaned)
-
-    if (
-      (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
-      (cleaned.startsWith("'") && cleaned.endsWith("'"))
-    ) {
-      cleaned = cleaned.slice(1, -1).trim()
-    }
-
-    const splitBy = (separator: string) => {
-      const index = cleaned.indexOf(separator)
-      if (index <= 0 || index >= cleaned.length - separator.length) {
-        return null
-      }
-
-      const artist = cleaned.slice(0, index).trim()
-      const title = cleaned.slice(index + separator.length).trim()
-      return artist && title ? { artist, title } : null
-    }
-
-    let parts = splitBy(' - ') || splitBy(' ~ ') || splitBy(' by ')
-
-    if (!parts) {
-      const lower = cleaned.toLowerCase()
-      const byIndex = lower.lastIndexOf(' by ')
-      if (byIndex > 0 && byIndex < cleaned.length - 4) {
-        parts = {
-          title: cleaned.slice(0, byIndex).trim(),
-          artist: cleaned.slice(byIndex + 4).trim()
-        }
-      }
-    }
-
-    const artist = parts?.artist
-      ? this.stripArtistJunk(this.stripFeaturing(this.norm(parts.artist)))
-      : undefined
-    const title = this.stripFeaturing(this.norm(parts?.title ?? cleaned))
-
-    return artist ? { artist, title } : { title }
+  parseQuery(query: string) {
+    return parseQuery(query)
   }
 
-  private shouldUseHints(query: string, hints?: LyricsSearchHints): boolean {
-    if (!hints?.title) {
-      return false
-    }
-    if (!query) {
-      return true
-    }
-
-    const hintedTitle = this.normalizeTitle(hints.title)
-    const hintedArtist = hints.artist ? this.normalizeArtist(hints.artist) : ''
-    const hintSignature = [hintedArtist, hintedTitle].filter(Boolean).join(' ')
-    const queryValue = this.normalizeComparable(query)
-
-    return (
-      this.similarity(queryValue, hintSignature) >= 0.72 ||
-      this.similarity(queryValue, hintedTitle) >= 0.88
-    )
+  getCached(key: string) {
+    return this.cache.get(key)
   }
 
-  private buildSearchTarget(
-    query: string,
-    hints?: LyricsSearchHints
-  ): SearchTarget | null {
-    const cleanedQuery = this.norm(query)
-    const trustedHints = this.shouldUseHints(cleanedQuery, hints)
-    const hintTitle = hints?.title ? this.norm(hints.title) : ''
-    const hintArtist = hints?.artist ? this.norm(hints.artist) : ''
-    let parsed = cleanedQuery
-      ? this.parseQuery(cleanedQuery)
-      : { title: hintTitle }
-
-    if (hintTitle && hintArtist && parsed.artist) {
-      const reversedTitleScore = this.similarity(parsed.artist, hintTitle)
-      const reversedArtistScore = this.similarity(parsed.title, hintArtist)
-      if (reversedTitleScore >= 0.86 && reversedArtistScore >= 0.72) {
-        parsed = { title: parsed.artist, artist: parsed.title }
-      }
-    }
-
-    const title = parsed.title || hintTitle
-    if (!title) {
-      return null
-    }
-
-    let artist = parsed.artist
-    if (!artist && hintArtist) {
-      if (
-        !cleanedQuery ||
-        trustedHints ||
-        this.similarity(title, hintTitle) >= 0.86
-      ) {
-        artist = hintArtist
-      }
-    }
-
-    return {
-      rawQuery:
-        cleanedQuery || [hintArtist, hintTitle].filter(Boolean).join(' '),
-      title,
-      artist,
-      albumArt: trustedHints || !cleanedQuery ? hints?.albumArt : undefined,
-      durationMs: trustedHints || !cleanedQuery ? hints?.durationMs : undefined,
-      isrc: trustedHints || !cleanedQuery ? hints?.isrc : undefined,
-      normalizedTitle: this.normalizeTitle(title),
-      normalizedArtist: artist ? this.normalizeArtist(artist) : undefined
-    }
-  }
-
-  getCached(key: string): LyricsResult | null | undefined {
-    const entry = this.cache.get(key)
-    if (!entry) {
-      return undefined
-    }
-
-    if (entry.expires <= Date.now()) {
-      this.cache.delete(key)
-      // Opportunistically evict other expired entries on read
-      const now = Date.now()
-      for (const [k, v] of this.cache) {
-        if (v.expires <= now) {
-          this.cache.delete(k)
-        }
-      }
-      return undefined
-    }
-
-    this.cache.delete(key)
-    this.cache.set(key, entry)
-    return entry.value
-  }
-
-  setCached(key: string, value: LyricsResult | null): void {
-    const now = Date.now()
-    for (const [cacheKey, entry] of this.cache) {
-      if (entry.expires <= now) {
-        this.cache.delete(cacheKey)
-      }
-    }
-
-    while (this.cache.size >= MAX_CACHE_ENTRIES) {
-      const firstKey = this.cache.keys().next().value as string | undefined
-      if (!firstKey) {
-        break
-      }
-      this.cache.delete(firstKey)
-    }
-
-    this.cache.set(key, { value, expires: now + CACHE_TTL_MS })
+  setCached(key: string, value: LyricsResult | null) {
+    this.cache.set(key, value)
   }
 
   formatResult(
@@ -1180,6 +732,7 @@ export class Musixmatch {
       if (signal?.aborted) {
         throw error
       }
+
       return null
     }
   }
@@ -1227,7 +780,7 @@ export class Musixmatch {
       this.buildTitleVariants(target.title).map((title) => ({
         ...target,
         title,
-        normalizedTitle: this.normalizeTitle(title)
+        normalizedTitle: normalizeTitle(title)
       })),
       (variant) =>
         `${variant.normalizedArtist ?? ''}|${variant.normalizedTitle}`
@@ -1273,6 +826,7 @@ export class Musixmatch {
     if (!track || (!lyrics && !subtitles)) {
       return null
     }
+
     return this.formatResult(subtitles ?? null, lyrics ?? null, track)
   }
 
@@ -1317,6 +871,7 @@ export class Musixmatch {
         payload.lyrics,
         candidate.raw
       )
+
       return { result, score: this.scoreResolvedResult(result, target) }
     }
 
@@ -1329,6 +884,7 @@ export class Musixmatch {
     if (!fallback) {
       return null
     }
+
     return {
       result: fallback,
       score: this.scoreResolvedResult(fallback, target)
@@ -1347,7 +903,7 @@ export class Musixmatch {
         Boolean(value?.title)
       ),
       (value) =>
-        `${this.normalizeArtist(value.artist ?? '')}|${this.normalizeTitle(value.title)}`
+        `${normalizeArtist(value.artist ?? '')}|${normalizeTitle(value.title)}`
     )
   }
 
@@ -1356,7 +912,7 @@ export class Musixmatch {
     hints?: LyricsSearchHints,
     opts?: LyricsFindOptions
   ): Promise<LyricsResult | null> {
-    const target = this.buildSearchTarget(query, hints)
+    const target = buildSearchTarget(query, hints, 'musixmatch')
     if (!target) {
       return null
     }
@@ -1394,9 +950,11 @@ export class Musixmatch {
         if (!candidate) {
           continue
         }
+
         if (!bestMatch || candidate.score > bestMatch.score) {
           bestMatch = candidate
         }
+
         if (
           candidate.result.lines?.length &&
           (!bestSynced || candidate.score > bestSynced.score)
@@ -1420,6 +978,7 @@ export class Musixmatch {
           if (!bestMatch || score > bestMatch.score) {
             bestMatch = { result: fallback, score }
           }
+
           if (
             fallback.lines?.length &&
             (!bestSynced || score > bestSynced.score)
@@ -1438,6 +997,7 @@ export class Musixmatch {
     const result = picked && picked.score >= minimumScore ? picked.result : null
 
     this.setCached(cacheKey, result)
+
     return result
   }
 }

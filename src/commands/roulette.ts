@@ -48,6 +48,7 @@ export default class roulettecmds extends Command {
       if (!randomTrack) {
         return
       }
+
       if (!(await safeDefer(ctx, true))) {
         return
       }

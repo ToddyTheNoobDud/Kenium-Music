@@ -15,6 +15,7 @@ import { MUSIC_PLATFORMS } from '../shared/emojis.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import type { PlayerLike } from '../shared/helperTypes.ts'
 import {
+  canUsePlayerControl,
   enqueueTrack,
   ensurePlayerForVoice,
   getQueueCapacity,
@@ -22,10 +23,9 @@ import {
   maybeStartPlayback
 } from '../shared/playback.ts'
 import { formatDuration, truncate } from '../shared/utils.ts'
-import { authorizeVoiceControl } from '../shared/voiceAuthorization.ts'
 import type { Translations } from '../utils/i18n.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
-import { getMemberVoiceState, safeDefer } from '../utils/interactions.ts'
+import { safeDefer } from '../utils/interactions.ts'
 
 const CONFIG = Object.freeze({
   INTERACTION_TIMEOUT: 45000,
@@ -48,6 +48,7 @@ const UI_LIMITS = Object.freeze({
 
 const parseEmoji = (emoji: string): { name: string; id?: string } | null => {
   const match = REGEX_PATTERNS.CUSTOM_EMOJI.exec(emoji)
+
   return match
     ? { name: match[1] as string, id: match[2] as string }
     : { name: emoji }
@@ -108,13 +109,17 @@ export default class SearchCommand extends Command {
     ctx: CommandContext<typeof options>
   ): Promise<void> {
     const lang = getContextLanguage(ctx)
-    const thele = ctx.t.get(lang)
+    const translations = ctx.t.get(lang)
     const { query, platform = 'youtube' } = ctx.options
 
     // Validate and sanitize query
     const cleanQuery = sanitizeQuery(query)
     if (cleanQuery.length < CONFIG.MIN_QUERY_LENGTH) {
-      await ctx.editOrReply({ content: thele.search.invalidQuery, flags: 64 })
+      await ctx.editOrReply({
+        content: translations.search.invalidQuery,
+        flags: 64
+      })
+
       return
     }
 
@@ -122,7 +127,8 @@ export default class SearchCommand extends Command {
       if (!(await safeDefer(ctx, true))) {
         return
       }
-      const player = await this.getOrCreatePlayer(ctx, thele)
+
+      const player = await this.getOrCreatePlayer(ctx, translations)
       if (!player) {
         return
       }
@@ -139,7 +145,11 @@ export default class SearchCommand extends Command {
       )
 
       if (!tracks.length) {
-        await ctx.editOrReply({ content: thele.search.noResults, flags: 64 })
+        await ctx.editOrReply({
+          content: translations.search.noResults,
+          flags: 64
+        })
+
         return
       }
 
@@ -147,43 +157,56 @@ export default class SearchCommand extends Command {
         cleanQuery,
         tracks,
         selectedPlatform,
-        thele
+        translations
       )
       const message = await ctx.editResponse({
         components: [searchContainer],
         flags: 32768 | 64
       })
 
-      this.setupInteractionHandler(message, ctx, cleanQuery, tracks, thele)
+      this.setupInteractionHandler(
+        message,
+        ctx,
+        cleanQuery,
+        tracks,
+        translations
+      )
     } catch (error: unknown) {
       console.error('Search command error:', error)
       if (isExpiredInteraction(error)) {
         return
       }
-      await ctx.editOrReply({ content: thele.search.genericError, flags: 64 })
+
+      await ctx.editOrReply({
+        content: translations.search.genericError,
+        flags: 64
+      })
     }
   }
 
   private async getOrCreatePlayer(
     ctx: CommandContext,
-    thele: Translations
+    translations: Translations
   ): Promise<PlayerLike | null> {
     try {
       const player = await ensurePlayerForVoice(ctx, ctx.channelId)
       if (!player) {
         await ctx.editOrReply({
-          content: thele.search.noVoiceChannel,
+          content: translations.search.noVoiceChannel,
           flags: 64
         })
+
         return null
       }
+
       return player
     } catch (error) {
       console.error('Failed to create player:', error)
       await ctx.editOrReply({
-        content: thele.search.failedToJoinVoice,
+        content: translations.search.failedToJoinVoice,
         flags: 64
       })
+
       return null
     }
   }
@@ -199,9 +222,11 @@ export default class SearchCommand extends Command {
         source,
         requester: ctx.interaction.user
       })
+
       return result.tracks.slice(0, CONFIG.MAX_RESULTS)
     } catch (error: unknown) {
       console.error(`Search tracks error for ${source}:`, error)
+
       return []
     }
   }
@@ -210,20 +235,23 @@ export default class SearchCommand extends Command {
     track: Track,
     index: number,
     platform: MusicPlatform,
-    thele: Translations
+    translations: Translations
   ): string {
     const emoji = platform.emoji
     const titleValue = track.title || 'Unknown'
     const title = truncate(titleValue, UI_LIMITS.TITLE)
     const author = truncate(
       String(
-        track.info?.author || track.author || thele.common?.unknown || 'Unknown'
+        track.info?.author ||
+          track.author ||
+          translations.common?.unknown ||
+          'Unknown'
       ),
       UI_LIMITS.AUTHOR
     )
     const uri = track.uri || '#'
     const length = track.length || 0
-    const authorLabel = String(thele.player?.author || 'Author')
+    const authorLabel = String(translations.player?.author || 'Author')
 
     return [
       `**${index + 1}** ${emoji} [\`${title}\`](${uri})`,
@@ -235,14 +263,14 @@ export default class SearchCommand extends Command {
     track: Track,
     index: number,
     platform: MusicPlatform,
-    thele: Translations
+    translations: Translations
   ): SectionComponent {
     return {
       type: 9,
       components: [
         {
           type: 10,
-          content: this.createTrackLine(track, index, platform, thele)
+          content: this.createTrackLine(track, index, platform, translations)
         }
       ],
       accessory: {
@@ -258,7 +286,7 @@ export default class SearchCommand extends Command {
     query: string,
     tracks: Track[],
     platform: MusicPlatform,
-    thele: Translations
+    translations: Translations
   ): Container {
     const components: Array<
       | TextDisplayComponent
@@ -274,11 +302,12 @@ export default class SearchCommand extends Command {
       { type: 14, divider: true, spacing: 2 },
       ...tracks.flatMap((track, index) => {
         const rows: Array<SectionComponent | DividerComponent> = [
-          this.createTrackSection(track, index, platform, thele)
+          this.createTrackSection(track, index, platform, translations)
         ]
         if (index < tracks.length - 1) {
           rows.push({ type: 14, divider: true, spacing: 1 })
         }
+
         return rows
       })
     ]
@@ -312,7 +341,7 @@ export default class SearchCommand extends Command {
     ctx: CommandContext,
     query: string,
     tracks: Track[],
-    thele: Translations
+    translations: Translations
   ): void {
     const collector = message.createComponentCollector({
       filter: (i) => i.user.id === ctx.interaction.user.id,
@@ -323,104 +352,93 @@ export default class SearchCommand extends Command {
         })
       }
     })
-
-    // Handle track selection
-    for (let i = 0; i < Math.min(tracks.length, CONFIG.MAX_RESULTS); i++) {
-      collector.run(
-        `ignore_select_${i}`,
-        async (interaction: ButtonInteraction) => {
-          try {
-            await interaction.deferUpdate()
-            await this.handleTrackSelection(interaction, ctx, tracks, thele)
-          } catch (error) {
-            console.error('Track selection error:', error)
-          }
+    const register = (
+      id: string,
+      label: string,
+      handle: (button: ButtonInteraction) => Promise<void>
+    ) => {
+      collector.run(id, async (button: ButtonInteraction) => {
+        try {
+          await button.deferUpdate()
+          await handle(button)
+        } catch (error) {
+          console.error(`${label} error:`, error)
         }
+      })
+    }
+
+    for (
+      let index = 0;
+      index < Math.min(tracks.length, CONFIG.MAX_RESULTS);
+      index++
+    ) {
+      register(`ignore_select_${index}`, 'Track selection', (button) =>
+        this.handleTrackSelection(button, ctx, tracks, translations)
       )
     }
 
-    // Handle platform switching
-    Object.keys(MUSIC_PLATFORMS).forEach((key) => {
-      collector.run(
+    for (const key of Object.keys(MUSIC_PLATFORMS)) {
+      register(
         `ignore_platform_${key.toLowerCase()}`,
-        async (interaction: ButtonInteraction) => {
-          try {
-            await interaction.deferUpdate()
-            await this.handlePlatformSwitch(
-              interaction,
-              ctx,
-              query,
-              tracks,
-              thele
-            )
-          } catch (error) {
-            console.error('Platform switch error:', error)
-          }
-        }
+        'Platform switch',
+        (button) =>
+          this.handlePlatformSwitch(button, ctx, query, tracks, translations)
       )
-    })
+    }
   }
 
   private async handleTrackSelection(
     i: ButtonInteraction,
     ctx: CommandContext,
     tracks: Track[],
-    thele: Translations
+    translations: Translations
   ): Promise<void> {
     const guildId = i.guildId ?? ctx.guildId
-    const player = guildId
-      ? (ctx.client.aqua.players.get(guildId) as PlayerLike | undefined)
-      : undefined
-    const memberVoice = await getMemberVoiceState(i)
-    const authorization = authorizeVoiceControl({
-      guildId,
-      memberChannelId: memberVoice?.channelId ?? null,
-      playerChannelId: player?.voiceChannel ?? null,
-      hasPlayer: Boolean(player),
-      requirePlayer: true,
-      playerDestroyed: player?.destroyed === true
-    })
-    if (!authorization.ok || !player) {
-      await i.followup({
-        content: 'You must be in the same voice channel as the active player.',
-        flags: 64
-      })
+    const player = guildId ? ctx.client.aqua.players.get(guildId) : undefined
+    if (!(await canUsePlayerControl(i, guildId, player)) || !player) {
       return
     }
+
     const trackIndex = parseInt(i.customId.split('_')[2] || '-1', 10)
     const track = tracks[trackIndex]
 
-    if (track) {
-      if (!getQueueCapacity(player)) {
-        await i.followup({
-          content: 'The queue limit is 1,000 tracks.',
-          flags: 64
-        })
-        return
-      }
-      const state = getQueueLoadState(player)
-      const result = await ctx.client.aqua.resolve({
-        query: track.uri || '',
-        requester: i.user
-      })
-      const freshTrack = result.tracks?.[0]
-      if (!freshTrack || !enqueueTrack(player, freshTrack, state)) {
-        await i.followup({
-          content: state.cancelled
-            ? 'Playback loading was cancelled.'
-            : 'The track could not be added; the queue limit is 1,000 tracks.',
-          flags: 64
-        })
-        return
-      }
-      const titleValue = track.title || 'Unknown'
+    if (!track) {
+      return
+    }
+
+    if (!getQueueCapacity(player)) {
       await i.followup({
-        content: `${thele.search.trackAdded}: **${titleValue.slice(0, 30)}${titleValue.length > 30 ? '...' : ''}**`,
+        content: 'The queue limit is 1,000 tracks.',
         flags: 64
       })
 
-      await maybeStartPlayback(player)
+      return
     }
+
+    const state = getQueueLoadState(player)
+    const result = await ctx.client.aqua.resolve({
+      query: track.uri || '',
+      requester: i.user
+    })
+    const freshTrack = result.tracks?.[0]
+    if (!freshTrack || !enqueueTrack(player, freshTrack, state)) {
+      await i.followup({
+        content: state.cancelled
+          ? 'Playback loading was cancelled.'
+          : 'The track could not be added; the queue limit is 1,000 tracks.',
+        flags: 64
+      })
+
+      return
+    }
+
+    const titleValue = track.title || 'Unknown'
+    await i.followup({
+      content: `${translations.search.trackAdded}: **${titleValue.slice(0, 30)}${titleValue.length > 30 ? '...' : ''}**`,
+      flags: 64
+    })
+
+    await maybeStartPlayback(player)
   }
 
   private async handlePlatformSwitch(
@@ -428,7 +446,7 @@ export default class SearchCommand extends Command {
     ctx: CommandContext,
     query: string,
     tracks: Track[],
-    thele: Translations
+    translations: Translations
   ): Promise<void> {
     const platformKey = i.customId.split('_')[2] as keyof typeof MUSIC_PLATFORMS
     const newPlatform = MUSIC_PLATFORMS[platformKey]
@@ -451,15 +469,15 @@ export default class SearchCommand extends Command {
           query,
           newTracks,
           newPlatform,
-          thele
+          translations
         )
         await i.editOrReply({ components: [searchContainer], flags: 32768 })
       } else {
-        await i.followup({ content: thele.search.noResults, flags: 64 })
+        await i.followup({ content: translations.search.noResults, flags: 64 })
       }
     } catch (error) {
       console.error(`Platform switch error:`, error)
-      await i.followup({ content: thele.search.searchError, flags: 64 })
+      await i.followup({ content: translations.search.searchError, flags: 64 })
     }
   }
 }

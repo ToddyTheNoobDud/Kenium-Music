@@ -51,6 +51,7 @@ export default class Grab extends Command {
 
       try {
         await ctx.author.write({ components: [trackUI], flags: 32768 })
+
         return ctx.write({
           content:
             t?.grab?.sentToDm ||
@@ -59,6 +60,7 @@ export default class Grab extends Command {
         })
       } catch (error) {
         console.error('DM Error:', error)
+
         return ctx.write({
           content:
             t?.grab?.dmError ||

@@ -1,4 +1,3 @@
-import type { Track as ResolvedTrack } from 'aqualink'
 import {
   ButtonStyle,
   type CommandContext,
@@ -8,32 +7,20 @@ import {
   SubCommand
 } from 'seyfert'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
-import type { Track } from '../../shared/types.ts'
 import {
   createButtons,
   createEmbed,
-  determineSource,
-  extractYouTubeId,
   formatDuration,
   handlePlaylistAutocomplete,
-  handleTrackAutocomplete,
-  mapPool
+  handleTrackAutocomplete
 } from '../../shared/utils.ts'
-import {
-  getDatabase,
-  getPlaylistsCollection,
-  getTracksCollection
-} from '../../utils/db.ts'
+import { getPlaylistsCollection } from '../../utils/db.ts'
 import { getContextTranslations } from '../../utils/i18n.ts'
 import { safeDefer } from '../../utils/interactions.ts'
-import { calculatePlaylistAggregate } from '../../utils/playlistMutations.ts'
-import { generateSortableId } from '../../utils/simpleDB.ts'
-
-const TRACK_SEPARATOR_RE = /[,;\n]+/
-const YOUTUBE_PLAYLIST_RE =
-  /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/|music\.youtube\.com\/).*?[?&]list=([A-Za-z0-9_-]+)/i
-const SPOTIFY_TRACK_RE = /open\.spotify\.com\/track\/([A-Za-z0-9]+)/i
-const CONCURRENCY = 3
+import {
+  appendPlaylistTracks,
+  resolvePlaylistTracks
+} from '../../utils/playlistAdd.ts'
 
 const options = {
   playlist: createStringOption({
@@ -47,24 +34,6 @@ const options = {
     required: true,
     autocomplete: async (interaction) => handleTrackAutocomplete(interaction)
   })
-}
-
-function canonicalizeUri(uri: string): string {
-  const videoId = extractYouTubeId(uri)
-  if (videoId) {
-    return `youtube:${videoId}`
-  }
-  const spotifyTrack = uri.match(SPOTIFY_TRACK_RE)
-  if (spotifyTrack) {
-    return `spotify:${spotifyTrack[1]}`
-  }
-  try {
-    const url = new URL(uri)
-    url.search = ''
-    return url.toString()
-  } catch {
-    return uri
-  }
 }
 
 @Declare({
@@ -105,102 +74,15 @@ export class AddCommand extends SubCommand {
       })
     }
 
-    const availableSlots = LIMITS.MAX_TRACKS
-
     if (!(await safeDefer(ctx, true))) {
       return
     }
 
     const timestamp = new Date().toISOString()
-    const existingCanonical = new Set<string>()
-    const tokens = rawQuery
-      .split(TRACK_SEPARATOR_RE)
-      .map((track) => track.trim())
-      .filter(Boolean)
-    const isSingleYouTubePlaylist =
-      tokens.length === 1 && YOUTUBE_PLAYLIST_RE.test(tokens[0] as string)
-
-    const toAdd: Track[] = []
-    const baseTime = Date.now()
-
-    const pushTrack = (track: ResolvedTrack) => {
-      const uri = track.info.uri
-      if (!uri || toAdd.length >= availableSlots) {
-        return
-      }
-      const canonical = canonicalizeUri(uri)
-      if (existingCanonical.has(canonical)) {
-        return
-      }
-
-      const newTrack: Track = {
-        _id: generateSortableId(),
-        playlistId: playlistDb._id,
-        title: track.info.title || 'Unknown',
-        uri,
-        author: track.info.author || 'Unknown',
-        duration: track.info.length || 0,
-        addedAt: new Date(baseTime + toAdd.length).toISOString(),
-        addedBy: userId,
-        source: determineSource(uri),
-        identifier: track.info.identifier || uri,
-        isStream: track.info.isStream || false,
-        isSeekable: track.info.isSeekable ?? true,
-        position: track.info.position || 0,
-        artworkUrl: track.info.artworkUrl || null,
-        isrc: track.info.isrc || null
-      }
-      toAdd.push(newTrack)
-      existingCanonical.add(canonical)
-    }
-
-    const resolveOne = async (query: string) => {
-      const response = await ctx.client.aqua.resolve({
-        query,
-        requester: ctx.author
-      })
-      const tracks = response.tracks
-      if (tracks.length === 0) {
-        return
-      }
-      const isPlaylist =
-        response.loadType === 'playlist' || !!response.playlistInfo
-      if (isPlaylist) {
-        for (const resolvedTrack of tracks) {
-          if (toAdd.length >= availableSlots) {
-            break
-          }
-          if (resolvedTrack) {
-            pushTrack(resolvedTrack)
-          }
-        }
-        return
-      }
-      if (tracks[0]) {
-        pushTrack(tracks[0])
-      }
-    }
 
     try {
-      if (isSingleYouTubePlaylist) {
-        await resolveOne(tokens[0] as string)
-      } else {
-        const uniqueTokens = Array.from(new Set(tokens))
-        const limit = Math.min(CONCURRENCY, availableSlots || 1)
-        await mapPool(
-          uniqueTokens,
-          limit,
-          async (token) => {
-            if (toAdd.length >= availableSlots) {
-              return
-            }
-            await resolveOne(token)
-          },
-          () => toAdd.length >= availableSlots
-        )
-      }
-
-      if (toAdd.length === 0) {
+      const toAdd = await resolvePlaylistTracks(ctx, playlistDb._id, rawQuery)
+      if (!toAdd.length) {
         return ctx.editOrReply({
           embeds: [
             createEmbed(
@@ -215,69 +97,19 @@ export class AddCommand extends SubCommand {
         })
       }
 
-      let committedTracks: Track[] = []
-      let aggregate = { trackCount: 0, totalDuration: 0 }
+      let result: ReturnType<typeof appendPlaylistTracks>
 
       try {
-        const mutationResult = (() => {
-          const currentPlaylist = getPlaylistsCollection().findOne(
-            { userId, name: playlistName },
-            { fields: ['_id'] }
-          )
-          if (!currentPlaylist) {
-            return 'not-found' as const
-          }
-
-          const existingRows = getTracksCollection().find(
-            { playlistId: currentPlaylist._id },
-            { fields: ['uri'] }
-          )
-          const committedCanonical = new Set(
-            existingRows.map((track) => canonicalizeUri(track.uri))
-          )
-          const slots = Math.max(0, LIMITS.MAX_TRACKS - existingRows.length)
-          committedTracks = toAdd
-            .filter((track) => {
-              const canonical = canonicalizeUri(track.uri)
-              if (committedCanonical.has(canonical)) {
-                return false
-              }
-              committedCanonical.add(canonical)
-              return true
-            })
-            .slice(0, slots)
-            .map((track) => ({
-              ...track,
-              playlistId: currentPlaylist._id
-            }))
-          if (committedTracks.length === 0) {
-            return 'nothing-added' as const
-          }
-
-          getDatabase().transaction(() => {
-            getTracksCollection().insert(committedTracks)
-            aggregate = calculatePlaylistAggregate(
-              getTracksCollection().find(
-                { playlistId: currentPlaylist._id },
-                { fields: ['duration'] }
-              )
-            )
-            getPlaylistsCollection().update(
-              { _id: currentPlaylist._id },
-              { lastModified: timestamp, ...aggregate }
-            )
-          })
-          return 'added' as const
-        })()
-        if (mutationResult !== 'added') {
+        result = appendPlaylistTracks(userId, playlistName, toAdd, timestamp)
+        if (result.status !== 'added') {
           return ctx.editOrReply({
             embeds: [
               createEmbed(
                 'warning',
-                mutationResult === 'not-found'
+                result.status === 'not-found'
                   ? translations?.notFound || 'Playlist Not Found'
                   : translations?.nothingAdded || 'Nothing Added',
-                mutationResult === 'not-found'
+                result.status === 'not-found'
                   ? (
                       translations?.notFoundDesc ||
                       'No playlist named "{name}" exists!'
@@ -292,6 +124,7 @@ export class AddCommand extends SubCommand {
         }
       } catch (dbError) {
         console.error('Failed to update playlist:', dbError)
+
         return ctx.editOrReply({
           embeds: [
             createEmbed(
@@ -311,33 +144,20 @@ export class AddCommand extends SubCommand {
         })
       }
 
-      const primary = committedTracks[0]
-      if (!primary) {
-        return ctx.editOrReply({
-          embeds: [
-            createEmbed(
-              'warning',
-              translations?.nothingAdded || 'Nothing Added',
-              'No new tracks were added.',
-              [],
-              ctx.client.me?.avatarURL()
-            )
-          ]
-        })
-      }
+      const { primary, aggregate, count } = result
 
       const embed = createEmbed(
         'success',
-        committedTracks.length > 1
+        count > 1
           ? translations?.tracksAdded || 'Tracks Added'
           : translations?.trackAdded || 'Track Added',
         null,
         [
           {
-            name: `${ICONS.music} ${committedTracks.length > 1 ? translations?.tracks || 'Tracks' : translations?.track || 'Track'}`,
+            name: `${ICONS.music} ${count > 1 ? translations?.tracks || 'Tracks' : translations?.track || 'Track'}`,
             value:
-              committedTracks.length > 1
-                ? `**${primary.title}** (+${committedTracks.length - 1} more)`
+              count > 1
+                ? `**${primary.title}** (+${count - 1} more)`
                 : `**${primary.title}**`,
             inline: false
           },
@@ -353,7 +173,7 @@ export class AddCommand extends SubCommand {
           },
           {
             name: `${ICONS.tracks} ${translations?.added || 'Added'}`,
-            value: `${committedTracks.length} track${committedTracks.length !== 1 ? 's' : ''}`,
+            value: `${count} track${count !== 1 ? 's' : ''}`,
             inline: true
           },
           {

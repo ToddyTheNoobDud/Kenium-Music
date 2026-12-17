@@ -35,6 +35,7 @@ export default class skipCmds extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

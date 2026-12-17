@@ -47,6 +47,7 @@ export default class LoopCommand extends Command {
       if (!player) {
         return
       }
+
       const loopMap: Record<string, number> = { none: 0, track: 1, queue: 2 }
       const loopValue = loopMap[loop] ?? 0
       player.setLoop(loopValue)

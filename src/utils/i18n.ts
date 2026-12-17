@@ -19,11 +19,13 @@ export type Translations = ReturnType<CommandContext['t']['get']>
 
 export const getContextLanguage = (ctx: CommandContext): string => {
   const language = ctx.guildId ? getGuildLang(ctx.guildId) : 'en'
+
   return Object.hasOwn(AVAILABLE_LANGUAGES, language) ? language : 'en'
 }
 
 export const getContextTranslations = (ctx: CommandContext): Translations => {
   const lang = getContextLanguage(ctx)
+
   try {
     return ctx.t.get(lang)
   } catch {

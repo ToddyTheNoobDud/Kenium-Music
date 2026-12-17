@@ -29,6 +29,7 @@ export default class autoPlaycmd extends Command {
       if (!player) {
         return
       }
+
       const newState = !player.isAutoplayEnabled
       player.setAutoplay(newState)
 
@@ -51,6 +52,7 @@ export default class autoPlaycmd extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

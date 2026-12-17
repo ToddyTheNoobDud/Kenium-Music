@@ -34,6 +34,7 @@ export default class exportcmds extends Command {
       if (!player) {
         return
       }
+
       const queueTracks = getQueueItems(player)
 
       if (queueTracks.length === 0) {
@@ -45,6 +46,7 @@ export default class exportcmds extends Command {
           ],
           flags: 64
         })
+
         return
       }
 
@@ -63,6 +65,7 @@ export default class exportcmds extends Command {
         if (!song) {
           continue
         }
+
         const uri = String(song.info?.uri || song.uri || '')
         const title = String(song.info?.title || song.title || 'Unknown')
         const author = String(song.info?.author || song.author || 'Unknown')
@@ -122,6 +125,7 @@ export default class exportcmds extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

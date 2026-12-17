@@ -42,6 +42,7 @@ export default class clearcmds extends Command {
           ],
           flags: 64
         })
+
         return
       }
 
@@ -59,6 +60,7 @@ export default class clearcmds extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

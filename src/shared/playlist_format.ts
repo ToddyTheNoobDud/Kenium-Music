@@ -45,11 +45,14 @@ function validatePlaylistTracks(
         )
       }
     }
+
     for (const reference of [track.uri, track.identifier]) {
       if (!reference) {
         continue
       }
+
       let url: URL
+
       try {
         url = new URL(reference)
       } catch {
@@ -62,6 +65,7 @@ function validatePlaylistTracks(
         }
         url = new URL(`https://${reference}`)
       }
+
       let videoId: string | null | undefined
       if (url.hostname === 'youtu.be') {
         videoId = url.pathname.split('/')[1] ?? ''
@@ -75,6 +79,7 @@ function validatePlaylistTracks(
           videoId = url.pathname.split('/')[2] ?? ''
         }
       }
+
       if (videoId !== undefined && !/^[A-Za-z0-9_-]{11}$/.test(videoId ?? '')) {
         throw new ImportFileError(
           `Track ${index + 1}: invalid YouTube video URL.`
@@ -82,6 +87,7 @@ function validatePlaylistTracks(
       }
     }
   }
+
   return tracks
 }
 
@@ -92,12 +98,15 @@ const safeNumber = (value: unknown): number | undefined => {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return value
   }
+
   const parsed = Number(value)
+
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
 }
 
 const normalizeIsrc = (value: unknown): string | null => {
   const isrc = safeText(value).replaceAll('-', '').toUpperCase()
+
   return ISRC_RE.test(isrc) ? isrc : null
 }
 
@@ -108,6 +117,7 @@ const readColumn = (row: CsvRow, names: string[]): string => {
       return value.trim()
     }
   }
+
   return ''
 }
 
@@ -121,6 +131,7 @@ const readServiceId = (row: CsvRow): { source: string; id: string } | null => {
       }
     }
   }
+
   return null
 }
 
@@ -130,9 +141,11 @@ const serviceIdToUri = (
   if (!serviceId) {
     return ''
   }
+
   if (serviceId.source === 'spotify') {
     return `https://open.spotify.com/track/${serviceId.id}`
   }
+
   return ''
 }
 
@@ -159,6 +172,7 @@ const parseCsv = (content: string): CsvRow[] | null => {
     if (index === content.length && quoted) {
       throw new ImportFileError('Invalid CSV: an opening quote was not closed.')
     }
+
     const character = content[index] ?? '\n'
     const next = content[index + 1]
 
@@ -169,6 +183,7 @@ const parseCsv = (content: string): CsvRow[] | null => {
       value = ''
       continue
     }
+
     if (character === '"' && quoted && next === '"') {
       value += '"'
       index++
@@ -203,23 +218,136 @@ const parseCsv = (content: string): CsvRow[] | null => {
   }
 
   const headers = (rows.shift() ?? []).map((header) => header.toLowerCase())
+
   return rows.map((columns, index) => {
     if (columns.length !== headers.length) {
       throw new ImportFileError(
         `Invalid CSV: row ${index + 2} has ${columns.length} columns; expected ${headers.length}.`
       )
     }
+
     const row: CsvRow = {}
     headers.forEach((header, index) => {
       row[header] = columns[index] || ''
     })
+
     return row
   })
 }
 
 const csvEscape = (value: unknown): string => {
   const text = String(value ?? '')
+
   return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
+}
+
+function parseJsonTrack(track: unknown) {
+  if (!track || typeof track !== 'object' || Array.isArray(track)) {
+    throw new ImportFileError('Each imported track must be a JSON object.')
+  }
+
+  const fields = track as Record<string, unknown>
+
+  for (const field of [
+    'title',
+    'author',
+    'uri',
+    'source',
+    'identifier',
+    'isrc'
+  ]) {
+    if (fields[field] != null && typeof fields[field] !== 'string') {
+      throw new ImportFileError(`Invalid track ${field}: expected text.`)
+    }
+  }
+
+  return {
+    title: safeText(fields.title),
+    uri: safeText(fields.uri) || undefined,
+    author: safeText(fields.author),
+    duration: safeNumber(fields.duration),
+    source: safeText(fields.source) || undefined,
+    identifier: safeText(fields.identifier) || undefined,
+    isrc: normalizeIsrc(fields.isrc)
+  }
+}
+
+function parseJsonPlaylist(trimmed: string, fallbackName: string) {
+  let payload: Record<string, unknown>
+
+  try {
+    payload = JSON.parse(trimmed)
+  } catch {
+    throw new ImportFileError('Invalid JSON playlist file.')
+  }
+
+  if (!Array.isArray(payload.tracks)) {
+    throw new ImportFileError('The JSON playlist must contain a tracks array.')
+  }
+
+  const tracks = payload.tracks.map(parseJsonTrack)
+  const description = safeText(payload.description) || undefined
+  if (description && description.length > 4096) {
+    throw new ImportFileError('Playlist description exceeds 4096 characters.')
+  }
+
+  return {
+    name: safeText(payload.name) || fallbackName,
+    description,
+    tracks: validatePlaylistTracks(tracks)
+  }
+}
+
+function parseCsvTrack(row: CsvRow) {
+  const title = readColumn(row, ['track name', 'title', 'name'])
+  const author = readColumn(row, ['artist name', 'artist', 'artists'])
+  const serviceId = readServiceId(row)
+  const uri =
+    readColumn(row, [
+      'track url',
+      'url',
+      'uri',
+      'kenium uri',
+      'spotify url',
+      'youtube url',
+      'soundcloud url'
+    ]) || serviceIdToUri(serviceId)
+  const playlistName = readColumn(row, ['playlist name', 'playlist'])
+
+  return {
+    title,
+    author,
+    album: readColumn(row, ['album', 'album name']) || undefined,
+    playlistName: playlistName || undefined,
+    uri: uri || undefined,
+    duration: safeNumber(readColumn(row, ['duration', 'length'])),
+    source:
+      readColumn(row, ['source', 'platform', 'type']) ||
+      serviceId?.source ||
+      undefined,
+    identifier:
+      readColumn(row, ['kenium identifier', 'identifier', 'track id']) ||
+      serviceId?.id ||
+      undefined,
+    isrc: normalizeIsrc(readColumn(row, ['isrc']))
+  }
+}
+
+function parseTextTrack(line: string) {
+  const parts = line.split(/\s*\|\s*/)
+  if (parts.length === 1) {
+    return { title: '', author: '', uri: line }
+  }
+
+  const [first = '', second = '', author = '', , isrc = ''] = parts
+  const urlFirst = URL_RE.test(first)
+
+  return {
+    title: (urlFirst ? second : first).replace(NUMBER_RE, ''),
+    author,
+    uri: urlFirst ? first : second,
+    isrc: normalizeIsrc(isrc)
+  }
 }
 
 export function parsePlaylistFile(
@@ -236,126 +364,17 @@ export function parsePlaylistFile(
   }
 
   if (trimmed.startsWith('{')) {
-    let payload: Record<string, unknown>
-    try {
-      payload = JSON.parse(trimmed)
-    } catch {
-      throw new ImportFileError('Invalid JSON playlist file.')
-    }
-    if (!Array.isArray(payload.tracks)) {
-      throw new ImportFileError(
-        'The JSON playlist must contain a tracks array.'
-      )
-    }
-    const tracks = payload.tracks.map((track: unknown) => {
-      if (!track || typeof track !== 'object' || Array.isArray(track)) {
-        throw new ImportFileError('Each imported track must be a JSON object.')
-      }
-      const fields = track as Record<string, unknown>
-      for (const field of [
-        'title',
-        'author',
-        'uri',
-        'source',
-        'identifier',
-        'isrc'
-      ]) {
-        if (fields[field] != null && typeof fields[field] !== 'string') {
-          throw new ImportFileError(`Invalid track ${field}: expected text.`)
-        }
-      }
-      return {
-        title: safeText(fields.title),
-        uri: safeText(fields.uri) || undefined,
-        author: safeText(fields.author),
-        duration: safeNumber(fields.duration),
-        source: safeText(fields.source) || undefined,
-        identifier: safeText(fields.identifier) || undefined,
-        isrc: normalizeIsrc(fields.isrc)
-      }
-    })
-    const description = safeText(payload.description) || undefined
-    if (description && description.length > 4096) {
-      throw new ImportFileError('Playlist description exceeds 4096 characters.')
-    }
-
-    return {
-      name: safeText(payload.name) || fallbackName,
-      description,
-      tracks: validatePlaylistTracks(tracks)
-    }
+    return parseJsonPlaylist(trimmed, fallbackName)
   }
 
-  const csvRows = parseCsv(trimmed)
-  if (csvRows !== null) {
-    const tracks = csvRows.map((row) => {
-      const title = readColumn(row, ['track name', 'title', 'name'])
-      const author = readColumn(row, ['artist name', 'artist', 'artists'])
-      const serviceId = readServiceId(row)
-      const uri =
-        readColumn(row, [
-          'track url',
-          'url',
-          'uri',
-          'kenium uri',
-          'spotify url',
-          'youtube url',
-          'soundcloud url'
-        ]) || serviceIdToUri(serviceId)
-      const playlistName = readColumn(row, ['playlist name', 'playlist'])
-
-      return {
-        title,
-        author,
-        album: readColumn(row, ['album', 'album name']) || undefined,
-        playlistName: playlistName || undefined,
-        uri: uri || undefined,
-        duration: safeNumber(readColumn(row, ['duration', 'length'])),
-        source:
-          readColumn(row, ['source', 'platform', 'type']) ||
-          serviceId?.source ||
-          undefined,
-        identifier:
-          readColumn(row, ['kenium identifier', 'identifier', 'track id']) ||
-          serviceId?.id ||
-          undefined,
-        isrc: normalizeIsrc(readColumn(row, ['isrc']))
-      }
-    })
-
-    return {
-      name: fallbackName,
-      tracks: validatePlaylistTracks(tracks)
-    }
-  }
-
-  const tracks = trimmed
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('#'))
-    .map((line) => {
-      const parts = line.split(/\s*\|\s*/)
-      if (parts.length === 1) {
-        return { title: '', author: '', uri: line }
-      }
-
-      const [first = '', second = '', third = '', , fifth = ''] = parts
-      if (URL_RE.test(first)) {
-        return {
-          title: second.replace(NUMBER_RE, ''),
-          author: third,
-          uri: first,
-          isrc: normalizeIsrc(fifth)
-        }
-      }
-
-      return {
-        title: first.replace(NUMBER_RE, ''),
-        author: third,
-        uri: second,
-        isrc: normalizeIsrc(fifth)
-      }
-    })
+  const rows = parseCsv(trimmed)
+  const tracks = rows
+    ? rows.map(parseCsvTrack)
+    : trimmed
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith('#'))
+        .map(parseTextTrack)
 
   return { name: fallbackName, tracks: validatePlaylistTracks(tracks) }
 }
@@ -365,12 +384,15 @@ export function buildTrackResolveQueries(track: PlaylistFileTrack): string[] {
   if (track.isrc) {
     queries.add(`isrc:${track.isrc}`)
   }
+
   if (track.identifier?.startsWith('isrc:')) {
     queries.add(track.identifier)
   }
+
   if (track.uri && URL_RE.test(track.uri)) {
     queries.add(track.uri)
   }
+
   if (
     track.identifier &&
     !track.identifier.startsWith('isrc:') &&
@@ -378,15 +400,19 @@ export function buildTrackResolveQueries(track: PlaylistFileTrack): string[] {
   ) {
     queries.add(track.identifier)
   }
+
   if (track.title && track.author) {
     queries.add(`${track.title} ${track.author}`)
   }
+
   if (track.title) {
     queries.add(track.title)
   }
+
   if (track.uri && !URL_RE.test(track.uri)) {
     queries.add(track.uri)
   }
+
   return [...queries]
 }
 

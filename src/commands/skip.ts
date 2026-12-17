@@ -27,8 +27,10 @@ export default class skipCmds extends Command {
           ],
           flags: 64
         })
+
         return
       }
+
       await player.skip()
 
       await ctx.editOrReply({
@@ -41,6 +43,7 @@ export default class skipCmds extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

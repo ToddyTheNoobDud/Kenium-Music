@@ -44,6 +44,7 @@ export default class destroycmd extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

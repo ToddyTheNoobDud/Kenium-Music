@@ -14,17 +14,16 @@ import {
 import {
   buildLyricsQueryFromHints,
   extractLyricsSearchHints,
+  normalizeLyricsText,
   pickLyricsArtwork
 } from '../shared/lyrics.ts'
+import { syncedPages, textPages } from '../shared/lyricsPages.ts'
 import { findLyrics } from '../shared/lyricsservice.ts'
-import { formatDuration } from '../shared/utils.ts'
 import type { Translations } from '../utils/i18n.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 import { safeDefer } from '../utils/interactions.ts'
 import type { LyricsLine } from '../utils/musiclyrics.ts'
 
-const MAX_EMBED_LENGTH = 1800
-const MAX_SYNC_LINES_PER_PAGE = 18
 const EMBED_COLOR = 0x100e09
 const COLLECTOR_TIMEOUT = 300_000
 
@@ -34,145 +33,23 @@ type LyricsTrackLike = {
   albumArt?: string
 }
 
-function createErrorEmbed(message: string, thele: Translations) {
+function createErrorEmbed(message: string, translations: Translations) {
   return new Embed()
     .setColor(0xe74c3c)
-    .setTitle(thele.lyrics.error)
+    .setTitle(translations.lyrics.error)
     .setDescription(message)
-}
-
-function normalizeLoose(value: string | undefined) {
-  return String(value || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-function formatSyncedLyrics(lines: LyricsLine[]) {
-  return lines
-    .map((line) => {
-      const lyric = String(line.line || '')
-        .replace(/\s+/g, ' ')
-        .trim()
-      if (!lyric) {
-        return null
-      }
-
-      const stamp = line.range?.start
-      const label =
-        stamp !== undefined ? formatDuration(stamp).padStart(5, ' ') : '  -- '
-
-      return `\`${label}\`  ${lyric}`
-    })
-    .filter((line): line is string => Boolean(line))
-}
-
-function formatTextLyrics(plainText: string) {
-  const cleaned = plainText
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-
-  if (!cleaned) {
-    return ''
-  }
-
-  return cleaned
-    .split('\n')
-    .map((line) => (line ? `> ${line}` : ''))
-    .join('\n')
-}
-
-function chunkTextContent(content: string, maxLength = MAX_EMBED_LENGTH) {
-  if (!content.trim()) {
-    return ['']
-  }
-
-  const chunks: string[] = []
-  let current = ''
-
-  const pushChunk = (value: string) => {
-    const trimmed = value.trim()
-    if (trimmed) {
-      chunks.push(trimmed)
-    }
-  }
-
-  for (const line of content.split('\n')) {
-    const next = current ? `${current}\n${line}` : line
-    if (next.length <= maxLength) {
-      current = next
-      continue
-    }
-
-    if (current) {
-      pushChunk(current)
-    }
-    current = ''
-
-    if (line.length <= maxLength) {
-      current = line
-      continue
-    }
-
-    for (let index = 0; index < line.length; index += maxLength) {
-      pushChunk(line.slice(index, index + maxLength))
-    }
-  }
-
-  if (current) {
-    pushChunk(current)
-  }
-  return chunks.length ? chunks : ['']
-}
-
-function chunkSyncedContent(lines: string[]) {
-  if (!lines.length) {
-    return ['']
-  }
-
-  const chunks: string[] = []
-  let currentLines: string[] = []
-
-  for (const line of lines) {
-    const nextLines = [...currentLines, line]
-    const nextText = nextLines.join('\n')
-
-    if (
-      currentLines.length < MAX_SYNC_LINES_PER_PAGE &&
-      nextText.length <= MAX_EMBED_LENGTH
-    ) {
-      currentLines = nextLines
-      continue
-    }
-
-    if (currentLines.length) {
-      chunks.push(currentLines.join('\n'))
-    }
-    currentLines = [line]
-  }
-
-  if (currentLines.length) {
-    chunks.push(currentLines.join('\n'))
-  }
-  return chunks.length ? chunks : ['']
 }
 
 function createNavigationRow(
   currentPage: number,
   totalPages: number,
-  thele: Translations
+  translations: Translations
 ) {
   const row = new ActionRow().addComponents(
     new Button()
       .setCustomId('ignore_lyrics_close')
       .setStyle(ButtonStyle.Danger)
-      .setLabel(thele.common.close)
+      .setLabel(translations.common.close)
   )
 
   if (totalPages > 1) {
@@ -180,7 +57,7 @@ function createNavigationRow(
       new Button()
         .setCustomId('ignore_lyrics_prev')
         .setStyle(ButtonStyle.Primary)
-        .setLabel(thele.common.previous)
+        .setLabel(translations.common.previous)
         .setDisabled(currentPage === 0),
       new Button()
         .setCustomId('ignore_lyrics_page')
@@ -190,7 +67,7 @@ function createNavigationRow(
       new Button()
         .setCustomId('ignore_lyrics_next')
         .setStyle(ButtonStyle.Primary)
-        .setLabel(thele.common.next)
+        .setLabel(translations.common.next)
         .setDisabled(currentPage === totalPages - 1)
     )
   }
@@ -208,11 +85,9 @@ async function displayLyricsUI(
     albumArt?: string
     source?: string
   },
-  thele: Translations
+  translations: Translations
 ) {
-  const chunks = data.lines
-    ? chunkSyncedContent(formatSyncedLyrics(data.lines))
-    : chunkTextContent(formatTextLyrics(data.lyrics))
+  const chunks = data.lines ? syncedPages(data.lines) : textPages(data.lyrics)
   const totalPages = chunks.length
   let currentPage = 0
 
@@ -220,19 +95,21 @@ async function displayLyricsUI(
     const header = [data.artist, data.source].filter(Boolean).join(' • ')
     const embed = new Embed()
       .setColor(EMBED_COLOR)
-      .setTitle(data.title || thele.lyrics.title)
+      .setTitle(data.title || translations.lyrics.title)
       .setDescription(
         [
           header ? `*${header}*` : null,
-          chunks[currentPage] || thele.lyrics.noLyricsFound
+          chunks[currentPage] || translations.lyrics.noLyricsFound
         ]
           .filter(Boolean)
           .join('\n\n')
       )
       .setFooter({
         text: [
-          data.lines ? thele.lyrics.syncedLyrics : thele.lyrics.textLyrics,
-          `${thele.common.page} ${currentPage + 1}/${totalPages}`
+          data.lines
+            ? translations.lyrics.syncedLyrics
+            : translations.lyrics.textLyrics,
+          `${translations.common.page} ${currentPage + 1}/${totalPages}`
         ].join(' | ')
       })
 
@@ -246,7 +123,7 @@ async function displayLyricsUI(
   const response = await ctx.editOrReply(
     {
       embeds: [createEmbed()],
-      components: [createNavigationRow(currentPage, totalPages, thele)]
+      components: [createNavigationRow(currentPage, totalPages, translations)]
     },
     true
   )
@@ -272,7 +149,7 @@ async function displayLyricsUI(
     currentPage--
     await interaction.update({
       embeds: [createEmbed()],
-      components: [createNavigationRow(currentPage, totalPages, thele)]
+      components: [createNavigationRow(currentPage, totalPages, translations)]
     })
   })
 
@@ -284,7 +161,7 @@ async function displayLyricsUI(
     currentPage++
     await interaction.update({
       embeds: [createEmbed()],
-      components: [createNavigationRow(currentPage, totalPages, thele)]
+      components: [createNavigationRow(currentPage, totalPages, translations)]
     })
   })
 
@@ -316,6 +193,7 @@ async function fetchLyrics(query: string | undefined, currentTrack: unknown) {
     }
   } catch (error) {
     console.error('Lyrics provider error:', error)
+
     return null
   }
 }
@@ -324,7 +202,7 @@ function shouldPreferMatchedTrackTitle(
   search: string | undefined,
   matchedTitle: string
 ) {
-  return Boolean(search?.trim()) || normalizeLoose(matchedTitle).length > 0
+  return Boolean(search?.trim()) || normalizeLyricsText(matchedTitle).length > 0
 }
 
 const options = {
@@ -346,7 +224,7 @@ export default class LyricsCommand extends Command {
     ctx: CommandContext<typeof options>
   ): Promise<void> {
     const lang = getContextLanguage(ctx)
-    const thele = ctx.t.get(lang)
+    const translations = ctx.t.get(lang)
     if (!(await safeDefer(ctx))) {
       return
     }
@@ -357,8 +235,11 @@ export default class LyricsCommand extends Command {
 
     if (!search && !currentTrack) {
       await ctx.editOrReply({
-        embeds: [createErrorEmbed(thele.lyrics.noActivePlayer, thele)]
+        embeds: [
+          createErrorEmbed(translations.lyrics.noActivePlayer, translations)
+        ]
       })
+
       return
     }
 
@@ -367,8 +248,11 @@ export default class LyricsCommand extends Command {
 
       if (!lyricsResult) {
         await ctx.editOrReply({
-          embeds: [createErrorEmbed(thele.lyrics.noLyricsFound, thele)]
+          embeds: [
+            createErrorEmbed(translations.lyrics.noLyricsFound, translations)
+          ]
         })
+
         return
       }
 
@@ -376,8 +260,12 @@ export default class LyricsCommand extends Command {
         search,
         lyricsResult.track.title
       )
-        ? lyricsResult.track.title || currentTrack?.title || thele.lyrics.title
-        : currentTrack?.title || lyricsResult.track.title || thele.lyrics.title
+        ? lyricsResult.track.title ||
+          currentTrack?.title ||
+          translations.lyrics.title
+        : currentTrack?.title ||
+          lyricsResult.track.title ||
+          translations.lyrics.title
 
       const albumArt =
         pickLyricsArtwork(search, lyricsResult.hints, {
@@ -398,16 +286,18 @@ export default class LyricsCommand extends Command {
           artist:
             lyricsResult.track.author ||
             lyricsResult.hints?.artist ||
-            thele.common.unknown,
-          source: lyricsResult.provider || thele.common.unknown,
+            translations.common.unknown,
+          source: lyricsResult.provider || translations.common.unknown,
           albumArt
         },
-        thele
+        translations
       )
     } catch (error) {
       console.error('Lyrics command error:', error)
       await ctx.editOrReply({
-        embeds: [createErrorEmbed(thele.lyrics.serviceUnavailable, thele)]
+        embeds: [
+          createErrorEmbed(translations.lyrics.serviceUnavailable, translations)
+        ]
       })
     }
   }

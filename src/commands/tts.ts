@@ -54,6 +54,7 @@ export default class TTSCommand extends Command {
           ],
           flags: 64
         })
+
         return
       }
 
@@ -70,6 +71,7 @@ export default class TTSCommand extends Command {
           content: t.player?.noTrackFound || 'No track found.',
           flags: 64
         })
+
         return
       }
 
@@ -83,6 +85,7 @@ export default class TTSCommand extends Command {
         return
       }
       console.error(error)
+
       try {
         await ctx.editOrReply({ content: 'An error occurred.' })
       } catch (innerErr) {

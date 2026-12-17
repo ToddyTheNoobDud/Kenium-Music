@@ -36,9 +36,11 @@ export const authorizeVoiceControl = ({
   if (!guildId) {
     return { ok: false, reason: 'guild' }
   }
+
   if (!memberChannelId) {
     return { ok: false, reason: 'member-channel' }
   }
+
   if (requirePlayer && (!hasPlayer || playerDestroyed)) {
     return { ok: false, reason: 'player' }
   }

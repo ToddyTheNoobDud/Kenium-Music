@@ -65,6 +65,7 @@ export default class FiltersCommand extends Command {
           content: t.player?.noPlayer || 'No music player found.',
           flags: 64
         })
+
         return
       }
 
@@ -131,6 +132,7 @@ export default class FiltersCommand extends Command {
             content: t.player?.filterInvalid || 'Invalid filter selected.',
             flags: 64
           })
+
           return
       }
 

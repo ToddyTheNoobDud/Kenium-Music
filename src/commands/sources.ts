@@ -50,6 +50,7 @@ const formatSourceName = (source: string): string => {
   if (!normalized) {
     return 'Unknown'
   }
+
   if (SOURCE_LABELS[normalized]) {
     return SOURCE_LABELS[normalized]
   }
@@ -128,6 +129,7 @@ const groupSources = (sources: string[]) =>
     label: group.label,
     sources: sources.filter((source) => {
       const firstChar = source.charAt(0).toUpperCase()
+
       return firstChar >= group.start && firstChar <= group.end
     })
   })).filter((group) => group.sources.length > 0)
@@ -234,6 +236,7 @@ export default class SourcesCommand extends Command {
           ],
           flags: COMPONENTS_V2_FLAG
         })
+
         return
       }
 
@@ -261,6 +264,7 @@ export default class SourcesCommand extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

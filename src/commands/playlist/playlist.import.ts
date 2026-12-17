@@ -3,7 +3,6 @@ import {
   createAttachmentOption,
   createStringOption,
   Declare,
-  Embed,
   Options,
   SubCommand
 } from 'seyfert'
@@ -14,6 +13,7 @@ import {
   type PlaylistFileTrack,
   parsePlaylistFile
 } from '../../shared/playlist_format.ts'
+import { playlistEmbed } from '../../shared/playlistEmbed.ts'
 import type { Playlist, Track } from '../../shared/types.ts'
 import {
   determineSource,
@@ -22,35 +22,21 @@ import {
 } from '../../shared/utils.ts'
 import {
   getDatabase,
+  getPlaylistAggregate,
   getPlaylistsCollection,
   getTracksCollection
 } from '../../utils/db.ts'
 import { getContextTranslations } from '../../utils/i18n.ts'
 import { safeDefer } from '../../utils/interactions.ts'
 import {
-  calculatePlaylistAggregate,
+  exceedsPlaylistTrackBudget,
   limitImportedTracks,
+  PLAYLIST_TRACK_MAX_BYTES,
   validatePlaylistCreation
 } from '../../utils/playlistMutations.ts'
 import { generateSortableId } from '../../utils/simpleDB.ts'
 
-const ICONS = {
-  music: 'Music',
-  tracks: 'Tracks',
-  import: 'Import',
-  playlist: 'Playlist',
-  duration: 'Duration'
-} as const
-
-const COLORS = {
-  primary: 0x100e09,
-  success: 0x100e09,
-  error: 0x100e09
-} as const
-
 const DEFAULT_IMPORTED_PLAYLIST_NAME = 'Imported Playlist'
-
-type EmbedVariant = 'default' | 'success' | 'error'
 
 const options = {
   file: createAttachmentOption({
@@ -61,45 +47,6 @@ const options = {
     description: 'Custom playlist name (optional)',
     required: false
   })
-}
-
-function createEmbed(
-  type: EmbedVariant,
-  title: string,
-  description: string | null = null,
-  fields: Array<{ name: string; value: string; inline?: boolean }> = [],
-  iconUrl?: string | undefined
-) {
-  const colors: Record<EmbedVariant, number> = {
-    default: COLORS.primary,
-    success: COLORS.success,
-    error: COLORS.error
-  }
-
-  const icons: Record<EmbedVariant, string> = {
-    default: ICONS.music,
-    success: 'Success',
-    error: 'Error'
-  }
-
-  const embed = new Embed()
-    .setColor(colors[type])
-    .setTitle(`${icons[type]} ${title}`)
-    .setTimestamp()
-    .setFooter({
-      text: `${ICONS.tracks} Kenium Music - Playlist System`,
-      ...(iconUrl ? { iconUrl } : {})
-    })
-
-  if (description) {
-    embed.setDescription(`\`\`\`fix\n${description}\n\`\`\``)
-  }
-
-  if (fields.length > 0) {
-    embed.addFields(fields)
-  }
-
-  return embed
 }
 
 @Declare({
@@ -127,7 +74,7 @@ export class ImportCommand extends SubCommand {
       if (!data) {
         return ctx.editOrReply({
           embeds: [
-            createEmbed(
+            playlistEmbed(
               'error',
               t?.invalidFile || 'Invalid File',
               t?.invalidFileDesc ||
@@ -149,7 +96,7 @@ export class ImportCommand extends SubCommand {
       if (validTracks.length === 0) {
         return ctx.editOrReply({
           embeds: [
-            createEmbed(
+            playlistEmbed(
               'error',
               t?.invalidFile || 'Invalid File',
               'The playlist contains no valid tracks.',
@@ -165,7 +112,7 @@ export class ImportCommand extends SubCommand {
       if (validatePlaylistCreation(playlistName, 0) === 'name-too-long') {
         return ctx.editOrReply({
           embeds: [
-            createEmbed(
+            playlistEmbed(
               'error',
               t?.invalidFile || 'Invalid Playlist Name',
               `Playlist name must be at most ${LIMITS.MAX_NAME_LENGTH} characters.`,
@@ -178,9 +125,10 @@ export class ImportCommand extends SubCommand {
       }
 
       const timestamp = new Date().toISOString()
+      const playlistId = generateSortableId()
       const tracksToInsert: Track[] = validTracks.map((track, index) => ({
         _id: generateSortableId(),
-        playlistId: '',
+        playlistId,
         title: track.title,
         uri:
           track.uri ||
@@ -200,7 +148,15 @@ export class ImportCommand extends SubCommand {
         isrc: track.isrc || null
       }))
 
-      let aggregate = calculatePlaylistAggregate(tracksToInsert)
+      const oversizedIndex = tracksToInsert.findIndex(
+        exceedsPlaylistTrackBudget
+      )
+      if (oversizedIndex !== -1) {
+        throw new ImportFileError(
+          `Track ${oversizedIndex + 1}: metadata exceeds ${PLAYLIST_TRACK_MAX_BYTES} bytes.`
+        )
+      }
+
       const existing = getPlaylistsCollection().findOne({
         userId,
         name: playlistName
@@ -215,7 +171,7 @@ export class ImportCommand extends SubCommand {
       if (importResult === 'exists') {
         return ctx.editOrReply({
           embeds: [
-            createEmbed(
+            playlistEmbed(
               'error',
               t?.nameConflict || 'Name Conflict',
               (
@@ -229,10 +185,11 @@ export class ImportCommand extends SubCommand {
           flags: 64
         })
       }
+
       if (importResult === 'playlist-limit') {
         return ctx.editOrReply({
           embeds: [
-            createEmbed(
+            playlistEmbed(
               'error',
               'Playlist Limit Reached',
               'You can only have a maximum of {max} playlists.'.replace(
@@ -246,11 +203,9 @@ export class ImportCommand extends SubCommand {
           flags: 64
         })
       }
+
+      let aggregate = { trackCount: 0, totalDuration: 0 }
       getDatabase().transaction(() => {
-        const playlistId = generateSortableId()
-        for (const track of tracksToInsert) {
-          track.playlistId = playlistId
-        }
         const insertedPlaylist: Playlist = {
           _id: playlistId,
           userId,
@@ -264,31 +219,29 @@ export class ImportCommand extends SubCommand {
         }
         getPlaylistsCollection().insert(insertedPlaylist)
         getTracksCollection().insert(tracksToInsert)
-        aggregate = calculatePlaylistAggregate(
-          getTracksCollection().find({ playlistId }, { fields: ['duration'] })
-        )
+        aggregate = getPlaylistAggregate(playlistId)
         getPlaylistsCollection().update({ _id: playlistId }, aggregate)
       })
 
       invalidatePlaylistNameCache(userId)
 
-      const embed = createEmbed(
+      const embed = playlistEmbed(
         'success',
         t?.imported || 'Playlist Imported',
         null,
         [
           {
-            name: `${ICONS.playlist} ${t?.name || 'Name'}`,
+            name: `Playlist ${t?.name || 'Name'}`,
             value: `**${playlistName}**`,
             inline: true
           },
           {
-            name: `${ICONS.tracks} ${t?.tracks || 'Tracks'}`,
+            name: `Tracks ${t?.tracks || 'Tracks'}`,
             value: String(aggregate.trackCount),
             inline: true
           },
           {
-            name: `${ICONS.duration} ${t?.duration || 'Duration'}`,
+            name: `Duration ${t?.duration || 'Duration'}`,
             value: formatDuration(aggregate.totalDuration),
             inline: true
           }
@@ -302,10 +255,11 @@ export class ImportCommand extends SubCommand {
         return
       }
       console.error('Import playlist error:', error)
+
       try {
         await ctx.editOrReply({
           embeds: [
-            createEmbed(
+            playlistEmbed(
               'error',
               t?.importFailed || 'Import Failed',
               error instanceof ImportFileError
@@ -326,6 +280,7 @@ export class ImportCommand extends SubCommand {
         if (isExpiredInteraction(responseError)) {
           return
         }
+
         throw responseError
       }
     }

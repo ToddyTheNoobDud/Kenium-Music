@@ -82,6 +82,7 @@ export class DeleteCommand extends SubCommand {
       [],
       ctx.client.me?.avatarURL()
     )
+
     return ctx.write({ embeds: [embed], flags: 64 })
   }
 }

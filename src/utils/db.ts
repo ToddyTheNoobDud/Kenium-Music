@@ -1,5 +1,6 @@
 import { getDatabase, getTracksCollection } from './collections.ts'
 import { migrateDatabase } from './migration.ts'
+import type { PlaylistAggregate } from './playlistMutations.ts'
 
 let initPromise: Promise<void> | null = null
 
@@ -17,6 +18,7 @@ export function initDatabase(): Promise<void> {
       throw error
     })
   }
+
   return initPromise
 }
 
@@ -35,4 +37,13 @@ export function getPlaylistTracks(
     { playlistId },
     { ...options, sort: { addedAt: 1, _id: 1 } }
   )
+}
+
+export function getPlaylistAggregate(playlistId: string): PlaylistAggregate {
+  return getDatabase()
+    .db.query<PlaylistAggregate, [string]>(
+      `SELECT COUNT(*) AS trackCount, TOTAL(duration) AS totalDuration
+       FROM col_tracks_v2 WHERE playlistId = ?`
+    )
+    .get(playlistId) as PlaylistAggregate
 }

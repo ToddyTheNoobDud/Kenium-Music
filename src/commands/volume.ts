@@ -70,6 +70,7 @@ export default class Volume extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       throw error
     }
   }

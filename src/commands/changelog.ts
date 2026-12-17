@@ -30,12 +30,11 @@ const CONFIG = {
     RELEASE_NOTES: {
       version: APP_VERSION,
       date: '2026-11-04',
-      summary:
-        'This update focuses on a lot of things.',
+      summary: 'This update focuses on a lot of things.',
       changed: [
         'Queues now have a 1,000-track limit, including playlist tracks still waiting to load. Imports report tracks left out because the queue is full.',
         'Playlist buttons start playback after loading the first few songs, then load more as you listen. Adding another saved playlist keeps the earlier playlist waiting in order.',
-        'Playlist imports report broken files and invalid YouTube links. CSV files handle commas, quotes and line breaks inside song details.',
+        'Playlist imports report broken files and invalid YouTube links. CSV files handle commas, quotes and line breaks inside song details.'
       ],
       fixed: [
         'Saved sessions load after a restart. Restored tracks show who requested them, and requester-only controls still recognize that person.',
@@ -131,6 +130,7 @@ async function fetchCommits(): Promise<GithubCommit[]> {
     if (isAbortError(error)) {
       throw new Error('Request timeout')
     }
+
     throw error
   }
 }
@@ -171,13 +171,13 @@ function createReleaseBlock(
 
 function createChangelogPage(
   ctx: PageContextLike,
-  thele: Translations,
+  translations: Translations,
   currentPage: 'changelog' | 'commits' = 'changelog'
 ): Container {
   const notes = CONFIG.BOT.RELEASE_NOTES
   const navigationButtons = createNavigationButtons(currentPage)
-  const githubLabel = asText(thele?.invite?.github, 'GitHub')
-  const supportLabel = asText(thele?.invite?.supportServer, 'Support')
+  const githubLabel = asText(translations?.invite?.github, 'GitHub')
+  const supportLabel = asText(translations?.invite?.supportServer, 'Support')
   const heroContent = [
     `## [${notes.version}] - ${notes.date}`,
     notes.summary
@@ -236,12 +236,12 @@ function createChangelogPage(
 function createCommitsPage(
   ctx: PageContextLike,
   commits: GithubCommit[],
-  thele: Translations,
+  translations: Translations,
   currentPage: 'changelog' | 'commits' = 'commits'
 ): Container {
-  const githubLabel = asText(thele?.invite?.github, 'GitHub')
-  const nextLabel = asText(thele?.common?.next, 'More')
-  const supportLabel = asText(thele?.invite?.supportServer, 'Support')
+  const githubLabel = asText(translations?.invite?.github, 'GitHub')
+  const nextLabel = asText(translations?.common?.next, 'More')
+  const supportLabel = asText(translations?.invite?.supportServer, 'Support')
   // Build commits string in single pass
   const commitsText = commits
     .map((commit) => {
@@ -250,6 +250,7 @@ function createCommitsPage(
       const timestamp = Math.floor(
         new Date(commit.commit.author.date).getTime() / 1000
       )
+
       return `> [\`${shortSha}\`](${commit.html_url}) ${message} by **${commit.commit.author.name}** <t:${timestamp}:R>`
     })
     .join('\n')
@@ -347,7 +348,7 @@ function createNavigationButtons(currentPage: 'changelog' | 'commits') {
 export default class Changelog extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     const lang = getContextLanguage(ctx)
-    const thele = ctx.t.get(lang)
+    const translations = ctx.t.get(lang)
 
     try {
       if (!(await safeDefer(ctx, true))) {
@@ -363,11 +364,16 @@ export default class Changelog extends Command {
             error instanceof Error ? error.message : String(error)
           }`
         )
+
         return [] as GithubCommit[]
       })
 
       // Start with changelog page
-      const changelogContainer = createChangelogPage(ctx, thele, 'changelog')
+      const changelogContainer = createChangelogPage(
+        ctx,
+        translations,
+        'changelog'
+      )
 
       const message = await ctx.editOrReply(
         {
@@ -378,15 +384,15 @@ export default class Changelog extends Command {
       )
 
       // Set up button interaction handler
-      this.setupNavigationHandler(message, ctx, commits, thele)
+      this.setupNavigationHandler(message, ctx, commits, translations)
     } catch (error) {
       console.error('Changelog error:', error)
 
       const errorEmbed = new Embed()
         .setColor(CONFIG.COLORS.ERROR)
-        .setTitle(asText(thele?.errors?.general, 'Error'))
+        .setTitle(asText(translations?.errors?.general, 'Error'))
         .setDescription(
-          `${asText(thele?.errors?.commandError, 'An error occurred.')}\n\`\`\`\n${(error as Error).message || asText(thele?.common?.unknown, 'Unknown')}\n\`\`\``
+          `${asText(translations?.errors?.commandError, 'An error occurred.')}\n\`\`\`\n${(error as Error).message || asText(translations?.common?.unknown, 'Unknown')}\n\`\`\``
         )
         .addFields([
           {
@@ -415,7 +421,7 @@ export default class Changelog extends Command {
     message: Message | WebhookMessage,
     ctx: CommandContext,
     commits: GithubCommit[],
-    thele: Translations
+    translations: Translations
   ): void {
     const collector = message.createComponentCollector({
       filter: (i: { user: { id: string } }) =>
@@ -433,7 +439,7 @@ export default class Changelog extends Command {
           await interaction.deferUpdate()
           const changelogContainer = createChangelogPage(
             interaction,
-            thele,
+            translations,
             'changelog'
           )
 
@@ -455,7 +461,7 @@ export default class Changelog extends Command {
           const commitsContainer = createCommitsPage(
             interaction,
             commits,
-            thele,
+            translations,
             'commits'
           )
 

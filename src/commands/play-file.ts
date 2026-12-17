@@ -34,7 +34,7 @@ const options = {
 export default class PlayFile extends Command {
   public override async run(ctx: CommandContext<typeof options>) {
     const lang = getContextLanguage(ctx)
-    const thele = ctx.t.get(lang)
+    const translations = ctx.t.get(lang)
 
     try {
       if (!(await safeDefer(ctx, true))) {
@@ -47,13 +47,14 @@ export default class PlayFile extends Command {
           embeds: [
             new Embed()
               .setDescription(
-                thele.player?.noVoiceChannel ||
+                translations.player?.noVoiceChannel ||
                   'You must be in a voice channel to use this command.'
               )
               .setColor(0xff5252)
           ],
           flags: 64
         })
+
         return
       }
 
@@ -71,11 +72,12 @@ export default class PlayFile extends Command {
           await ctx.editOrReply({
             embeds: [
               new Embed()
-                .setDescription(thele.player.noTrackFound)
+                .setDescription(translations.player.noTrackFound)
                 .setColor(0x100e09)
             ],
             flags: 64
           })
+
           return
         }
 
@@ -83,7 +85,7 @@ export default class PlayFile extends Command {
         await ctx.editOrReply({
           embeds: [
             new Embed()
-              .setDescription(thele.player.fileAdded)
+              .setDescription(translations.player.fileAdded)
               .setColor(0x100e09)
           ],
           flags: 64
@@ -93,7 +95,7 @@ export default class PlayFile extends Command {
         await ctx.editOrReply({
           embeds: [
             new Embed()
-              .setDescription(thele.errors.commandError)
+              .setDescription(translations.errors.commandError)
               .setColor(0xff5252)
           ],
           flags: 64
@@ -103,10 +105,11 @@ export default class PlayFile extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       await ctx.editOrReply({
         embeds: [
           new Embed()
-            .setDescription(thele.errors.commandError)
+            .setDescription(translations.errors.commandError)
             .setColor(0xff5252)
         ],
         flags: 64

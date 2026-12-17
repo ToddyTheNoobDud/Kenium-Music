@@ -1,12 +1,15 @@
 import type { Database } from 'bun:sqlite'
 import { existsSync, renameSync, rmSync } from 'node:fs'
-import type { Playlist, Track } from '../shared/types.ts'
 import {
   getDatabase,
   getPlaylistsCollection,
   getSettingsCollection,
   getTracksCollection
 } from './collections.ts'
+import {
+  migrateLegacyPlaylistTable,
+  verifyLegacyPlaylists
+} from './storage/legacyPlaylists.ts'
 
 const SCHEMA_VERSION = 7
 
@@ -67,6 +70,7 @@ function columnExists(
   const rows = rawDb.prepare(`PRAGMA table_info("${tableName}")`).all() as {
     name: string
   }[]
+
   return rows.some((row) => row.name === columnName)
 }
 
@@ -100,9 +104,11 @@ function columnExtractSql(spec: ColumnSpec): string {
   if (spec.type === 'INTEGER') {
     return `CAST(COALESCE(${extract}, 0) AS INTEGER)`
   }
+
   if (spec.type === 'REAL') {
     return `CAST(COALESCE(${extract}, 0) AS REAL)`
   }
+
   return extract
 }
 
@@ -203,138 +209,6 @@ function rebuildIndexes(rawDb: Database): void {
     .run()
 }
 
-type LegacyPlaylistRow = {
-  _id: string
-  doc: string
-  createdAt: string
-  updatedAt: string
-}
-
-function missingLegacyTracks(
-  row: LegacyPlaylistRow,
-  existingTracks: Track[]
-): Track[] {
-  const legacy = JSON.parse(row.doc) as Playlist & { tracks?: Track[] }
-  if (legacy.tracks !== undefined && !Array.isArray(legacy.tracks)) {
-    throw new Error(`Invalid tracks for legacy playlist ${row._id}`)
-  }
-  const unmatched = existingTracks.slice()
-  return (legacy.tracks ?? []).filter((legacyTrack) => {
-    if (
-      typeof legacyTrack.title !== 'string' ||
-      typeof legacyTrack.uri !== 'string' ||
-      typeof legacyTrack.author !== 'string'
-    ) {
-      throw new Error(`Invalid track for legacy playlist ${row._id}`)
-    }
-    const matchIndex = unmatched.findIndex(
-      (track) =>
-        track.title === legacyTrack.title &&
-        track.uri === legacyTrack.uri &&
-        track.author === legacyTrack.author &&
-        track.duration === (legacyTrack.duration || 0) &&
-        track.source === (legacyTrack.source || 'Unknown') &&
-        track.identifier === (legacyTrack.identifier || legacyTrack.uri) &&
-        (track.artworkUrl ?? null) === (legacyTrack.artworkUrl || null) &&
-        (!legacyTrack.isrc || track.isrc === legacyTrack.isrc) &&
-        (!legacyTrack.addedBy || track.addedBy === legacyTrack.addedBy) &&
-        track.addedAt === (legacyTrack.addedAt || row.createdAt)
-    )
-    if (matchIndex === -1) {
-      return true
-    }
-    unmatched.splice(matchIndex, 1)
-    return false
-  })
-}
-
-function migrateLegacyPlaylistTable(
-  rawDb: Database,
-  sourceTable: string
-): void {
-  const playlists = getPlaylistsCollection()
-  const tracks = getTracksCollection()
-  const rows = rawDb
-    .prepare(`SELECT _id, doc, createdAt, updatedAt FROM "${sourceTable}"`)
-    .all() as LegacyPlaylistRow[]
-  getDatabase().transaction(() => {
-    for (const row of rows) {
-      const legacy = JSON.parse(row.doc) as Playlist & { tracks?: Track[] }
-      if (
-        typeof legacy.userId !== 'string' ||
-        !legacy.userId ||
-        typeof legacy.name !== 'string' ||
-        !legacy.name
-      ) {
-        throw new Error(`Invalid legacy playlist ${row._id}`)
-      }
-      const existing = playlists.findById(row._id)
-      if (
-        existing &&
-        (existing.userId !== legacy.userId || existing.name !== legacy.name)
-      ) {
-        throw new Error(`Conflicting legacy playlist ${row._id}`)
-      }
-      const missing = missingLegacyTracks(
-        row,
-        tracks.find({ playlistId: row._id })
-      )
-      if (!existing) {
-        playlists.insert({
-          _id: row._id,
-          userId: legacy.userId,
-          name: legacy.name,
-          description: legacy.description || '',
-          playCount: legacy.playCount || 0,
-          lastPlayedAt: legacy.lastPlayedAt || null,
-          totalDuration: 0,
-          trackCount: 0,
-          lastModified: legacy.lastModified || row.updatedAt || row.createdAt,
-          createdAt: row.createdAt,
-          updatedAt: row.updatedAt
-        })
-      }
-      if (missing.length) {
-        tracks.insert(
-          missing.map((track) => ({
-            _id: Bun.randomUUIDv7(),
-            playlistId: row._id,
-            title: track.title,
-            uri: track.uri,
-            author: track.author,
-            duration: track.duration || 0,
-            source: track.source || 'Unknown',
-            identifier: track.identifier || track.uri,
-            artworkUrl: track.artworkUrl || null,
-            isrc: track.isrc || null,
-            addedBy: track.addedBy || legacy.userId,
-            addedAt: track.addedAt || row.createdAt
-          }))
-        )
-      }
-      const migratedTracks = tracks.find(
-        { playlistId: row._id },
-        { fields: ['duration'] }
-      )
-      playlists.update(
-        { _id: row._id },
-        {
-          trackCount: migratedTracks.length,
-          totalDuration: migratedTracks.reduce(
-            (total, track) => total + (track.duration || 0),
-            0
-          )
-        }
-      )
-    }
-    if (sourceTable === 'col_playlists') {
-      rawDb
-        .prepare('ALTER TABLE col_playlists RENAME TO col_playlists_old')
-        .run()
-    }
-  })
-}
-
 function dropLegacyTables(rawDb: Database): boolean {
   try {
     getDatabase().transaction(() => {
@@ -343,11 +217,13 @@ function dropLegacyTables(rawDb: Database): boolean {
           .prepare('SELECT doc FROM "col_guildLanguages"')
           .all() as { doc?: string }[]
         const settings = getSettingsCollection()
+
         for (const row of rows) {
           const doc = JSON.parse(row.doc ?? '') as {
             guildId?: unknown
             lang?: unknown
           }
+
           if (
             typeof doc.guildId !== 'string' ||
             !doc.guildId ||
@@ -356,6 +232,7 @@ function dropLegacyTables(rawDb: Database): boolean {
           ) {
             throw new Error('Invalid legacy guild language row')
           }
+
           const existingSettings = settings.findById(doc.guildId)
           if (existingSettings) {
             if (!existingSettings.lang) {
@@ -378,40 +255,17 @@ function dropLegacyTables(rawDb: Database): boolean {
       if (!tableExists(rawDb, 'col_playlists_old')) {
         return
       }
-      const rows = rawDb
-        .prepare(
-          'SELECT _id, doc, createdAt, updatedAt FROM "col_playlists_old"'
-        )
-        .all() as LegacyPlaylistRow[]
-      const playlists = getPlaylistsCollection()
-      const tracks = getTracksCollection()
-      for (const row of rows) {
-        const legacy = JSON.parse(row.doc) as Playlist & { tracks?: Track[] }
-        const migrated = playlists.findById(row._id)
-        if (
-          !migrated ||
-          migrated.userId !== legacy.userId ||
-          migrated.name !== legacy.name ||
-          migrated.description !== (legacy.description || '') ||
-          (legacy.tracks !== undefined && !Array.isArray(legacy.tracks))
-        ) {
-          throw new Error(`Legacy playlist ${row._id} is not fully migrated`)
-        }
-
-        if (
-          missingLegacyTracks(row, tracks.find({ playlistId: row._id })).length
-        ) {
-          throw new Error(`Legacy playlist ${row._id} has unmigrated tracks`)
-        }
-      }
+      verifyLegacyPlaylists(rawDb)
       rawDb.prepare('DROP TABLE IF EXISTS "col_playlists_old"').run()
     })
+
     return true
   } catch (err) {
     console.warn(
       '[Migration] Keeping legacy tables: cleanup could not verify a complete transfer.',
       err
     )
+
     return false
   }
 }
@@ -432,8 +286,10 @@ export async function migrateDatabase() {
     const backupPath = `${rawDb.filename}.pre-v${SCHEMA_VERSION}.bak`
     if (!existsSync(backupPath)) {
       const temporaryPath = `${backupPath}.tmp`
+
       try {
         const backupStatement = rawDb.prepare('VACUUM INTO ?')
+
         try {
           backupStatement.run(temporaryPath)
         } finally {
@@ -460,14 +316,17 @@ export async function migrateDatabase() {
   } else if (version < 1 && tableExists(rawDb, 'col_playlists_old')) {
     migrateLegacyPlaylistTable(rawDb, 'col_playlists_old')
   }
+
   if (version < 1) {
     setUserVersion(rawDb, 1)
     version = 1
   }
+
   if (version < 2) {
     setUserVersion(rawDb, 2)
     version = 2
   }
+
   if (version < 3) {
     db.transaction(() => {
       rebuildIndexes(rawDb)
@@ -476,11 +335,13 @@ export async function migrateDatabase() {
     rawDb.prepare('PRAGMA optimize').run()
     version = 3
   }
+
   if (version < 6) {
     for (const tableName of Object.keys(HOT_COLUMNS)) {
       rawDb.prepare(`DROP INDEX IF EXISTS "${tableName}_created"`).run()
       rawDb.prepare(`DROP INDEX IF EXISTS "${tableName}_updated"`).run()
     }
+
     const cleanupComplete = dropLegacyTables(rawDb)
     const autoVacuum = rawDb
       .query<{ auto_vacuum: number }, []>('PRAGMA auto_vacuum')
@@ -489,11 +350,13 @@ export async function migrateDatabase() {
       rawDb.prepare('PRAGMA auto_vacuum = INCREMENTAL').run()
       rawDb.prepare('VACUUM').run()
     }
+
     if (cleanupComplete) {
       setUserVersion(rawDb, 6)
       version = 6
     }
   }
+
   if (version === 6) {
     db.transaction(() => {
       for (const indexName of [

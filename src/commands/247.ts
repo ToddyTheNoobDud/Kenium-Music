@@ -56,6 +56,7 @@ export default class TwentyFourSevenCommand extends Command {
               'You must be in a voice channel to use this command.',
             flags: 64
           })
+
           return
         }
       }
@@ -87,6 +88,7 @@ export default class TwentyFourSevenCommand extends Command {
           if (!botMember) {
             return
           }
+
           const baseNick = botMember.nick || botMember.user?.username || 'Bot'
 
           const targetNick = newEnabled

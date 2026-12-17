@@ -130,6 +130,7 @@ export class PlayCommand extends SubCommand {
           'You must be in the same voice channel as the player.'
         )
       }
+
       const player =
         existingPlayer && !existingPlayer.destroyed
           ? existingPlayer
@@ -150,6 +151,7 @@ export class PlayCommand extends SubCommand {
       if (!accepted) {
         return editError(ctx, 'Queue Full', 'The queue limit is 1,000 tracks.')
       }
+
       const loadedCount = await topUpPlaylistBuffer(
         ctx.client.aqua,
         player,
@@ -162,6 +164,7 @@ export class PlayCommand extends SubCommand {
           'Playback loading was cancelled.'
         )
       }
+
       if (!loadedCount && !state.pending) {
         return editError(
           ctx,
@@ -187,6 +190,7 @@ export class PlayCommand extends SubCommand {
       if (state.pending > 0) {
         notes.push('More tracks will load as the queue plays.')
       }
+
       if (accepted < total) {
         notes.push(
           'The queue limit is 1,000 tracks; excess tracks were omitted.'

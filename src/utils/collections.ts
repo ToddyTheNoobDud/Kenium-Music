@@ -50,6 +50,7 @@ export function getDatabase(): SimpleDB {
   if (!dbInstance) {
     dbInstance = new SimpleDB()
   }
+
   return dbInstance
 }
 

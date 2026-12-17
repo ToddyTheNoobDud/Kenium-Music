@@ -58,6 +58,7 @@ async function respondToAutocomplete(
     if (isInteractionExpired(error) || getErrorCode(error) === 40060) {
       return undefined
     }
+
     throw error
   }
 }
@@ -75,6 +76,7 @@ async function processAutocomplete(
 ): Promise<unknown> {
   if (query.length < MIN_QUERY_LENGTH) {
     const recent = recentTracks.getRecent(userId, MAX_AUTOCOMPLETE_RESULTS)
+
     return respondToAutocomplete(
       interaction,
       recent.map((track, index) => ({
@@ -83,6 +85,7 @@ async function processAutocomplete(
       }))
     )
   }
+
   if (/^https?:\/\//i.test(query)) {
     return respondToAutocomplete(interaction, [])
   }
@@ -112,11 +115,13 @@ async function processAutocomplete(
     const author = track.author
       ? ` - ${truncate(track.author, MAX_AUTHOR_LENGTH)}`
       : ''
+
     return {
       name: truncate(title + author, MAX_CHOICE_LENGTH),
       value: track.uri.slice(0, MAX_URI_LENGTH)
     }
   })
+
   return respondToAutocomplete(interaction, choices)
 }
 
@@ -151,11 +156,13 @@ class RecentTracks {
 
     const max = Math.max(0, Math.min(limit, userCache.size))
     const tracks: TrackInfo[] = []
+
     for (const [, track] of [...userCache.entries()].reverse().slice(0, max)) {
       if (track) {
         tracks.push(track)
       }
     }
+
     return tracks
   }
 }
@@ -175,12 +182,14 @@ class ThrottleMap {
     if (++this.cleanupCounter >= THROTTLE_CLEANUP_EVERY) {
       this.cleanupCounter = 0
       const threshold = now - THROTTLE_RETENTION_MS
+
       for (const [key, ts] of this.timestamps) {
         if (ts < threshold) {
           this.timestamps.delete(key)
         }
       }
     }
+
     return false
   }
 }
@@ -269,6 +278,7 @@ export default class Play extends Command {
     const t = ctx.t.get(lang)
 
     let player: PlayerLike | null = null
+
     try {
       if (!(await safeDefer(ctx, true))) {
         return
@@ -281,13 +291,16 @@ export default class Play extends Command {
             t.player?.noVoiceChannel ||
             'You must be in a voice channel to use this command.'
         })
+
         return
       }
 
       if (!getQueueCapacity(player)) {
         await ctx.editResponse({ content: 'The queue limit is 1,000 tracks.' })
+
         return
       }
+
       const state = getQueueLoadState(player)
       const result = await ctx.client.aqua.resolve({
         query,
@@ -295,6 +308,7 @@ export default class Play extends Command {
       })
       if (state.cancelled || player.destroyed) {
         await ctx.editResponse({ content: 'Playback loading was cancelled.' })
+
         return
       }
 
@@ -304,6 +318,7 @@ export default class Play extends Command {
           content:
             t.player?.noTracksFound || 'No tracks found for the given query.'
         })
+
         return
       }
 
@@ -319,6 +334,7 @@ export default class Play extends Command {
             content:
               t.player?.noTracksFound || 'No tracks found for the given query.'
           })
+
           return
         }
 
@@ -326,6 +342,7 @@ export default class Play extends Command {
           await ctx.editResponse({
             content: 'The queue limit is 1,000 tracks.'
           })
+
           return
         }
         addRecentTrack(userId, track)
@@ -340,17 +357,21 @@ export default class Play extends Command {
         )
       } else if (loadType === 'playlist' && playlistInfo?.name) {
         const added: Track[] = []
+
         for (const track of tracks) {
           if (enqueueTrack(player, track, state)) {
             added.push(track)
           }
         }
+
         if (!added.length) {
           await ctx.editResponse({
             content: 'The queue limit is 1,000 tracks.'
           })
+
           return
         }
+
         for (const track of tracks.slice(0, 3)) {
           addRecentTrack(userId, track)
         }
@@ -375,6 +396,7 @@ export default class Play extends Command {
           content:
             t?.errors?.unsupportedContentType || 'Unsupported content type.'
         })
+
         return
       }
 
@@ -385,6 +407,7 @@ export default class Play extends Command {
         return
       }
       console.error(err)
+
       try {
         await ctx.editOrReply({
           content: t.errors?.general || 'An error occurred. Please try again.'

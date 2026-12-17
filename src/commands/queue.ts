@@ -13,12 +13,11 @@ import {
 import { dropPendingPlaylistLoads } from '../events/playlistPlayback.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import type { PlayerLike, TrackLike } from '../shared/helperTypes.ts'
+import { canUsePlayerControl } from '../shared/playback.ts'
 import { getTrackRequester } from '../shared/trackRequester.ts'
 import { formatDuration, truncate } from '../shared/utils.ts'
-import { authorizeVoiceControl } from '../shared/voiceAuthorization.ts'
 import type { Translations } from '../utils/i18n.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
-import { getMemberVoiceState } from '../utils/interactions.ts'
 
 const TRACKS_PER_PAGE = 5
 const EPHEMERAL_FLAG = 64 | (32768 as const)
@@ -41,6 +40,7 @@ function calcPagination(queueLength: number, page: number) {
   const validPage = Math.min(Math.max(1, page), maxPages)
   const startIndex = (validPage - 1) * TRACKS_PER_PAGE
   const endIndex = Math.min(startIndex + TRACKS_PER_PAGE, queueLength)
+
   return { validPage, maxPages, startIndex, endIndex }
 }
 
@@ -48,35 +48,38 @@ function createProgressBar(current: number, total: number, size = 18): string {
   if (!total || total <= 0) {
     return '🔴 LIVE'
   }
+
   const ratio = Math.min(Math.max(current / total, 0), 1)
   const knobPos = Math.round(ratio * (size - 1))
+
   return `${'─'.repeat(knobPos)}●${'─'.repeat(size - 1 - knobPos)}`
 }
 
 function formatTrackMeta(
   track: TrackLike,
-  thele: Translations,
+  translations: Translations,
   opts: { includeRequester?: boolean } = {}
 ): string {
-  const artist = truncate(track.info?.author ?? thele.common.unknown, 36)
+  const artist = truncate(track.info?.author ?? translations.common.unknown, 36)
   const requesterId = getTrackRequester(track.requester).id
   const requester =
     opts.includeRequester && requesterId
-      ? ` • ${thele.player.requestedBy} <@${requesterId}>`
+      ? ` • ${translations.player.requestedBy} <@${requesterId}>`
       : ''
   const lengthMs = track.info?.length ?? 0
 
-  return `${thele.player.author}: ${artist} • ${lengthMs > 0 ? formatDuration(lengthMs) : 'LIVE'}${requester}`
+  return `${translations.player.author}: ${artist} • ${lengthMs > 0 ? formatDuration(lengthMs) : 'LIVE'}${requester}`
 }
 
 const createButtonRows = (
   page: number,
   maxPages: number,
   opts: { paused: boolean; loop: boolean },
-  thele: Translations
+  translations: Translations
 ): ContainerComponentLike[] => {
   const isFirst = page <= 1
   const isLast = page >= maxPages
+
   return [
     {
       type: 1,
@@ -100,7 +103,9 @@ const createButtonRows = (
           style: 1,
           emoji: { name: opts.paused ? '▶️' : '⏸️' },
           custom_id: 'ignore_queue_playpause',
-          label: opts.paused ? thele.queue.resume : thele.queue.pause
+          label: opts.paused
+            ? translations.queue.resume
+            : translations.queue.pause
         },
         {
           type: 2,
@@ -126,21 +131,23 @@ const createButtonRows = (
           style: opts.loop ? 3 : 2,
           emoji: { name: '🔁' },
           custom_id: 'ignore_queue_loop',
-          label: opts.loop ? thele.queue.loopOn : thele.queue.loopOff
+          label: opts.loop
+            ? translations.queue.loopOn
+            : translations.queue.loopOff
         },
         {
           type: 2,
           style: 1,
           emoji: { name: '🔄' },
           custom_id: 'ignore_queue_refresh',
-          label: thele.queue.refresh
+          label: translations.queue.refresh
         },
         {
           type: 2,
           style: 4,
           emoji: { name: '🗑️' },
           custom_id: 'ignore_queue_clear',
-          label: thele.queue.clear
+          label: translations.queue.clear
         }
       ]
     }
@@ -150,7 +157,7 @@ const createButtonRows = (
 function createQueueContainer(
   player: PlayerLike,
   page: number,
-  thele: Translations
+  translations: Translations
 ): Container {
   const queueLength = player.queue.size
   const { validPage, maxPages, startIndex, endIndex } = calcPagination(
@@ -163,21 +170,24 @@ function createQueueContainer(
   const components: ContainerComponentLike[] = [
     {
       type: 10,
-      content: `## DECK STACK\n-# ${thele.queue.page.replace('{current}', String(validPage)).replace('{total}', String(maxPages))} • ${queueLength} waiting in line`
+      content: `## DECK STACK\n-# ${translations.queue.page.replace('{current}', String(validPage)).replace('{total}', String(maxPages))} • ${queueLength} waiting in line`
     },
     { type: 14, divider: true, spacing: 1 }
   ]
 
   if (currentTrack) {
-    const title = truncate(currentTrack.info?.title ?? thele.common.unknown, 60)
+    const title = truncate(
+      currentTrack.info?.title ?? translations.common.unknown,
+      60
+    )
     const lengthMs = currentTrack.info?.length ?? 0
     const posMs = player.position ?? 0
     const bar = createProgressBar(posMs, lengthMs)
     const pct = lengthMs > 0 ? Math.round((posMs / lengthMs) * 100) : 0
     const nowPlayingContent = [
-      `### ${thele.queue.nowPlaying}`,
+      `### ${translations.queue.nowPlaying}`,
       `**[${title}](${currentTrack.info?.uri ?? '#'})**`,
-      `-# ${formatTrackMeta(currentTrack, thele, { includeRequester: true })}`,
+      `-# ${formatTrackMeta(currentTrack, translations, { includeRequester: true })}`,
       `\`${formatDuration(posMs)}\`  ${bar}  \`${lengthMs > 0 ? formatDuration(lengthMs) : 'LIVE'}\`  **${pct}%**`
     ].join('\n')
 
@@ -196,20 +206,24 @@ function createQueueContainer(
   if (queueLength > 0) {
     const lines = queueSlice.map((track: TrackLike, i: number) => {
       const num = startIndex + i + 1
-      const title = truncate(track?.info?.title ?? thele.common.unknown, 52)
+      const title = truncate(
+        track?.info?.title ?? translations.common.unknown,
+        52
+      )
       const uri = track?.info?.uri ?? '#'
+
       return [
         `**${num}.** [\`${title}\`](${uri})`,
-        `-# ${formatTrackMeta(track, thele)}`
+        `-# ${formatTrackMeta(track, translations)}`
       ].join('\n')
     })
-    const comingUpTitle = `${thele.queue.comingUp}${queueLength > TRACKS_PER_PAGE ? ` (${startIndex + 1}-${endIndex} ${thele.common.of} ${queueLength})` : ''}`
+    const comingUpTitle = `${translations.queue.comingUp}${queueLength > TRACKS_PER_PAGE ? ` (${startIndex + 1}-${endIndex} ${translations.common.of} ${queueLength})` : ''}`
     components.push(
       { type: 14, divider: true, spacing: 1 },
       { type: 10, content: `### ${comingUpTitle}` },
       {
         type: 10,
-        content: lines.join('\n\n') || `*${thele.queue.noTracksInQueue}*`
+        content: lines.join('\n\n') || `*${translations.queue.noTracksInQueue}*`
       }
     )
   }
@@ -221,16 +235,18 @@ function createQueueContainer(
       paused: !!player.paused,
       loop: !!player.loop
     },
-    thele
+    translations
   )
 
   components.push({ type: 14, divider: true, spacing: 2 })
   if (buttonRows[0]) {
     components.push(buttonRows[0])
   }
+
   if (buttonRows[1]) {
     components.push({ type: 14, divider: true, spacing: 1 }, buttonRows[1])
   }
+
   return new Container({ components })
 }
 
@@ -238,7 +254,7 @@ async function handleQueueNavigation(
   interaction: ComponentInteraction,
   ctx: CommandContext,
   action: string,
-  thele: Translations
+  translations: Translations
 ): Promise<void> {
   try {
     await interaction.deferUpdate()
@@ -249,28 +265,17 @@ async function handleQueueNavigation(
       normalizedAction === 'queue_playpause' ||
       normalizedAction === 'queue_loop' ||
       normalizedAction === 'queue_clear'
-    if (mutating) {
-      const memberVoice = await getMemberVoiceState(interaction)
-      const authorization = authorizeVoiceControl({
-        guildId,
-        memberChannelId: memberVoice?.channelId ?? null,
-        playerChannelId: player?.voiceChannel ?? null,
-        hasPlayer: Boolean(player),
-        requirePlayer: true,
-        playerDestroyed: player?.destroyed === true
-      })
-      if (!authorization.ok) {
-        await interaction.followup({
-          content:
-            'You must be in the same voice channel as the active player.',
-          flags: 64
-        })
-        return
-      }
+    if (
+      mutating &&
+      !(await canUsePlayerControl(interaction, guildId, player))
+    ) {
+      return
     }
+
     if (!player || player.destroyed) {
       return
     }
+
     const messageId = interaction.message.id
     const state = queueViewState.get(messageId)
     if (!state) {
@@ -320,7 +325,7 @@ async function handleQueueNavigation(
     newPage = Math.min(newPage, maxPages)
     queueViewState.set(messageId, { page: newPage, maxPages })
 
-    const container = createQueueContainer(player, newPage, thele)
+    const container = createQueueContainer(player, newPage, translations)
     await interaction.editOrReply({
       components: [container],
       flags: EPHEMERAL_FLAG
@@ -335,30 +340,31 @@ async function handleQueueNavigation(
 async function handleShowQueue(
   ctx: CommandContext,
   player: PlayerLike,
-  thele: Translations
+  translations: Translations
 ): Promise<void> {
   const queueLength = player.queue.size
   if (queueLength === 0 && !player.current) {
     const emptyContainer = new Container({
       components: [
-        { type: 10, content: thele.queue.queueEmpty },
+        { type: 10, content: translations.queue.queueEmpty },
         { type: 14, divider: true, spacing: 1 },
         {
           type: 10,
-          content: thele.queue.noTracksInQueue
+          content: translations.queue.noTracksInQueue
         },
         { type: 14, divider: true, spacing: 1 },
-        { type: 10, content: thele.queue.tip }
+        { type: 10, content: translations.queue.tip }
       ]
     })
     await ctx.editOrReply({
       components: [emptyContainer],
       flags: EPHEMERAL_FLAG
     })
+
     return
   }
 
-  const container = createQueueContainer(player, 1, thele)
+  const container = createQueueContainer(player, 1, translations)
   const { maxPages } = calcPagination(queueLength, 1)
   const message = await ctx.editOrReply(
     { components: [container], flags: EPHEMERAL_FLAG },
@@ -388,7 +394,7 @@ async function handleShowQueue(
     'ignore_queue_clear'
   ]) {
     collector.run(id, (i: ComponentInteraction) =>
-      handleQueueNavigation(i, ctx, id, thele)
+      handleQueueNavigation(i, ctx, id, translations)
     )
   }
 }
@@ -402,27 +408,30 @@ async function handleShowQueue(
 export default class QueueCommand extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     const lang = getContextLanguage(ctx)
-    const thele = ctx.t.get(lang)
+    const translations = ctx.t.get(lang)
+
     try {
       const player = ctx.client.aqua.players.get(
         ctx.interaction.guildId as string
       )
       if (!player) {
         await ctx.editOrReply({
-          content: thele.queue.noActivePlayerFound,
+          content: translations.queue.noActivePlayerFound,
           flags: EPHEMERAL_FLAG
         })
+
         return
       }
 
-      await handleShowQueue(ctx, player, thele)
+      await handleShowQueue(ctx, player, translations)
     } catch (error: unknown) {
       if (isExpiredInteraction(error)) {
         return
       }
+
       try {
         await ctx.editOrReply({
-          content: thele.queue.errorDisplayingQueue,
+          content: translations.queue.errorDisplayingQueue,
           flags: EPHEMERAL_FLAG
         })
       } catch {}

@@ -1,7 +1,7 @@
 import process from 'node:process'
 import 'dotenv/config'
 import { cooldown } from '@slipher/cooldown'
-import { Aqua, type Player, type Track } from 'aqualink'
+import type { Player, Track } from 'aqualink'
 import {
   Client,
   definePlugins,
@@ -36,6 +36,7 @@ import {
   deleteNowPlayingMessage,
   truncateText
 } from './src/shared/nowPlaying.ts'
+import { RecoveryAqua } from './src/shared/player.ts'
 import { closeDatabase, initDatabase } from './src/utils/db.ts'
 import { isTwentyFourSevenEnabled } from './src/utils/db_helper.ts'
 
@@ -68,7 +69,7 @@ const client = new Client({
   }
 })
 
-const aqua = new Aqua(
+const aqua = new RecoveryAqua(
   client,
   [
     {
@@ -115,6 +116,7 @@ const shouldLogSocketClose = (guildId: string, code: unknown) => {
     return false
   }
   state.socketCloseLogs.set(key, now)
+
   return true
 }
 
@@ -136,6 +138,7 @@ const cleanupPlayer = (
   if (isTwentyFourSevenEnabled(guildId) && reason === 'queueEnd') {
     return
   }
+
   if (player.voiceChannel) {
     client.channels.setVoiceStatus(player.voiceChannel, null).catch(() => {})
   }
@@ -148,6 +151,7 @@ const shutdown = async () => {
     clearInterval(presenceState.presenceInterval)
     presenceState.presenceInterval = null
   }
+
   await aqua.savePlayer().catch((error) => console.error(error))
   await Promise.all(Array.from(aqua.players.values(), deleteNowPlayingMessage))
   await cleanupAllKaraokeSessions().catch((error) => console.error(error))
@@ -182,11 +186,73 @@ client.setServices({
   }
 })
 
+function recentlyStarted(guildId: string, trackKey: string) {
+  const last = state.nowPlayingLastStart.get(guildId)
+
+  return (
+    trackKey &&
+    last?.trackKey === trackKey &&
+    Date.now() - last.at < NOW_PLAYING_DEDUPE_WINDOW_MS
+  )
+}
+
+function updateVoiceStatus(player: Player, track: Track) {
+  const now = Date.now()
+  const last = state.voiceStatusUpdates.get(player.guildId) ?? 0
+  if (now - last <= VOICE_STATUS_THROTTLE) {
+    return
+  }
+
+  state.voiceStatusUpdates.set(player.guildId, now)
+  const title = track.info?.title || track.title
+  if (!title || !player.voiceChannel) {
+    return
+  }
+
+  const status = `⭐ ${truncateText(title, VOICE_STATUS_LENGTH)} - Kenium ${APP_VERSION}`
+  client.channels.setVoiceStatus(player.voiceChannel, status).catch(() => {})
+}
+
+async function showNowPlaying(
+  player: Player,
+  activeTrack: Track,
+  guildId: string,
+  trackKey: string
+) {
+  state.nowPlayingLastStart.set(player.guildId, {
+    trackKey,
+    at: Date.now()
+  })
+
+  await syncKaraokeSessionTrack(guildId, activeTrack)
+
+  const message = player.nowPlayingMessage as Message | null
+  const textChannelId = getPlayerTextChannelId(player)
+  if (!textChannelId) {
+    return
+  }
+
+  const embed = createNowPlayingEmbed(player, activeTrack, client)
+  const messageOptions = { components: [embed], flags: 4096 | 32768 }
+
+  const editedMessage = message
+    ? await message.edit(messageOptions).catch(() => null)
+    : null
+  player.nowPlayingMessage =
+    editedMessage ||
+    (await client.messages
+      .write(textChannelId, messageOptions)
+      .catch(() => null))
+
+  updateVoiceStatus(player, activeTrack)
+}
+
 aqua.on('trackStart', async (player: Player, track: Track | null) => {
   const guildId = player.guildId
   if (!guildId) {
     return
   }
+
   const activeTrack = player.current || track
   if (!activeTrack) {
     return
@@ -200,13 +266,7 @@ aqua.on('trackStart', async (player: Player, track: Track | null) => {
   ]
     .filter(Boolean)
     .join('|')
-  const lastStart = state.nowPlayingLastStart.get(player.guildId)
-  const now = Date.now()
-  if (
-    trackKey &&
-    lastStart?.trackKey === trackKey &&
-    now - lastStart.at < NOW_PLAYING_DEDUPE_WINDOW_MS
-  ) {
+  if (recentlyStarted(guildId, trackKey)) {
     return
   }
 
@@ -215,59 +275,17 @@ aqua.on('trackStart', async (player: Player, track: Track | null) => {
   if (existingInflight) {
     await existingInflight.catch(() => null)
 
-    const lastAfterWait = state.nowPlayingLastStart.get(player.guildId)
-    if (
-      trackKey &&
-      lastAfterWait?.trackKey === trackKey &&
-      Date.now() - lastAfterWait.at < NOW_PLAYING_DEDUPE_WINDOW_MS
-    ) {
+    if (recentlyStarted(guildId, trackKey)) {
       return
     }
   }
 
-  const handleTrackStart = async () => {
-    state.nowPlayingLastStart.set(player.guildId, {
-      trackKey,
-      at: Date.now()
-    })
-
-    await syncKaraokeSessionTrack(guildId, activeTrack)
-
-    const message = player.nowPlayingMessage as Message | null
-    const textChannelId = player.textChannel || message?.channelId
-
-    if (!textChannelId) {
-      return
-    }
-
-    const embed = createNowPlayingEmbed(player, activeTrack, client)
-    const messageOptions = { components: [embed], flags: 4096 | 32768 }
-
-    const editedMessage = message
-      ? await message.edit(messageOptions).catch(() => null)
-      : null
-    player.nowPlayingMessage =
-      editedMessage ||
-      (await client.messages
-        .write(textChannelId, messageOptions)
-        .catch(() => null))
-
-    const lastVoiceStatusUpdate =
-      state.voiceStatusUpdates.get(player.guildId) ?? 0
-    const statusNow = Date.now()
-    if (statusNow - lastVoiceStatusUpdate > VOICE_STATUS_THROTTLE) {
-      state.voiceStatusUpdates.set(player.guildId, statusNow)
-      const title = activeTrack.info?.title || activeTrack.title
-      if (title && player.voiceChannel) {
-        const status = `⭐ ${truncateText(title, VOICE_STATUS_LENGTH)} - Kenium ${APP_VERSION}`
-        client.channels
-          .setVoiceStatus(player.voiceChannel, status)
-          .catch(() => {})
-      }
-    }
-  }
-
-  const inflight = handleTrackStart().finally(() => {
+  const inflight = showNowPlaying(
+    player,
+    activeTrack,
+    guildId,
+    trackKey
+  ).finally(() => {
     const current = state.nowPlayingInflight.get(guildId)
     if (current === inflight) {
       state.nowPlayingInflight.delete(guildId)
@@ -299,25 +317,18 @@ aqua.on('trackError', async (player, track, error) => {
 })
 
 aqua.on('error', (sourceOrError: unknown, maybeError?: unknown) => {
-  const errStr = String(
-    maybeError instanceof Error
-      ? maybeError.message
-      : sourceOrError instanceof Error
-        ? sourceOrError.message
-        : maybeError || sourceOrError || ''
+  const error = [maybeError, sourceOrError].find(
+    (value) => value instanceof Error
   )
-  // Suppress benign "Unknown Message" 10008 from now-playing edits racing
-  // manual message deletes
-  if (errStr.includes('10008')) {
+  const message =
+    error?.message ??
+    String(maybeError || sourceOrError || 'Unknown Aqualink error')
+  // A message can be deleted while its now-playing edit is in flight.
+  if (message.includes('10008')) {
     return
   }
-  const err =
-    maybeError instanceof Error
-      ? maybeError
-      : sourceOrError instanceof Error
-        ? sourceOrError
-        : new Error(errStr || 'Unknown Aqualink error')
-  client.logger.warn(`[Aqua Error] ${err.message}`)
+
+  client.logger.warn(`[Aqua Error] ${message}`)
 })
 
 aqua.on('playerDestroy', (player: Player) => {
@@ -350,6 +361,7 @@ aqua.on('socketClosed', (player, payload) => {
   if (!player.guildId) {
     return
   }
+
   const code = payload?.code ?? 'unknown'
   if (!shouldLogSocketClose(player.guildId, code)) {
     return
