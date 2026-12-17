@@ -159,7 +159,7 @@ You need four things:
 
 - A computer that stays on while you want music. Windows, macOS and Linux all work.
 - A Discord account with the Manage Server permission on the server you want the bot in.
-- Bun, the runtime the bot runs on. Node.js is not supported yet.
+- Node.js 22.18+ on the 22.x line, Node.js 24+, or Bun 1.4+.
 - An audio server, either Lavalink v4 or NodeLink v3. Step 3 covers it.
 
 Expect two programs running side by side: the audio server and Kenium itself.
@@ -179,7 +179,11 @@ Expect two programs running side by side: the audio server and Kenium itself.
 
 That link asks for View Channels, Send Messages, Embed Links, Attach Files, Read Message History, Connect and Speak, plus Change Nickname so the bot can tag itself `[24/7]`. You do not need to enable any privileged intents in the portal.
 
-### Step 2: Install Bun
+### Step 2: Install Node.js or Bun
+
+For Node.js, install a [current LTS release](https://nodejs.org/) and check `node --version`. Then continue to Step 3.
+
+For Bun, use the command for your platform below.
 
 macOS and Linux:
 
@@ -209,10 +213,11 @@ Whichever you pick, write down its port and password. Your bot config must match
 ```bash
 git clone https://github.com/ToddyTheNoobDud/Kenium-Music.git
 cd Kenium-Music
-bun install
 ```
 
-No Git? Download the ZIP from the [GitHub page](https://github.com/ToddyTheNoobDud/Kenium-Music), extract it, open a terminal inside the folder, and run `bun install`.
+No Git? Download the ZIP from the [GitHub page](https://github.com/ToddyTheNoobDud/Kenium-Music), extract it, and open a terminal inside the folder.
+
+Run `npm install` for Node.js or `bun install` for Bun.
 
 ### Step 5: Fill in your config
 
@@ -246,9 +251,7 @@ NODE_SECURE=false
 
 ### Step 6: Start the bot
 
-```bash
-bun run startBun
-```
+Run `node index.ts` for Node.js or `bun run startBun` for Bun.
 
 On startup Kenium logs in, connects to the audio server and registers its slash commands. In Discord, join a voice channel and type `/play` with a song name. If music plays, you are done.
 
@@ -278,10 +281,10 @@ Server admins can switch with `/language`. The translation files live in `src/la
 
 ## For developers
 
-- TypeScript, running on Bun. Node.js support is planned but not there yet.
-- [Seyfert](https://seyfert.dev) v5 for Discord, with slash commands, autocomplete and component-based UIs.
+- TypeScript runs directly on Node.js and Bun.
+- [Seyfert](https://seyfert.dev) v6 for Discord, with slash commands, autocomplete and component-based UIs.
 - [Aqualink](https://github.com/ToddyTheNoobDud/Aqualink) v4, our own Lavalink/NodeLink client, with auto-resume and infinite reconnects.
-- SQLite storage via `bun:sqlite`. Playlists and per-server settings are saved to `db/sey.sqlite`.
+- SQLite storage via `node:sqlite` or `bun:sqlite`. Playlists and per-server settings are saved to `db/sey.sqlite`.
 - [Biome](https://biomejs.dev) for linting and formatting.
 
 Project layout:
@@ -295,7 +298,7 @@ src/shared/       Playback, now-playing UI, lyrics, playlists
 src/utils/        Database, i18n, helpers
 ```
 
-Run with `bun run startBun`. Commands upload automatically at startup and are cached in `commands.json`.
+Run with `npm run startNode` or `bun run startBun`. Commands upload automatically at startup and are cached in `commands.json`.
 
 ## Planned
 
