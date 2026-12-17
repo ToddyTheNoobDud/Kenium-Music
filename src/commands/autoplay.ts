@@ -5,15 +5,11 @@ import {
   Embed,
   Middlewares
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Declare({
-  name: 'autoplay',
-  description: 'Toggle autoplay'
-})
-@Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
-export default class autoPlaycmd extends Command {
+class autoPlaycmd extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const { client } = ctx
@@ -57,3 +53,12 @@ export default class autoPlaycmd extends Command {
     }
   }
 }
+
+export default defineCommand(
+  autoPlaycmd,
+  Declare({
+    name: 'autoplay',
+    description: 'Toggle autoplay'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
+)

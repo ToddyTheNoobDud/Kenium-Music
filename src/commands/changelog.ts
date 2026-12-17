@@ -12,6 +12,7 @@ import {
   type WebhookMessage
 } from 'seyfert'
 import { APP_VERSION } from '../shared/constants.ts'
+import { defineCommand } from '../shared/defineCommand.ts'
 import type { Translations } from '../utils/i18n.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 import { safeDefer } from '../utils/interactions.ts'
@@ -339,13 +340,7 @@ function createNavigationButtons(currentPage: 'changelog' | 'commits') {
   }
 }
 
-@Declare({
-  name: 'changelog',
-  description: 'stuff that my owner coded on me.'
-})
-@Cooldown.user(60000, { uses: 2 })
-@Middlewares(['cooldown'])
-export default class Changelog extends Command {
+class Changelog extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     const lang = getContextLanguage(ctx)
     const translations = ctx.t.get(lang)
@@ -476,3 +471,13 @@ export default class Changelog extends Command {
     )
   }
 }
+
+export default defineCommand(
+  Changelog,
+  Declare({
+    name: 'changelog',
+    description: 'stuff that my owner coded on me.'
+  }),
+  Cooldown.user(60000, { uses: 2 }),
+  Middlewares(['cooldown'])
+)

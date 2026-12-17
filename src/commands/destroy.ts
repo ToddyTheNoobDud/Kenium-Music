@@ -5,15 +5,11 @@ import {
   Embed,
   Middlewares
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Declare({
-  name: 'destroy',
-  description: 'destroy the music'
-})
-@Middlewares(['checkPlayer', 'checkVoice'])
-export default class destroycmd extends Command {
+class destroycmd extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const { client } = ctx
@@ -49,3 +45,12 @@ export default class destroycmd extends Command {
     }
   }
 }
+
+export default defineCommand(
+  destroycmd,
+  Declare({
+    name: 'destroy',
+    description: 'destroy the music'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice'])
+)

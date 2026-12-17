@@ -6,6 +6,7 @@ import {
   LocalesT,
   Options
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { getGuildLang, setGuildLang } from '../utils/db_helper.ts'
 import {
   getContextLanguage,
@@ -22,14 +23,7 @@ const options = {
   })
 }
 
-@Declare({
-  name: 'language',
-  description: 'Set the language of the bot',
-  defaultMemberPermissions: ['Administrator']
-})
-@LocalesT('commands.language.name', 'commands.language.description')
-@Options(options)
-export default class LanguageCommand extends Command {
+class LanguageCommand extends Command {
   public override async run(
     ctx: CommandContext<typeof options>
   ): Promise<void> {
@@ -84,3 +78,14 @@ export default class LanguageCommand extends Command {
     }
   }
 }
+
+export default defineCommand(
+  LanguageCommand,
+  Declare({
+    name: 'language',
+    description: 'Set the language of the bot',
+    defaultMemberPermissions: ['Administrator']
+  }),
+  LocalesT('commands.language.name', 'commands.language.description'),
+  Options(options)
+)

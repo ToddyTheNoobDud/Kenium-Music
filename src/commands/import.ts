@@ -13,6 +13,7 @@ import {
   resolveTrack,
   resolveTracksConcurrently
 } from '../events/playlistPlayback.ts'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { fetchImportFile, ImportFileError } from '../shared/importFile.ts'
 import {
@@ -35,15 +36,7 @@ const options = {
   })
 }
 
-@Cooldown.user(1000 * 60, { uses: 2 })
-
-@Declare({
-  name: 'import',
-  description: 'Import a queue from a file (txt, pdf)'
-})
-@Options(options)
-@Middlewares(['checkVoice', 'cooldown', 'checkPlayer'])
-export default class importcmds extends Command {
+class importcmds extends Command {
   public override async run(
     ctx: CommandContext<typeof options>
   ): Promise<void> {
@@ -214,3 +207,14 @@ export default class importcmds extends Command {
     }
   }
 }
+
+export default defineCommand(
+  importcmds,
+  Cooldown.user(1000 * 60, { uses: 2 }),
+  Declare({
+    name: 'import',
+    description: 'Import a queue from a file (txt, pdf)'
+  }),
+  Options(options),
+  Middlewares(['checkVoice', 'cooldown', 'checkPlayer'])
+)

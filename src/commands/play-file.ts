@@ -8,6 +8,7 @@ import {
   Middlewares,
   Options
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import {
   ensurePlayerForVoice,
@@ -24,14 +25,7 @@ const options = {
   })
 }
 
-@Options(options)
-@Declare({
-  name: 'play-file',
-  description: 'Play a file from your computer.'
-})
-@Cooldown.user(1000 * 60, { uses: 2 })
-@Middlewares(['cooldown', 'checkVoice'])
-export default class PlayFile extends Command {
+class PlayFile extends Command {
   public override async run(ctx: CommandContext<typeof options>) {
     const lang = getContextLanguage(ctx)
     const translations = ctx.t.get(lang)
@@ -117,3 +111,14 @@ export default class PlayFile extends Command {
     }
   }
 }
+
+export default defineCommand(
+  PlayFile,
+  Options(options),
+  Declare({
+    name: 'play-file',
+    description: 'Play a file from your computer.'
+  }),
+  Cooldown.user(1000 * 60, { uses: 2 }),
+  Middlewares(['cooldown', 'checkVoice'])
+)

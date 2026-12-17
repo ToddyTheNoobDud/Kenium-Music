@@ -5,15 +5,11 @@ import {
   Embed,
   Middlewares
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Declare({
-  name: 'stop',
-  description: 'Stop the music player in the guild.'
-})
-@Middlewares(['checkPlayer', 'checkVoice'])
-export default class skipCmds extends Command {
+class skipCmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const { client } = ctx
@@ -40,3 +36,12 @@ export default class skipCmds extends Command {
     }
   }
 }
+
+export default defineCommand(
+  skipCmds,
+  Declare({
+    name: 'stop',
+    description: 'Stop the music player in the guild.'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice'])
+)

@@ -11,6 +11,7 @@ import {
   Options,
   type WebhookMessage
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { MUSIC_PLATFORMS } from '../shared/emojis.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import type { PlayerLike } from '../shared/helperTypes.ts'
@@ -98,13 +99,7 @@ const options = {
   })
 }
 
-@Options(options)
-@Middlewares(['checkVoice'])
-@Declare({
-  name: 'search',
-  description: 'Search for a song on music platforms'
-})
-export default class SearchCommand extends Command {
+class SearchCommand extends Command {
   public override async run(
     ctx: CommandContext<typeof options>
   ): Promise<void> {
@@ -481,3 +476,13 @@ export default class SearchCommand extends Command {
     }
   }
 }
+
+export default defineCommand(
+  SearchCommand,
+  Options(options),
+  Middlewares(['checkVoice']),
+  Declare({
+    name: 'search',
+    description: 'Search for a song on music platforms'
+  })
+)

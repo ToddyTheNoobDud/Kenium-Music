@@ -10,6 +10,7 @@ import {
   SubCommand
 } from 'seyfert'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
+import { defineCommand } from '../../shared/defineCommand.ts'
 import {
   createButtons,
   createEmbed,
@@ -83,12 +84,7 @@ function getSourceIcon(uri: string): string {
   return ICONS.music
 }
 
-@Declare({
-  name: 'view',
-  description: 'View your playlists or a specific playlist'
-})
-@Options(options)
-export class ViewCommand extends SubCommand {
+class ViewCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { playlist: playlistName } = ctx.options
     const userId = ctx.author.id
@@ -326,3 +322,12 @@ export class ViewCommand extends SubCommand {
     return ctx.write({ embeds: [embed], components, flags: 64 })
   }
 }
+
+export const ViewCommand = defineCommand(
+  ViewCommandBase,
+  Declare({
+    name: 'view',
+    description: 'View your playlists or a specific playlist'
+  }),
+  Options(options)
+)

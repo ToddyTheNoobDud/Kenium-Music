@@ -1,4 +1,3 @@
-import type { Database } from 'bun:sqlite'
 import type { Playlist, Track } from '../../shared/types.ts'
 import {
   getDatabase,
@@ -6,6 +5,8 @@ import {
   getTracksCollection
 } from '../collections.ts'
 import { calculatePlaylistAggregate } from '../playlistMutations.ts'
+import type { Database } from '../sqlite.ts'
+import { generateId } from './collection.ts'
 
 type LegacyPlaylistRow = {
   _id: string
@@ -124,7 +125,7 @@ export function migrateLegacyPlaylistTable(
       if (missing.length) {
         tracks.insert(
           missing.map((track) => ({
-            _id: Bun.randomUUIDv7(),
+            _id: generateId(),
             playlistId: row._id,
             title: track.title,
             uri: track.uri,

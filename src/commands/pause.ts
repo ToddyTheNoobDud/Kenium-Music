@@ -5,15 +5,11 @@ import {
   Embed,
   Middlewares
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Declare({
-  name: 'pause',
-  description: 'pause the music'
-})
-@Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
-export default class pauseCmds extends Command {
+class pauseCmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const { client } = ctx
@@ -55,3 +51,12 @@ export default class pauseCmds extends Command {
     }
   }
 }
+
+export default defineCommand(
+  pauseCmds,
+  Declare({
+    name: 'pause',
+    description: 'pause the music'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
+)

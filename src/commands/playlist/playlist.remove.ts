@@ -7,6 +7,7 @@ import {
   SubCommand
 } from 'seyfert'
 import { ICONS } from '../../shared/constants.ts'
+import { defineCommand } from '../../shared/defineCommand.ts'
 import {
   createEmbed,
   extractYouTubeId,
@@ -40,12 +41,7 @@ const options = {
   })
 }
 
-@Declare({
-  name: 'remove',
-  description: '❌ Remove a track from a playlist'
-})
-@Options(options)
-export class RemoveCommand extends SubCommand {
+class RemoveCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { playlist: playlistName, index } = ctx.options
     const userId = ctx.author.id
@@ -188,3 +184,12 @@ export class RemoveCommand extends SubCommand {
     return ctx.write({ embeds: [embed], flags: 64 })
   }
 }
+
+export const RemoveCommand = defineCommand(
+  RemoveCommandBase,
+  Declare({
+    name: 'remove',
+    description: '❌ Remove a track from a playlist'
+  }),
+  Options(options)
+)

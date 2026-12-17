@@ -5,6 +5,7 @@ import {
   Options,
   SubCommand
 } from 'seyfert'
+import { defineCommand } from '../../shared/defineCommand.ts'
 import {
   createEmbed,
   handlePlaylistAutocomplete,
@@ -26,12 +27,8 @@ const options = {
     }
   })
 }
-@Declare({
-  name: 'delete',
-  description: '🗑️ Delete a playlist'
-})
-@Options(options)
-export class DeleteCommand extends SubCommand {
+
+class DeleteCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { name: playlistName } = ctx.options
     const userId = ctx.author.id
@@ -86,3 +83,12 @@ export class DeleteCommand extends SubCommand {
     return ctx.write({ embeds: [embed], flags: 64 })
   }
 }
+
+export const DeleteCommand = defineCommand(
+  DeleteCommandBase,
+  Declare({
+    name: 'delete',
+    description: '🗑️ Delete a playlist'
+  }),
+  Options(options)
+)

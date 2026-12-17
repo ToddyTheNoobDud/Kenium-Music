@@ -7,6 +7,7 @@ import {
   Middlewares,
   Options
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
@@ -19,14 +20,7 @@ const options = {
   })
 }
 
-@Options(options)
-
-@Declare({
-  name: 'volume',
-  description: 'Change the volume of the music player in the guild'
-})
-@Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
-export default class Volume extends Command {
+class Volume extends Command {
   public override async run(ctx: CommandContext<typeof options>) {
     try {
       const { options } = ctx
@@ -75,3 +69,13 @@ export default class Volume extends Command {
     }
   }
 }
+
+export default defineCommand(
+  Volume,
+  Options(options),
+  Declare({
+    name: 'volume',
+    description: 'Change the volume of the music player in the guild'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
+)

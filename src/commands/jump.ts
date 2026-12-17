@@ -9,6 +9,7 @@ import {
   Middlewares,
   Options
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import {
   getQueueItems,
@@ -72,13 +73,7 @@ const options = {
   })
 }
 
-@Middlewares(['checkPlayer', 'checkVoice'])
-@Options(options)
-@Declare({
-  name: 'jump',
-  description: 'Jump to a specific position or song in the queue'
-})
-export default class JumpCommand extends Command {
+class JumpCommand extends Command {
   public override async run(
     ctx: CommandContext<typeof options>
   ): Promise<void> {
@@ -221,3 +216,13 @@ export default class JumpCommand extends Command {
     await ctx.editOrReply({ content: successMsg, flags: 64 })
   }
 }
+
+export default defineCommand(
+  JumpCommand,
+  Middlewares(['checkPlayer', 'checkVoice']),
+  Options(options),
+  Declare({
+    name: 'jump',
+    description: 'Jump to a specific position or song in the queue'
+  })
+)

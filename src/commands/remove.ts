@@ -8,6 +8,7 @@ import {
   Middlewares,
   Options
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import type { TrackLike } from '../shared/helperTypes.ts'
 import {
@@ -72,13 +73,7 @@ const options = {
   })
 }
 
-@Options(options)
-@Middlewares(['checkPlayer', 'checkVoice'])
-@Declare({
-  name: 'remove',
-  description: 'remove track from the queue'
-})
-export default class removecmds extends Command {
+class removecmds extends Command {
   public override async run(
     ctx: CommandContext<typeof options>
   ): Promise<void> {
@@ -126,3 +121,13 @@ export default class removecmds extends Command {
     }
   }
 }
+
+export default defineCommand(
+  removecmds,
+  Options(options),
+  Middlewares(['checkPlayer', 'checkVoice']),
+  Declare({
+    name: 'remove',
+    description: 'remove track from the queue'
+  })
+)

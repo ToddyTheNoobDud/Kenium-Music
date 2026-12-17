@@ -1,6 +1,7 @@
 import type { Node } from 'aqualink'
 import { Command, type CommandContext, Container, Declare } from 'seyfert'
 import { lru } from 'tiny-lru'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 import { safeDefer } from '../utils/interactions.ts'
@@ -205,11 +206,7 @@ function createSourcesContainer(
   })
 }
 
-@Declare({
-  name: 'sources',
-  description: 'Displays the sources enabled in kenium'
-})
-export default class SourcesCommand extends Command {
+class SourcesCommand extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       if (!(await safeDefer(ctx))) {
@@ -269,3 +266,11 @@ export default class SourcesCommand extends Command {
     }
   }
 }
+
+export default defineCommand(
+  SourcesCommand,
+  Declare({
+    name: 'sources',
+    description: 'Displays the sources enabled in kenium'
+  })
+)

@@ -1,4 +1,3 @@
-import type { Database } from 'bun:sqlite'
 import { existsSync, renameSync, rmSync } from 'node:fs'
 import {
   getDatabase,
@@ -6,6 +5,7 @@ import {
   getSettingsCollection,
   getTracksCollection
 } from './collections.ts'
+import { closeStatement, type Database } from './sqlite.ts'
 import {
   migrateLegacyPlaylistTable,
   verifyLegacyPlaylists
@@ -293,7 +293,7 @@ export async function migrateDatabase() {
         try {
           backupStatement.run(temporaryPath)
         } finally {
-          backupStatement.finalize()
+          closeStatement(backupStatement)
         }
         renameSync(temporaryPath, backupPath)
       } catch (error) {

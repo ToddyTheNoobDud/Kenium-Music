@@ -5,15 +5,12 @@ import {
   Embed,
   Middlewares
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { playPreviousTrack } from '../shared/playback.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
-@Declare({
-  name: 'previous',
-  description: 'Play the previous song'
-})
-@Middlewares(['checkPlayer', 'checkVoice'])
-export default class previoiusCmds extends Command {
+
+class previoiusCmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     const t = ctx.t.get(getContextLanguage(ctx))
 
@@ -55,3 +52,12 @@ export default class previoiusCmds extends Command {
     }
   }
 }
+
+export default defineCommand(
+  previoiusCmds,
+  Declare({
+    name: 'previous',
+    description: 'Play the previous song'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice'])
+)

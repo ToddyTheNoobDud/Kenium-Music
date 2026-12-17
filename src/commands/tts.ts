@@ -7,6 +7,7 @@ import {
   Middlewares,
   Options
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import {
   ensurePlayerForVoice,
@@ -25,13 +26,7 @@ const options = {
   })
 }
 
-@Options(options)
-@Middlewares(['checkVoice'])
-@Declare({
-  name: 'tts',
-  description: 'Generate and play a TTS message'
-})
-export default class TTSCommand extends Command {
+class TTSCommand extends Command {
   public override async run(ctx: CommandContext<typeof options>) {
     try {
       const { tts } = ctx.options
@@ -96,3 +91,13 @@ export default class TTSCommand extends Command {
     }
   }
 }
+
+export default defineCommand(
+  TTSCommand,
+  Options(options),
+  Middlewares(['checkVoice']),
+  Declare({
+    name: 'tts',
+    description: 'Generate and play a TTS message'
+  })
+)

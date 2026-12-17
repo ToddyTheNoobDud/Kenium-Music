@@ -1,17 +1,12 @@
 import { Cooldown } from '@slipher/cooldown'
 import { Command, type CommandContext, Declare, Middlewares } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { createNowPlayingContainer } from '../shared/nowPlaying.ts'
 import { getTrackRequester } from '../shared/trackRequester.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Cooldown.user(1000 * 60, { uses: 2 })
-@Declare({
-  name: 'nowplaying',
-  description: 'Displays the currently playing song.'
-})
-@Middlewares(['cooldown', 'checkPlayer'])
-export default class nowplayngcmds extends Command {
+class nowplayngcmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const { client } = ctx
@@ -65,3 +60,13 @@ export default class nowplayngcmds extends Command {
     }
   }
 }
+
+export default defineCommand(
+  nowplayngcmds,
+  Cooldown.user(1000 * 60, { uses: 2 }),
+  Declare({
+    name: 'nowplaying',
+    description: 'Displays the currently playing song.'
+  }),
+  Middlewares(['cooldown', 'checkPlayer'])
+)

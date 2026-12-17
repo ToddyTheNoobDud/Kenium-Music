@@ -8,6 +8,7 @@ import {
   Options
 } from 'seyfert'
 import { EMBED_COLOR } from '../shared/constants.ts'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 import { safeDefer } from '../utils/interactions.ts'
@@ -36,14 +37,7 @@ const options = {
   })
 }
 
-@Options(options)
-
-@Declare({
-  name: 'filters',
-  description: 'Apply an audio filter to the current track.'
-})
-@Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
-export default class FiltersCommand extends Command {
+class FiltersCommand extends Command {
   public override async run(ctx: CommandContext<typeof options>) {
     try {
       const { client } = ctx
@@ -155,3 +149,13 @@ export default class FiltersCommand extends Command {
     }
   }
 }
+
+export default defineCommand(
+  FiltersCommand,
+  Options(options),
+  Declare({
+    name: 'filters',
+    description: 'Apply an audio filter to the current track.'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
+)

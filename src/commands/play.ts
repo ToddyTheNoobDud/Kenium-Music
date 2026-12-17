@@ -10,6 +10,7 @@ import {
   Options
 } from 'seyfert'
 import { LRU } from 'tiny-lru'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import type { PlayerLike } from '../shared/helperTypes.ts'
 import {
@@ -266,10 +267,7 @@ const options = {
   })
 }
 
-@Declare({ name: 'play', description: 'Play a song by search query or URL.' })
-@Options(options)
-@Middlewares(['checkVoice'])
-export default class Play extends Command {
+class Play extends Command {
   public override async run(
     ctx: CommandContext<typeof options>
   ): Promise<void> {
@@ -421,3 +419,10 @@ export default class Play extends Command {
     }
   }
 }
+
+export default defineCommand(
+  Play,
+  Declare({ name: 'play', description: 'Play a song by search query or URL.' }),
+  Options(options),
+  Middlewares(['checkVoice'])
+)

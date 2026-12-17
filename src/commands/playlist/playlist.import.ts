@@ -7,6 +7,7 @@ import {
   SubCommand
 } from 'seyfert'
 import { LIMITS } from '../../shared/constants.ts'
+import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { fetchImportFile, ImportFileError } from '../../shared/importFile.ts'
 import {
@@ -34,7 +35,7 @@ import {
   PLAYLIST_TRACK_MAX_BYTES,
   validatePlaylistCreation
 } from '../../utils/playlistMutations.ts'
-import { generateSortableId } from '../../utils/simpleDB.ts'
+import { generateId } from '../../utils/simpleDB.ts'
 
 const DEFAULT_IMPORTED_PLAYLIST_NAME = 'Imported Playlist'
 
@@ -49,12 +50,7 @@ const options = {
   })
 }
 
-@Declare({
-  name: 'import',
-  description: 'Import a playlist from a JSON file'
-})
-@Options(options)
-export class ImportCommand extends SubCommand {
+class ImportCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { file: attachment, name: providedName } = ctx.options
     const userId = ctx.author.id
@@ -125,9 +121,9 @@ export class ImportCommand extends SubCommand {
       }
 
       const timestamp = new Date().toISOString()
-      const playlistId = generateSortableId()
+      const playlistId = generateId()
       const tracksToInsert: Track[] = validTracks.map((track, index) => ({
-        _id: generateSortableId(),
+        _id: generateId(),
         playlistId,
         title: track.title,
         uri:
@@ -286,3 +282,12 @@ export class ImportCommand extends SubCommand {
     }
   }
 }
+
+export const ImportCommand = defineCommand(
+  ImportCommandBase,
+  Declare({
+    name: 'import',
+    description: 'Import a playlist from a JSON file'
+  }),
+  Options(options)
+)

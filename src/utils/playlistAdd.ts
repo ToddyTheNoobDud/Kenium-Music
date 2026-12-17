@@ -13,7 +13,7 @@ import {
   exceedsPlaylistTrackBudget,
   PLAYLIST_TRACK_MAX_BYTES
 } from './playlistMutations.ts'
-import { generateSortableId } from './simpleDB.ts'
+import { generateId } from './simpleDB.ts'
 
 const TRACK_SEPARATOR_RE = /[,;\n]+/
 const YOUTUBE_PLAYLIST_RE =
@@ -54,7 +54,7 @@ function playlistTrack(
   }
 
   const newTrack: Track = {
-    _id: generateSortableId(),
+    _id: generateId(),
     playlistId,
     title: info.title || 'Unknown',
     uri,

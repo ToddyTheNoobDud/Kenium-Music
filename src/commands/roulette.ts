@@ -5,16 +5,11 @@ import {
   Embed,
   Middlewares
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 import { safeDefer } from '../utils/interactions.ts'
 
-@Declare({
-  name: 'roulette',
-  description: 'Play a random track from the queue'
-})
-
-@Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
-export default class roulettecmds extends Command {
+class roulettecmds extends Command {
   public override async run(ctx: CommandContext) {
     try {
       const lang = getContextLanguage(ctx)
@@ -93,3 +88,12 @@ export default class roulettecmds extends Command {
     }
   }
 }
+
+export default defineCommand(
+  roulettecmds,
+  Declare({
+    name: 'roulette',
+    description: 'Play a random track from the queue'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
+)

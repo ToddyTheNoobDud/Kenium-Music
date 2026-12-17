@@ -6,15 +6,11 @@ import {
   Middlewares
 } from 'seyfert'
 import { dropPendingPlaylistLoads } from '../events/playlistPlayback.ts'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Declare({
-  name: 'clear',
-  description: 'Clear the music queue'
-})
-@Middlewares(['checkPlayer', 'checkVoice'])
-export default class clearcmds extends Command {
+class clearcmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const { client } = ctx
@@ -65,3 +61,12 @@ export default class clearcmds extends Command {
     }
   }
 }
+
+export default defineCommand(
+  clearcmds,
+  Declare({
+    name: 'clear',
+    description: 'Clear the music queue'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice'])
+)

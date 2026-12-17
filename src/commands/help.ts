@@ -6,6 +6,7 @@ import {
   Declare
 } from 'seyfert'
 import { EMBED_COLOR } from '../shared/constants.ts'
+import { defineCommand } from '../shared/defineCommand.ts'
 import type { Translations } from '../utils/i18n.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 import { safeDefer } from '../utils/interactions.ts'
@@ -143,11 +144,7 @@ const getCategory = (id: HelpCategoryId) => {
   } satisfies HelpCategory
 }
 
-@Declare({
-  name: 'help',
-  description: 'Browse the available commands.'
-})
-export default class HelpCommand extends Command {
+class HelpCommand extends Command {
   public override async run(ctx: CommandContext) {
     if (!(await safeDefer(ctx, true))) {
       return
@@ -398,3 +395,11 @@ export default class HelpCommand extends Command {
     })
   }
 }
+
+export default defineCommand(
+  HelpCommand,
+  Declare({
+    name: 'help',
+    description: 'Browse the available commands.'
+  })
+)

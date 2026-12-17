@@ -1,4 +1,6 @@
-import type { Database, SQLQueryBindings, Statement } from 'bun:sqlite'
+import * as crypto from 'node:crypto'
+import type { SQLInputValue } from 'node:sqlite'
+import type { Database, Statement } from '../sqlite.ts'
 
 type JsonPrimitive = string | number | boolean | null
 type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue }
@@ -86,10 +88,14 @@ function columnSqlValue(value: unknown, columnType: ColumnType): SQLValue {
   return Number.isFinite(number) ? number : 0
 }
 
+const sqlValue = (value: JsonPrimitive | undefined): SQLValue =>
+  typeof value === 'boolean' ? Number(value) : (value ?? null)
+
 const toJsonArgument = (value: unknown): string =>
   JSON.stringify(value) ?? 'null'
 
-export const generateSortableId = (): string => Bun.randomUUIDv7()
+// Playlist order comes from addedAt. Older runtimes only need a unique tie-breaker.
+export const generateId: () => string = crypto.randomUUIDv7 ?? crypto.randomUUID
 
 export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
   private readonly db: Database
@@ -97,9 +103,9 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
   private readonly hotColumns: Map<string, ColumnType>
 
   // Pre-compiled statements for core operations
-  private insertStatement?: Statement<unknown, SQLQueryBindings[]>
+  private insertStatement?: Statement<unknown, SQLInputValue[]>
   private byIdStatement?: Statement<{ doc: string }, [string]>
-  private updateStatement?: Statement<unknown, SQLQueryBindings[]>
+  private updateStatement?: Statement<unknown, SQLInputValue[]>
   private countStatement?: Statement<{ count: number }, []>
   private createdAtStatement?: Statement<{ createdAt: string }, [string]>
 
@@ -194,7 +200,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     }
   }
 
-  private get insertQuery(): Statement<unknown, SQLQueryBindings[]> {
+  private get insertQuery(): Statement<unknown, SQLInputValue[]> {
     if (this.insertStatement) {
       return this.insertStatement
     }
@@ -248,7 +254,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     return this.byIdStatement
   }
 
-  private get updateQuery(): Statement<unknown, SQLQueryBindings[]> {
+  private get updateQuery(): Statement<unknown, SQLInputValue[]> {
     if (this.updateStatement) {
       return this.updateStatement
     }
@@ -293,10 +299,10 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
 
   private buildWhere(query: Query): {
     sql: string
-    params: SQLQueryBindings[]
+    params: SQLInputValue[]
   } {
     const conditions: string[] = []
-    const params: SQLQueryBindings[] = []
+    const params: SQLInputValue[] = []
 
     for (const [field, value] of Object.entries(query)) {
       const expression = this.fieldExpression(field)
@@ -309,7 +315,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
             conditions.push(`${expression} IS NOT NULL`)
           } else {
             conditions.push(`${expression} != ?`)
-            params.push(operators.$ne as JsonPrimitive)
+            params.push(sqlValue(operators.$ne))
           }
         }
 
@@ -319,11 +325,11 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
               ? `${expression} IN (${operators.$in.map(() => '?').join(', ')})`
               : '0=1'
           )
-          params.push(...operators.$in)
+          params.push(...operators.$in.map(sqlValue))
         }
       } else {
         conditions.push(`${expression} = ?`)
-        params.push(typeof value === 'boolean' ? Number(value) : value)
+        params.push(sqlValue(value))
       }
     }
 
@@ -343,7 +349,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     this.db.transaction(() => {
       for (const doc of items) {
         const inputDoc = doc as DocumentType & Partial<Document>
-        const _id = inputDoc._id || generateSortableId()
+        const _id = inputDoc._id || generateId()
 
         const shouldLookupCreatedAt = !!inputDoc._id && !inputDoc.createdAt
         const existing =
@@ -371,7 +377,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
         )
         result.push(full)
       }
-    })()
+    })
 
     const first = result[0] as DocumentType & Document
 
@@ -415,7 +421,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     }
 
     const rows = this.db
-      .query<Record<string, unknown>, SQLQueryBindings[]>(querySql)
+      .query<Record<string, unknown>, SQLInputValue[]>(querySql)
       .all(...params)
 
     const documents: (DocumentType & Document)[] = []
@@ -476,7 +482,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
           _id: string
           doc: string
         },
-        SQLQueryBindings[]
+        SQLInputValue[]
       >(selectSql)
       .all(...params)
     if (!rows.length) {
@@ -514,7 +520,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
         )
         changed++
       }
-    })()
+    })
 
     return changed
   }
@@ -528,9 +534,9 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     const { sql, params } = this.buildWhere(query)
     const now = new Date().toISOString()
     const assignments = ['updatedAt = ?']
-    const statementParams: SQLQueryBindings[] = [now]
+    const statementParams: SQLInputValue[] = [now]
     const jsonArgs = [`'$.updatedAt'`, 'json(?)']
-    const jsonParams: SQLQueryBindings[] = [toJsonArgument(now)]
+    const jsonParams: SQLInputValue[] = [toJsonArgument(now)]
 
     for (const [field, value] of setEntries) {
       if (this.isHotColumn(field)) {
@@ -679,9 +685,8 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     const countSql = `SELECT COUNT(*) AS count FROM ${this.quotedTableName} WHERE ${sql}`
 
     return (
-      this.db
-        .query<{ count: number }, SQLQueryBindings[]>(countSql)
-        .get(...params)?.count ?? 0
+      this.db.query<{ count: number }, SQLInputValue[]>(countSql).get(...params)
+        ?.count ?? 0
     )
   }
 }

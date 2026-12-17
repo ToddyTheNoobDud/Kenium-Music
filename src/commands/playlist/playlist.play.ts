@@ -14,6 +14,7 @@ import {
   topUpPlaylistBuffer
 } from '../../events/playlistPlayback.ts'
 import { ICONS } from '../../shared/constants.ts'
+import { defineCommand } from '../../shared/defineCommand.ts'
 import { getQueueLoadState } from '../../shared/playback.ts'
 import { getOrCreatePlayer } from '../../shared/player.ts'
 import {
@@ -58,14 +59,7 @@ function editError(ctx: CommandContext, title: string, description: string) {
   })
 }
 
-@Declare({
-  name: 'play',
-  description: '🎵 Play a playlist'
-})
-@Options(options)
-@Cooldown.user(20000, { uses: 2 })
-@Middlewares(['checkVoice'])
-export class PlayCommand extends SubCommand {
+class PlayCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { playlist: playlistName, shuffle = false } = ctx.options
 
@@ -255,3 +249,14 @@ export class PlayCommand extends SubCommand {
     }
   }
 }
+
+export const PlayCommand = defineCommand(
+  PlayCommandBase,
+  Declare({
+    name: 'play',
+    description: '🎵 Play a playlist'
+  }),
+  Options(options),
+  Cooldown.user(20000, { uses: 2 }),
+  Middlewares(['checkVoice'])
+)

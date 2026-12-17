@@ -11,6 +11,7 @@ import {
   Middlewares,
   Options
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import {
   buildLyricsQueryFromHints,
   extractLyricsSearchHints,
@@ -212,14 +213,7 @@ const options = {
   })
 }
 
-@Cooldown.user(60_000, { uses: 2 })
-@Options(options)
-@Declare({
-  name: 'lyrics',
-  description: 'Get lyrics for the current song or search'
-})
-@Middlewares(['cooldown'])
-export default class LyricsCommand extends Command {
+class LyricsCommand extends Command {
   public override async run(
     ctx: CommandContext<typeof options>
   ): Promise<void> {
@@ -302,3 +296,14 @@ export default class LyricsCommand extends Command {
     }
   }
 }
+
+export default defineCommand(
+  LyricsCommand,
+  Cooldown.user(60_000, { uses: 2 }),
+  Options(options),
+  Declare({
+    name: 'lyrics',
+    description: 'Get lyrics for the current song or search'
+  }),
+  Middlewares(['cooldown'])
+)

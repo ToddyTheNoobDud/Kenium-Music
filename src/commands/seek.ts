@@ -7,6 +7,7 @@ import {
   Middlewares,
   Options
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
@@ -17,14 +18,7 @@ const options = {
   })
 }
 
-@Options(options)
-
-@Declare({
-  name: 'seek',
-  description: 'Seek to a specific position in the song'
-})
-@Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
-export default class Seek extends Command {
+class Seek extends Command {
   public override async run(ctx: CommandContext<typeof options>) {
     try {
       const t = ctx.t.get(getContextLanguage(ctx))
@@ -59,3 +53,13 @@ export default class Seek extends Command {
     }
   }
 }
+
+export default defineCommand(
+  Seek,
+  Options(options),
+  Declare({
+    name: 'seek',
+    description: 'Seek to a specific position in the song'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
+)

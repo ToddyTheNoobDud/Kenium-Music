@@ -1,12 +1,12 @@
-import { Database, type Statement } from 'bun:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { closeStatement, Database, type Statement } from './sqlite.ts'
 import {
   type CollectionOptions,
   SQLiteCollection
 } from './storage/collection.ts'
 
-export { generateSortableId } from './storage/collection.ts'
+export { generateId } from './storage/collection.ts'
 
 interface SimpleDBOptions {
   dbPath?: string
@@ -55,7 +55,7 @@ export class SimpleDB {
       'journal_size_limit = 5242880',
       'trusted_schema = OFF'
     ]) {
-      this.db.run(`PRAGMA ${pragma}`)
+      this.db.exec(`PRAGMA ${pragma}`)
     }
 
     try {
@@ -102,7 +102,7 @@ export class SimpleDB {
   }
 
   transaction(callback: () => void): void {
-    this.db.transaction(callback)()
+    this.db.transaction(callback)
   }
 
   checkpointPassive(): void {
@@ -155,10 +155,10 @@ export class SimpleDB {
     this.checkpoint()
 
     this.collections.clear()
-    this.checkpointStatement.finalize()
+    closeStatement(this.checkpointStatement)
 
     try {
-      this.db.close(true)
+      this.db.close()
     } catch {}
   }
 }

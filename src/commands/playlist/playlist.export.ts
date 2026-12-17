@@ -6,6 +6,7 @@ import {
   Options,
   SubCommand
 } from 'seyfert'
+import { defineCommand } from '../../shared/defineCommand.ts'
 import { playlistTracksToKeniumText } from '../../shared/playlist_format.ts'
 import { playlistEmbed } from '../../shared/playlistEmbed.ts'
 import { handlePlaylistAutocomplete } from '../../shared/utils.ts'
@@ -21,12 +22,7 @@ const options = {
   })
 }
 
-@Declare({
-  name: 'export',
-  description: 'Export a playlist'
-})
-@Options(options)
-export class ExportCommand extends SubCommand {
+class ExportCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { name: playlistName } = ctx.options
     const userId = ctx.author.id
@@ -70,3 +66,12 @@ export class ExportCommand extends SubCommand {
     await ctx.write({ files: [attachment], flags: 64 })
   }
 }
+
+export const ExportCommand = defineCommand(
+  ExportCommandBase,
+  Declare({
+    name: 'export',
+    description: 'Export a playlist'
+  }),
+  Options(options)
+)

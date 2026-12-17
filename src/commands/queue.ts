@@ -11,6 +11,7 @@ import {
   type WebhookMessage
 } from 'seyfert'
 import { dropPendingPlaylistLoads } from '../events/playlistPlayback.ts'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import type { PlayerLike, TrackLike } from '../shared/helperTypes.ts'
 import { canUsePlayerControl } from '../shared/playback.ts'
@@ -399,13 +400,7 @@ async function handleShowQueue(
   }
 }
 
-@Cooldown.user(60000, { uses: 2 })
-@Declare({
-  name: 'queue',
-  description: 'Show the music queue with controls'
-})
-@Middlewares(['cooldown', 'checkPlayer', 'checkVoice'])
-export default class QueueCommand extends Command {
+class QueueCommand extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     const lang = getContextLanguage(ctx)
     const translations = ctx.t.get(lang)
@@ -438,3 +433,13 @@ export default class QueueCommand extends Command {
     }
   }
 }
+
+export default defineCommand(
+  QueueCommand,
+  Cooldown.user(60000, { uses: 2 }),
+  Declare({
+    name: 'queue',
+    description: 'Show the music queue with controls'
+  }),
+  Middlewares(['cooldown', 'checkPlayer', 'checkVoice'])
+)

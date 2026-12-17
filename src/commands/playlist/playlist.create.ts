@@ -7,6 +7,7 @@ import {
   SubCommand
 } from 'seyfert'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
+import { defineCommand } from '../../shared/defineCommand.ts'
 import type { Playlist } from '../../shared/types.ts'
 import {
   createButtons,
@@ -16,18 +17,13 @@ import {
 import { getPlaylistsCollection } from '../../utils/db.ts'
 import { getContextTranslations } from '../../utils/i18n.ts'
 import { validatePlaylistCreation } from '../../utils/playlistMutations.ts'
-import { generateSortableId } from '../../utils/simpleDB.ts'
+import { generateId } from '../../utils/simpleDB.ts'
 
 const options = {
   name: createStringOption({ description: 'Playlist name', required: true })
 }
 
-@Declare({
-  name: 'create',
-  description: 'Create a new playlist'
-})
-@Options(options)
-export class CreateCommand extends SubCommand {
+class CreateCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { name } = ctx.options
     const userId = ctx.author.id
@@ -99,7 +95,7 @@ export class CreateCommand extends SubCommand {
 
     const timestamp = new Date().toISOString()
     const playlist: Playlist = {
-      _id: generateSortableId(),
+      _id: generateId(),
       userId,
       name,
       createdAt: timestamp,
@@ -150,3 +146,12 @@ export class CreateCommand extends SubCommand {
     return ctx.write({ embeds: [embed], components, flags: 64 })
   }
 }
+
+export const CreateCommand = defineCommand(
+  CreateCommandBase,
+  Declare({
+    name: 'create',
+    description: 'Create a new playlist'
+  }),
+  Options(options)
+)

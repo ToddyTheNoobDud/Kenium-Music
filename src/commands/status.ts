@@ -8,6 +8,7 @@ import {
   Middlewares
 } from 'seyfert'
 import { presenceState as state } from '../events/botReady.ts'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { safeDefer } from '../utils/interactions.ts'
 
 const CPU_CACHE = {
@@ -95,13 +96,7 @@ async function getBannerURL(
   }
 }
 
-@Declare({
-  name: 'status',
-  description: 'status of the bot'
-})
-@Cooldown.user(1000 * 60, { uses: 2 })
-@Middlewares(['cooldown'])
-export default class statusCmds extends Command {
+class statusCmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     const { client } = ctx
     if (!(await safeDefer(ctx))) {
@@ -173,3 +168,13 @@ export default class statusCmds extends Command {
     await ctx.editOrReply({ embeds: [embed] })
   }
 }
+
+export default defineCommand(
+  statusCmds,
+  Declare({
+    name: 'status',
+    description: 'status of the bot'
+  }),
+  Cooldown.user(1000 * 60, { uses: 2 }),
+  Middlewares(['cooldown'])
+)

@@ -8,6 +8,7 @@ import {
   Middlewares,
   Options
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 import { getErrorCode } from '../utils/interactions.ts'
 
@@ -23,13 +24,7 @@ const options = {
   })
 }
 
-@Options(options)
-@Middlewares(['checkVoice', 'checkPlayer'])
-@Declare({
-  name: 'loop',
-  description: 'Want some loop bro?'
-})
-export default class LoopCommand extends Command {
+class LoopCommand extends Command {
   public override async run(
     ctx: CommandContext<typeof options>
   ): Promise<void> {
@@ -77,3 +72,13 @@ export default class LoopCommand extends Command {
     }
   }
 }
+
+export default defineCommand(
+  LoopCommand,
+  Options(options),
+  Middlewares(['checkVoice', 'checkPlayer']),
+  Declare({
+    name: 'loop',
+    description: 'Want some loop bro?'
+  })
+)

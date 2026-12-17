@@ -7,6 +7,7 @@ import {
   SubCommand
 } from 'seyfert'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
+import { defineCommand } from '../../shared/defineCommand.ts'
 import {
   createButtons,
   createEmbed,
@@ -36,12 +37,7 @@ const options = {
   })
 }
 
-@Declare({
-  name: 'add',
-  description: 'Add tracks to playlist'
-})
-@Options(options)
-export class AddCommand extends SubCommand {
+class AddCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { playlist: playlistName, tracks: rawQuery } = ctx.options
     const userId = ctx.author.id
@@ -220,3 +216,12 @@ export class AddCommand extends SubCommand {
     }
   }
 }
+
+export const AddCommand = defineCommand(
+  AddCommandBase,
+  Declare({
+    name: 'add',
+    description: 'Add tracks to playlist'
+  }),
+  Options(options)
+)

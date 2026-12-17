@@ -10,6 +10,7 @@ import {
   Middlewares,
   type WebhookMessage
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import {
   cleanLyricText,
   endedContainer,
@@ -251,13 +252,7 @@ const cleanup = async (
   autoDelete(session.message)
 }
 
-@Cooldown.user(60000, { uses: 2 })
-@Declare({
-  name: 'karaoke',
-  description: 'Start a karaoke session with synced lyrics'
-})
-@Middlewares(['cooldown', 'checkPlayer', 'checkVoice', 'checkTrack'])
-export default class KaraokeCommand extends Command {
+class KaraokeCommand extends Command {
   private async sendError(ctx: CommandContext, container: Container) {
     const message = await ctx.editOrReply(
       { components: [container], flags: MessageFlags.IsComponentsV2 },
@@ -473,3 +468,13 @@ export const cleanupAllKaraokeSessions = async () => {
     await cleanup(guildId, 'error')
   }
 }
+
+export default defineCommand(
+  KaraokeCommand,
+  Cooldown.user(60000, { uses: 2 }),
+  Declare({
+    name: 'karaoke',
+    description: 'Start a karaoke session with synced lyrics'
+  }),
+  Middlewares(['cooldown', 'checkPlayer', 'checkVoice', 'checkTrack'])
+)

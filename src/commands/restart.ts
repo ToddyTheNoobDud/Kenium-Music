@@ -5,15 +5,11 @@ import {
   Embed,
   Middlewares
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Declare({
-  name: 'restart',
-  description: 'Restart the music'
-})
-@Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
-export default class restartStuff extends Command {
+class restartStuff extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const t = ctx.t.get(getContextLanguage(ctx))
@@ -41,3 +37,12 @@ export default class restartStuff extends Command {
     }
   }
 }
+
+export default defineCommand(
+  restartStuff,
+  Declare({
+    name: 'restart',
+    description: 'Restart the music'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
+)

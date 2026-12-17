@@ -1,10 +1,8 @@
 import { Command, type CommandContext, Container, Declare } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
-@Declare({
-  name: 'invite',
-  description: 'invite kenium cuz yes.'
-})
-export default class iunvitecmds extends Command {
+
+class iunvitecmds extends Command {
   public override async run(ctx: CommandContext) {
     const t = ctx.t.get(getContextLanguage(ctx))
     const embedsv2 = new Container({
@@ -49,3 +47,11 @@ export default class iunvitecmds extends Command {
     await ctx.write({ components: [embedsv2], flags: 64 | 32768 })
   }
 }
+
+export default defineCommand(
+  iunvitecmds,
+  Declare({
+    name: 'invite',
+    description: 'invite kenium cuz yes.'
+  })
+)

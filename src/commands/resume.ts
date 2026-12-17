@@ -5,16 +5,11 @@ import {
   Embed,
   Middlewares
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Declare({
-  name: 'resume',
-  description: 'resume the music'
-})
-
-@Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
-export default class resumecmds extends Command {
+class resumecmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const t = ctx.t.get(getContextLanguage(ctx))
@@ -55,3 +50,12 @@ export default class resumecmds extends Command {
     }
   }
 }
+
+export default defineCommand(
+  resumecmds,
+  Declare({
+    name: 'resume',
+    description: 'resume the music'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
+)

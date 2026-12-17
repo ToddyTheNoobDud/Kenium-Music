@@ -11,6 +11,7 @@ import {
   resetRejoinBreaker
 } from '../events/voiceStateUpdate.ts'
 import { EMBED_COLOR } from '../shared/constants.ts'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { createPlayerConnection } from '../shared/player.ts'
 import {
@@ -22,13 +23,7 @@ import { safeDefer } from '../utils/interactions.ts'
 
 const NICKNAME_SUFFIX = ' [24/7]'
 
-@Declare({
-  name: '247',
-  description: 'Keep the bot connected and prevent the player from timing out.'
-})
-@Cooldown.user(60000, { uses: 2 })
-@Middlewares(['cooldown', 'checkVoice'])
-export default class TwentyFourSevenCommand extends Command {
+class TwentyFourSevenCommand extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const guildId = ctx.guildId
@@ -132,3 +127,14 @@ export default class TwentyFourSevenCommand extends Command {
     }
   }
 }
+
+export default defineCommand(
+  TwentyFourSevenCommand,
+  Declare({
+    name: '247',
+    description:
+      'Keep the bot connected and prevent the player from timing out.'
+  }),
+  Cooldown.user(60000, { uses: 2 }),
+  Middlewares(['cooldown', 'checkVoice'])
+)

@@ -1,13 +1,9 @@
 import { Command, type CommandContext, Declare, Embed, LocalesT } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Declare({
-  name: 'ping',
-  description: 'ping the bot'
-})
-@LocalesT('commands.ping.name', 'commands.ping.description')
-export default class PingCommand extends Command {
+class PingCommand extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     if (!ctx.guildId) {
       return
@@ -59,3 +55,12 @@ export default class PingCommand extends Command {
     }
   }
 }
+
+export default defineCommand(
+  PingCommand,
+  Declare({
+    name: 'ping',
+    description: 'ping the bot'
+  }),
+  LocalesT('commands.ping.name', 'commands.ping.description')
+)

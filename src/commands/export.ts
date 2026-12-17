@@ -7,18 +7,13 @@ import {
   Embed,
   Middlewares
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getQueueItems } from '../shared/nowPlaying.ts'
 import { playlistTracksToKeniumText } from '../shared/playlist_format.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Cooldown.user(1000 * 60, { uses: 2 })
-@Declare({
-  name: 'export',
-  description: 'Export the queue'
-})
-@Middlewares(['checkPlayer', 'checkVoice', 'cooldown'])
-export default class exportcmds extends Command {
+class exportcmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const { client } = ctx
@@ -130,3 +125,13 @@ export default class exportcmds extends Command {
     }
   }
 }
+
+export default defineCommand(
+  exportcmds,
+  Cooldown.user(1000 * 60, { uses: 2 }),
+  Declare({
+    name: 'export',
+    description: 'Export the queue'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice', 'cooldown'])
+)

@@ -1,15 +1,11 @@
 import { Command, type CommandContext, Declare, Middlewares } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { createNowPlayingContainer } from '../shared/nowPlaying.ts'
 import { getTrackRequester } from '../shared/trackRequester.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Declare({
-  name: 'grab',
-  description: 'Gives the current song and send to dms. (No VC needed)'
-})
-@Middlewares(['checkPlayer'])
-export default class Grab extends Command {
+class Grab extends Command {
   public override async run(ctx: CommandContext) {
     try {
       const { client } = ctx
@@ -85,3 +81,12 @@ export default class Grab extends Command {
     }
   }
 }
+
+export default defineCommand(
+  Grab,
+  Declare({
+    name: 'grab',
+    description: 'Gives the current song and send to dms. (No VC needed)'
+  }),
+  Middlewares(['checkPlayer'])
+)

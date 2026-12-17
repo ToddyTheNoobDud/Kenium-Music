@@ -5,15 +5,11 @@ import {
   Embed,
   Middlewares
 } from 'seyfert'
+import { defineCommand } from '../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../shared/errorGuard.ts'
 import { getContextLanguage } from '../utils/i18n.ts'
 
-@Declare({
-  name: 'shuffle',
-  description: 'shuffle your queue'
-})
-@Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
-export default class shuffleCmds extends Command {
+class shuffleCmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const t = ctx.t.get(getContextLanguage(ctx))
@@ -41,3 +37,12 @@ export default class shuffleCmds extends Command {
     }
   }
 }
+
+export default defineCommand(
+  shuffleCmds,
+  Declare({
+    name: 'shuffle',
+    description: 'shuffle your queue'
+  }),
+  Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
+)
