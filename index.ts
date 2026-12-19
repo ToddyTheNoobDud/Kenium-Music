@@ -11,7 +11,6 @@ import {
   type ParseLocales
 } from 'seyfert'
 import { lru } from 'tiny-lru'
-import seyfertConfig from './seyfert.config.ts'
 import {
   cleanupAllKaraokeSessions,
   cleanupKaraokeSession,
@@ -59,7 +58,6 @@ if (!id) {
 
 const client = new Client({
   plugins,
-  getRC: () => seyfertConfig,
   onShardDisconnect({ shardId, code, reason }) {
     client.logger.warn(`Shard ${shardId} disconnected: ${code} — ${reason}`)
     setVoiceGatewayHealthy(false)

@@ -14,7 +14,7 @@ runtime-smoke.log
 AGENTS.md
 AquaBrokenPlayers*
 bun.lock
-voice
+/voice
 
 # Local caches, archives, and scratch files
 /.cache/
@@ -25,7 +25,9 @@ voice
 /archive-*/
 /recive.js
 /yeah.js
+/tests
 
 # Separate dependency and reference checkouts
 /AquaLink/
 /aqualibk-v4/
+/stelle-music/

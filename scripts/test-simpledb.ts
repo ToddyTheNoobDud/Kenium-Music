@@ -1,4 +1,4 @@
-import { SimpleDB } from '../src/utils/simpleDB.ts'
+import { SimpleDB } from '../src/storage/simpleDB.ts'
 
 const database = new SimpleDB({ dbPath: ':memory:' })
 
