@@ -251,7 +251,7 @@ NODE_SECURE=false
 
 ### Step 6: Start the bot
 
-Run `node index.ts` for Node.js or `bun index.ts` for Bun.
+Run `node index.ts` for Node.js or `bun run startBun` for Bun.
 
 On startup Kenium logs in, connects to the audio server and registers its slash commands. In Discord, join a voice channel and type `/play` with a song name. If music plays, you are done.
 
@@ -291,14 +291,38 @@ Project layout:
 
 ```
 index.ts          Entry point: client, audio nodes, player events
-src/commands/     One file per slash command (playlists in a subfolder)
-src/events/       Gateway and voice event handlers
+src/commands/     Slash commands grouped by task (playback, queue, playlist, etc.)
+src/events/       Gateway, guild, interaction and voice handlers
+src/middlewares/  Command checks and cooldowns
+src/playback/     Player connections, queue loading and now-playing messages
+src/voice/        Channel permissions and 24/7 recovery
+src/playlists/    Playlist files, mutations, playback and controls
+src/lyrics/       Lyrics providers, matching, timestamps and karaoke views
+src/storage/      SQLite, migrations and guild settings
 src/languages/    Translation files
-src/shared/       Playback, now-playing UI, lyrics, playlists
-src/utils/        Database, i18n, helpers
+src/shared/       Common Discord helpers, translations and constants
 ```
 
 Run with `npm run startNode` or `bun run startBun`. Commands upload automatically at startup and are cached in `commands.json`.
+
+### Compiling with Bun's AOT (ahead of time compiiler.)
+
+!! THIS REQUIRES BUN 1.5.0 ATLEAST !!
+
+On a hosting panel that runs `bun install` followed by `bun run <Main file>`,
+set **Main file** to `build.ts` for a build-only run with Bun 1.5 or newer.
+It exits after compiling and never starts the bot. The panel may show the
+server as stopped after a successful build. Disable automatic restarts for
+this step. Subsequent runs skip compilation when the source, configuration,
+lockfile, Bun revision, platform, and executable are unchanged.
+Run `bun run build:aot` to force a rebuild.
+
+Launch `./dist/kenium` (`.\dist\kenium.exe` on Windows) from the project
+root. Launching from the project's `dist` folder also uses the root
+`.env` and `db/`. For standalone deployments, launch from the directory
+containing your `.env` and `db/`. Build on the
+target platform, keep credentials outside the binary, and rebuild after
+changing commands, events, or translations. Bun's AOT support is experimental.
 
 ## Planned
 
