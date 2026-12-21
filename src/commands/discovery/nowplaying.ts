@@ -1,19 +1,21 @@
 import { Cooldown } from '@slipher/cooldown'
-import { Command, type CommandContext, Declare, Middlewares } from 'seyfert'
-import { createNowPlayingContainer } from '../../playback/nowPlaying.ts'
-import { getTrackRequester } from '../../playback/trackRequester.ts'
+import {
+  Command,
+  type CommandContext,
+  Declare,
+  MessageFlags,
+  Middlewares
+} from 'seyfert'
+import { startCard } from '../../playback/nowPlaying.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
+import { safeDefer } from '../../shared/interactions.ts'
 
-class nowplayngcmds extends Command {
+class NowPlaying extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
-      const { client } = ctx
-      const lang = getContextLanguage(ctx)
-      const t = ctx.t.get(lang)
-
-      const guildId = ctx.guildId
+      const { client, guildId } = ctx
       if (!guildId) {
         return
       }
@@ -24,33 +26,19 @@ class nowplayngcmds extends Command {
       }
 
       const track = player.current
-
       if (!track) {
         await ctx.editOrReply({
-          content: t?.player?.noTrack || '❌ There is no music playing.',
-          flags: 64
+          content: ctx.t.get(getContextLanguage(ctx)).player.noTrack,
+          flags: MessageFlags.Ephemeral
         })
 
         return
       }
 
-      const artworkUrl =
-        track?.info?.artworkUrl ||
-        client?.me?.avatarURL?.({ extension: 'webp' }) ||
-        ''
-
-      const embed = createNowPlayingContainer({
-        position: player.position,
-        volume: player.volume,
-        loop: player.loop,
-        queueLength: player.hasQueue ? player.queue.size : 0,
-        title: track.title,
-        uri: track.uri,
-        length: track.length,
-        requesterName: getTrackRequester(track.requester).username || 'Unknown',
-        artworkUrl
-      })
-      await ctx.editOrReply({ components: [embed], flags: 64 | 32768 })
+      if (!(await safeDefer(ctx, true))) {
+        return
+      }
+      await ctx.editOrReply(await startCard(player, track, client, false))
     } catch (error: unknown) {
       if (isExpiredInteraction(error)) {
         return
@@ -62,7 +50,7 @@ class nowplayngcmds extends Command {
 }
 
 export default defineCommand(
-  nowplayngcmds,
+  NowPlaying,
   Cooldown.user(1000 * 60, { uses: 2 }),
   Declare({
     name: 'nowplaying',

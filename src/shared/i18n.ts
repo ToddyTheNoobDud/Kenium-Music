@@ -17,7 +17,9 @@ const AVAILABLE_LANGUAGES: Record<string, string> = Object.freeze({
 
 export type Translations = ReturnType<CommandContext['t']['get']>
 
-export const getContextLanguage = (ctx: CommandContext): string => {
+export const getContextLanguage = (ctx: {
+  guildId?: string | null
+}): string => {
   const language = ctx.guildId ? getGuildLang(ctx.guildId) : 'en'
 
   return Object.hasOwn(AVAILABLE_LANGUAGES, language) ? language : 'en'

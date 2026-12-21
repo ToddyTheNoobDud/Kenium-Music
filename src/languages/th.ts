@@ -157,6 +157,7 @@ export default {
   },
   // Music player messages
   player: {
+    ends: 'จบ',
     noVoiceChannel: 'คุณต้องอยู่ในช่องเสียงเพื่อใช้คำสั่งนี้',
     noPlayer: 'ไม่พบโปรแกรมเล่นเพลง',
     noTrack: 'ไม่มีเพลงที่กำลังเล่นอยู่',

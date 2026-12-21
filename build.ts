@@ -16,6 +16,7 @@ function fingerprint() {
   const inputs = [
     'index.ts',
     'scripts/standalone.ts',
+    'assets/kenium.png',
     'seyfert.config.ts',
     'package.json',
     'bun.lock',
@@ -53,7 +54,9 @@ if (
     process.exit(result.exitCode || 1)
   }
   const built = buildStamp(key)
-  if (!built) throw new Error(`Build did not produce ${binary}`)
+  if (!built) {
+    throw new Error(`Build did not produce ${binary}`)
+  }
   writeFileSync(stamp, built)
   console.log(`[Kenium] Built ${binary}`)
 } else {

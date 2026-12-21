@@ -7,11 +7,9 @@ import {
 import { APP_VERSION } from '../../shared/constants.ts'
 import { purgeInvalidSettings } from '../../storage/guildSettings.ts'
 import {
-  refresh247Cache,
-  registerVoiceManager,
   requestTwentyFourSevenRecovery,
   setStartupRecoveryPending
-} from '../voiceStateUpdate.ts'
+} from '../../voice/recovery.ts'
 
 export const presenceState = {
   presenceInterval: null as ReturnType<typeof setInterval> | null,
@@ -157,9 +155,6 @@ export default createEvent({
     if (!client.botId) {
       client.botId = user.id
     }
-
-    registerVoiceManager(client)
-    refresh247Cache()
 
     await tryInitAqua(client)
     updatePresence(client)

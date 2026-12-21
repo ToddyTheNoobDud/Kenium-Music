@@ -4,7 +4,6 @@ import type {
   UsingClient,
   VoiceChannelStructure
 } from 'seyfert'
-import type { lru } from 'tiny-lru'
 import { extractDiscordApiCode } from '../shared/errorGuard.ts'
 import {
   get247ChannelIds,
@@ -14,7 +13,6 @@ import {
 
 export type VoiceGuild = Pick<GuildStructure, 'channels'>
 type VoiceChannel = VoiceChannelStructure | StageChannelStructure
-type GuildCache = ReturnType<typeof lru<VoiceGuild>>
 function clearInvalidTextChannel(
   client: UsingClient,
   guildId: string,
@@ -37,31 +35,38 @@ function clearInvalidTextChannel(
   }
 }
 
-export async function update247Nickname(client: UsingClient, guildId: string) {
+export async function update247Nickname(
+  client: UsingClient,
+  guildId: string,
+  enabled = true
+) {
   try {
-    const member = await client.members.fetch(guildId, client.botId)
+    const member = await client.members.fetch(guildId, client.botId, !enabled)
+    if (!enabled) {
+      if (member.nick?.includes('[24/7]')) {
+        await member.edit({ nick: member.nick.replace(/ ?\[24\/7\]/, '') })
+      }
+      return
+    }
     const nickname = member.nick || member.user.username
     if (!nickname.includes(' [24/7]')) {
       await member.edit({ nick: `${nickname} [24/7]` })
     }
-  } catch {}
+  } catch (error) {
+    if (!enabled) {
+      client.logger.warn(
+        `[24/7] Disabled 24/7 for ${guildId}, but could not remove the nickname suffix: ${extractDiscordApiCode(error) ?? (error instanceof Error ? error.message : String(error))}`
+      )
+    }
+  }
 }
 
 export async function fetchGuild(
-  cache: GuildCache,
   client: UsingClient,
   guildId: string
 ): Promise<VoiceGuild | null> {
-  let guild = cache.get(guildId)
-  if (guild) {
-    return guild
-  }
-
   try {
-    guild = await client.guilds.fetch(guildId)
-    cache.set(guildId, guild)
-
-    return guild
+    return await client.guilds.fetch(guildId)
   } catch (error) {
     if (
       extractDiscordApiCode(error) === 10004 &&

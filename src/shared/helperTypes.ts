@@ -35,6 +35,10 @@ interface TrackInfoLike {
 }
 
 export interface TrackLike {
+  pluginInfo?: Record<string, unknown>
+  identifier?: string
+  sourceName?: string
+  artworkUrl?: string | null
   title?: string
   author?: string
   uri?: string | null

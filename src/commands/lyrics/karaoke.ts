@@ -361,13 +361,9 @@ class KaraokeCommand extends Command {
         client?: unknown
         write: (opts: { content: string; flags: number }) => Promise<void>
       }) => {
+        const voice = await getMemberVoiceState(interaction)
         const session = sessions.get(guildId)
         const currentPlayer = ctx.client.aqua.players.get(guildId)
-        const voice = await getMemberVoiceState({
-          ...interaction,
-          guildId,
-          client: ctx.client
-        })
         const auth = authorizeVoiceControl({
           guildId,
           memberChannelId: voice?.channelId ?? null,

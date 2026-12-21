@@ -156,6 +156,7 @@ export default {
   },
   // Music player messages
   player: {
+    ends: 'Ends',
     noVoiceChannel: 'You must be in a voice channel to use this command.',
     noPlayer: 'No music player found.',
     noTrack: 'No track is currently playing.',

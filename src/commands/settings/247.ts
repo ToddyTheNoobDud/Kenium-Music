@@ -6,22 +6,18 @@ import {
   Embed,
   Middlewares
 } from 'seyfert'
-import {
-  refresh247Cache,
-  resetRejoinBreaker
-} from '../../events/voiceStateUpdate.ts'
 import { createPlayerConnection } from '../../playback/player.ts'
 import { EMBED_COLOR } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
-import { safeDefer } from '../../shared/interactions.ts'
+import { getMemberVoiceState, safeDefer } from '../../shared/interactions.ts'
 import {
   getGuildSettings,
   updateGuildSettingsSync
 } from '../../storage/guildSettings.ts'
-
-const NICKNAME_SUFFIX = ' [24/7]'
+import { update247Nickname } from '../../voice/channels.ts'
+import { resetRejoinBreaker } from '../../voice/recovery.ts'
 
 class TwentyFourSevenCommand extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
@@ -42,7 +38,7 @@ class TwentyFourSevenCommand extends Command {
       }
 
       if (newEnabled) {
-        const voiceState = await ctx.member?.voice()
+        const voiceState = await getMemberVoiceState(ctx)
         voiceChannelId = voiceState?.channelId ?? null
         if (!voiceChannelId) {
           await ctx.editOrReply({
@@ -54,11 +50,7 @@ class TwentyFourSevenCommand extends Command {
 
           return
         }
-      }
-
-      if (newEnabled && voiceChannelId) {
-        const player = ctx.client.aqua.players.get(guildId)
-        if (!player) {
+        if (!ctx.client.aqua.players.has(guildId)) {
           await createPlayerConnection(ctx.client, {
             guildId,
             voiceChannel: voiceChannelId,
@@ -69,34 +61,14 @@ class TwentyFourSevenCommand extends Command {
 
       updateGuildSettingsSync(guildId, {
         twentyFourSevenEnabled: newEnabled,
-        voiceChannelId: newEnabled ? voiceChannelId : null,
+        voiceChannelId,
         textChannelId: newEnabled ? ctx.channelId : null
       })
       if (newEnabled) {
         resetRejoinBreaker(guildId)
       }
-      refresh247Cache()
 
-      void (async () => {
-        try {
-          const botMember = await ctx.me()
-          if (!botMember) {
-            return
-          }
-
-          const baseNick = botMember.nick || botMember.user?.username || 'Bot'
-
-          const targetNick = newEnabled
-            ? baseNick.includes(NICKNAME_SUFFIX)
-              ? baseNick
-              : baseNick + NICKNAME_SUFFIX
-            : baseNick.replace(/ ?\[24\/7\]/, '')
-
-          if (botMember.nick !== targetNick) {
-            await botMember.edit({ nick: targetNick })
-          }
-        } catch {}
-      })()
+      void update247Nickname(ctx.client, guildId, newEnabled)
 
       const embed = new Embed()
         .setTitle(t.mode247?.title || '24/7 Mode')

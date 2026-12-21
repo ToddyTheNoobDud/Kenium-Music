@@ -18,7 +18,7 @@ import {
 import { ICONS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
-import { safeDefer } from '../../shared/interactions.ts'
+import { getMemberVoiceState, safeDefer } from '../../shared/interactions.ts'
 import {
   createEmbed,
   formatDuration,
@@ -100,7 +100,7 @@ class PlayCommandBase extends SubCommand {
       return
     }
 
-    const voiceState = await ctx.member?.voice()
+    const voiceState = await getMemberVoiceState(ctx)
     if (!voiceState?.channelId) {
       return editError(
         ctx,

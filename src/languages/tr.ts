@@ -157,6 +157,7 @@ export default {
   },
   // Müzik oynatıcı mesajları
   player: {
+    ends: 'Bitiş:',
     noVoiceChannel: 'Bu komutu kullanmak için bir ses kanalında olmalısın.',
     noPlayer: 'Müzik oynatıcısı bulunamadı.',
     noTrack: 'Şu anda hiçbir parça çalmıyor.',

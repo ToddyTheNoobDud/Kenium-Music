@@ -10,6 +10,7 @@ import type {
 import { getErrorCode, getMemberVoiceState } from '../shared/interactions.ts'
 import { authorizeVoiceControl } from '../voice/authorization.ts'
 import { getOrCreatePlayer } from './player.ts'
+import { getBanner } from './preview.ts'
 import { getTrackRequester } from './trackRequester.ts'
 
 export const MAX_QUEUE_TRACKS = 1000
@@ -51,6 +52,14 @@ export const enqueueTrack = (
     return false
   }
   player.queue.add(track)
+  if (
+    player.queue.size === 1 &&
+    player.current &&
+    player.loop !== 1 &&
+    player.nowPlayingMessage
+  ) {
+    void getBanner(track)
+  }
 
   return true
 }

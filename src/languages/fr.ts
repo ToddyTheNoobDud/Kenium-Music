@@ -158,6 +158,7 @@ export default {
   },
   // Messages du lecteur de musique
   player: {
+    ends: 'Fin',
     noVoiceChannel:
       'Vous devez être dans un canal vocal pour utiliser cette commande.',
     noPlayer: 'Aucun lecteur de musique trouvé.',

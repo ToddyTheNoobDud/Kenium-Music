@@ -158,6 +158,7 @@ export default {
   },
   // 音楽プレイヤーメッセージ
   player: {
+    ends: '終了:',
     noVoiceChannel:
       'このコマンドを使用するにはボイスチャンネルにいる必要があります。',
     noPlayer: '音楽プレイヤーが見つかりません。',

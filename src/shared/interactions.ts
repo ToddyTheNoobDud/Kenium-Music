@@ -27,19 +27,8 @@ type WrappedContextLike = DeferableContext & {
   }
 }
 
-const MEMBER_VOICE_STATE = Symbol('interaction.memberVoiceState')
-
 type VoiceContext = {
   member?: MemberLike | null | undefined
-  guildId?: string | null | undefined
-  author?: { id?: string | null | undefined }
-  user?: { id?: string | null | undefined }
-  interaction?: {
-    user?: { id?: string | null | undefined }
-    replied?: boolean
-  }
-  client?: unknown
-  [MEMBER_VOICE_STATE]?: VoiceStateLike | null
 }
 
 type InteractionError = {
@@ -132,19 +121,9 @@ export const safeDefer = async (
 export const getMemberVoiceState = async (
   ctx: VoiceContext
 ): Promise<VoiceStateLike | null> => {
-  if (MEMBER_VOICE_STATE in ctx) {
-    return ctx[MEMBER_VOICE_STATE] ?? null
-  }
-
-  let voiceState: VoiceStateLike | null = null
-
   try {
-    voiceState = (await ctx.member?.voice('flow')) ?? null
+    return (await ctx.member?.voice('flow')) ?? null
   } catch {
-    voiceState = null
+    return null
   }
-
-  ctx[MEMBER_VOICE_STATE] = voiceState
-
-  return voiceState
 }

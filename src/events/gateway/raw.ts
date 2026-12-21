@@ -1,6 +1,6 @@
 import type { VoicePacket } from 'aqualink'
 import { createEvent } from 'seyfert'
-import { requestTwentyFourSevenRecovery } from '../voiceStateUpdate.ts'
+import { requestTwentyFourSevenRecovery } from '../../voice/recovery.ts'
 
 export default createEvent({
   data: { name: 'raw' },

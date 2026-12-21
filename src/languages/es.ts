@@ -157,6 +157,7 @@ export default {
   },
   // Mensajes del reproductor de música
   player: {
+    ends: 'Termina',
     noVoiceChannel: 'Debes estar en un canal de voz para usar este comando.',
     noPlayer: 'No se encontró reproductor de música.',
     noTrack: 'No se está reproduciendo ninguna pista actualmente.',

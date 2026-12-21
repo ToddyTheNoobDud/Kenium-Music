@@ -19,18 +19,15 @@ import {
   syncKaraokeSessionTrack
 } from './src/commands/lyrics/karaoke.ts'
 import { presenceState } from './src/events/gateway/botReady.ts'
-import {
-  registerVoiceManager,
-  setVoiceGatewayHealthy
-} from './src/events/voiceStateUpdate.ts'
 import type English from './src/languages/en.ts'
 import { middlewares } from './src/middlewares/middlewares.ts'
 import {
-  createNowPlayingEmbed,
   deleteNowPlayingMessage,
+  publishCard,
   truncateText
 } from './src/playback/nowPlaying.ts'
 import { RecoveryAqua } from './src/playback/player.ts'
+import { getBanner } from './src/playback/preview.ts'
 import {
   dropPendingPlaylistLoads,
   topUpPlaylistBuffer
@@ -38,6 +35,10 @@ import {
 import { APP_VERSION } from './src/shared/constants.ts'
 import { closeDatabase, initDatabase } from './src/storage/db.ts'
 import { isTwentyFourSevenEnabled } from './src/storage/guildSettings.ts'
+import {
+  setVoiceGatewayHealthy,
+  manager as voiceManager
+} from './src/voice/recovery.ts'
 
 const plugins = definePlugins(cooldown())
 
@@ -96,8 +97,7 @@ const musicClient = Object.assign(client, { aqua })
 
 const state = {
   voiceStatusUpdates: lru<number>(500, 3_600_000), // 500 guilds; 1-hour TTL, lazy expiry
-  nowPlayingInflight: new Map<string, Promise<void>>(),
-  nowPlayingLastStart: lru<{ trackKey: string; at: number }>(500, 3_600_000), // 500 guilds; 1-hour TTL, lazy expiry
+  nowPlayingLastStart: new WeakMap<Player, { track: Track; at: number }>(),
   socketCloseLogs: lru<number>(1000, SOCKET_CLOSE_LOG_WINDOW_MS)
 }
 
@@ -126,7 +126,7 @@ const cleanupPlayer = (
   if (!guildId) {
     return
   }
-  state.nowPlayingInflight.delete(guildId)
+  state.nowPlayingLastStart.delete(player)
   if (hasKaraokeSession(guildId)) {
     cleanupKaraokeSession(guildId)
   }
@@ -141,10 +141,10 @@ const cleanupPlayer = (
     client.channels.setVoiceStatus(player.voiceChannel, null).catch(() => {})
   }
   state.voiceStatusUpdates.delete(guildId)
-  state.nowPlayingLastStart.delete(guildId)
 }
 
 const shutdown = async () => {
+  voiceManager.cleanup()
   if (presenceState.presenceInterval) {
     clearInterval(presenceState.presenceInterval)
     presenceState.presenceInterval = null
@@ -175,7 +175,8 @@ client.setServices({
     },
     adapter: new LimitedMemoryAdapter({
       message: { expire: 300_000, limit: 10 },
-      voice_state: { expire: 600_000, limit: 5000 },
+      // Quiet listeners may stay connected for hours without another update.
+      voice_state: { limit: 5000 },
       member: { expire: 900_000, limit: 10000 },
       channel: { expire: 1_800_000, limit: 5000 },
       user: { expire: 3_600_000, limit: 5000 },
@@ -183,16 +184,6 @@ client.setServices({
     })
   }
 })
-
-function recentlyStarted(guildId: string, trackKey: string) {
-  const last = state.nowPlayingLastStart.get(guildId)
-
-  return (
-    trackKey &&
-    last?.trackKey === trackKey &&
-    Date.now() - last.at < NOW_PLAYING_DEDUPE_WINDOW_MS
-  )
-}
 
 function updateVoiceStatus(player: Player, track: Track) {
   const now = Date.now()
@@ -211,40 +202,6 @@ function updateVoiceStatus(player: Player, track: Track) {
   client.channels.setVoiceStatus(player.voiceChannel, status).catch(() => {})
 }
 
-async function showNowPlaying(
-  player: Player,
-  activeTrack: Track,
-  guildId: string,
-  trackKey: string
-) {
-  state.nowPlayingLastStart.set(player.guildId, {
-    trackKey,
-    at: Date.now()
-  })
-
-  await syncKaraokeSessionTrack(guildId, activeTrack)
-
-  const message = player.nowPlayingMessage as Message | null
-  const textChannelId = getPlayerTextChannelId(player)
-  if (!textChannelId) {
-    return
-  }
-
-  const embed = createNowPlayingEmbed(player, activeTrack, client)
-  const messageOptions = { components: [embed], flags: 4096 | 32768 }
-
-  const editedMessage = message
-    ? await message.edit(messageOptions).catch(() => null)
-    : null
-  player.nowPlayingMessage =
-    editedMessage ||
-    (await client.messages
-      .write(textChannelId, messageOptions)
-      .catch(() => null))
-
-  updateVoiceStatus(player, activeTrack)
-}
-
 aqua.on('trackStart', async (player: Player, track: Track | null) => {
   const guildId = player.guildId
   if (!guildId) {
@@ -256,42 +213,32 @@ aqua.on('trackStart', async (player: Player, track: Track | null) => {
     return
   }
 
-  const trackKey = [
-    activeTrack.uri,
-    activeTrack.identifier,
-    activeTrack.title,
-    activeTrack.author
-  ]
-    .filter(Boolean)
-    .join('|')
-  if (recentlyStarted(guildId, trackKey)) {
+  // Consecutive requests can have identical metadata and different requesters.
+  const last = state.nowPlayingLastStart.get(player)
+  const now = Date.now()
+  if (
+    last?.track === activeTrack &&
+    now - last.at < NOW_PLAYING_DEDUPE_WINDOW_MS
+  ) {
     return
   }
 
-  // Wait for any in-flight handler for this guild, eliminating the has/get race window
-  const existingInflight = state.nowPlayingInflight.get(guildId)
-  if (existingInflight) {
-    await existingInflight.catch(() => null)
+  state.nowPlayingLastStart.set(player, { track: activeTrack, at: now })
+  await syncKaraokeSessionTrack(guildId, activeTrack)
 
-    if (recentlyStarted(guildId, trackKey)) {
-      return
-    }
+  const channel = getPlayerTextChannelId(player)
+  if (!channel || player.destroyed || player.current !== activeTrack) {
+    return
   }
 
-  const inflight = showNowPlaying(
-    player,
-    activeTrack,
-    guildId,
-    trackKey
-  ).finally(() => {
-    const current = state.nowPlayingInflight.get(guildId)
-    if (current === inflight) {
-      state.nowPlayingInflight.delete(guildId)
+  updateVoiceStatus(player, activeTrack)
+  const sent = await publishCard(player, activeTrack, client, channel)
+  if (sent && player.loop !== 1 && player.hasQueue) {
+    const next = player.queue.at(0)
+    if (next) {
+      void getBanner(next)
     }
-  })
-
-  state.nowPlayingInflight.set(guildId, inflight)
-  await inflight
+  }
 })
 
 aqua.on('trackError', async (player, track, error) => {
@@ -379,9 +326,9 @@ process.on('SIGTERM', shutdown)
 
 try {
   await initDatabase()
+  voiceManager.register(musicClient)
   await client.start()
   await client.uploadCommands({ cachePath: './commands.json' }).catch(() => {})
-  registerVoiceManager(musicClient)
 } catch (error) {
   console.error('Startup failed:', error)
   process.exit(1)
