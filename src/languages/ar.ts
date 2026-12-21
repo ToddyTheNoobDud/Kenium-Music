@@ -57,6 +57,7 @@ export default {
     resumed: 'تم استكمال الأغنية.',
     stopped: 'تم إيقاف الموسيقى.',
     destroyed: 'تم تدمير مشغل الموسيقى.',
+    cleanupFailed: 'توقف المشغل محليًا، لكن تعذّر إنهاء الجلسة البعيدة.',
     queueEmpty: 'القائمة فارغة.',
     queueCleared: 'تم مسح القائمة.',
     trackAdded: 'تمت إضافة **[{title}]({uri})** إلى القائمة.',

@@ -23,11 +23,7 @@ import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import type { PlayerLike } from '../../shared/helperTypes.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
-import {
-  getErrorCode,
-  isInteractionExpired,
-  safeDefer
-} from '../../shared/interactions.ts'
+import { isInteractionExpired, safeDefer } from '../../shared/interactions.ts'
 import { truncate } from '../../shared/utils.ts'
 
 const RECENT_CACHE_SIZE = 8
@@ -58,7 +54,7 @@ async function respondToAutocomplete(
   try {
     return await interaction.respond(choices)
   } catch (error) {
-    if (isInteractionExpired(error) || getErrorCode(error) === 40060) {
+    if (isInteractionExpired(error)) {
       return undefined
     }
 

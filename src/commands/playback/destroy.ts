@@ -7,6 +7,7 @@ import {
   Middlewares
 } from 'seyfert'
 import English from '../../languages/en.ts'
+import { deferPlayerControl } from '../../playback/playback.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -18,17 +19,21 @@ class destroycmd extends Command {
       const lang = getContextLanguage(ctx)
       const t = ctx.t.get(lang)
 
-      const guildId = ctx.guildId
-      if (!guildId) {
-        return
-      }
-
-      const player = client.aqua.players.get(guildId)
+      const player = await deferPlayerControl(ctx, t)
       if (!player) {
         return
       }
 
-      player.destroy()
+      try {
+        await player.destroy()
+      } catch (error) {
+        client.logger.warn(`Failed to destroy player in ${ctx.guildId}`, error)
+        await ctx.editOrReply({
+          content: player.destroyed ? t.player.cleanupFailed : t.errors.general,
+          flags: 64
+        })
+        return
+      }
 
       await ctx.editOrReply({
         embeds: [

@@ -59,6 +59,8 @@ export default {
     resumed: '曲を再開しました。',
     stopped: '音楽を停止しました。',
     destroyed: '音楽プレイヤーを破棄しました。',
+    cleanupFailed:
+      'ローカルのプレイヤーは停止しましたが、リモートセッションを終了できませんでした。',
     queueEmpty: 'キューが空です。',
     queueCleared: 'キューをクリアしました。',
     trackAdded: '**[{title}]({uri})** をキューに追加しました。',

@@ -1,14 +1,19 @@
 import type { Queue } from 'aqualink'
-import type { ComponentInteraction } from 'seyfert'
+import type { CommandContext, ComponentInteraction } from 'seyfert'
 import type {
   AquaClientLike,
   MemberLike,
   PlayerLike,
+  QueueLike,
   TrackLike,
   UserLike
 } from '../shared/helperTypes.ts'
-import { getContextLanguage } from '../shared/i18n.ts'
-import { getErrorCode, getMemberVoiceState } from '../shared/interactions.ts'
+import { getContextLanguage, type Translations } from '../shared/i18n.ts'
+import {
+  getErrorCode,
+  getMemberVoiceState,
+  safeDefer
+} from '../shared/interactions.ts'
 import { authorizeVoiceControl } from '../voice/authorization.ts'
 import { getOrCreatePlayer } from './player.ts'
 import { getBanner } from './preview.ts'
@@ -83,6 +88,44 @@ type ResolveAndQueueOptions = {
 export const getPlayerVoiceChannelId = (player: PlayerLike): string | null =>
   player.voiceChannel || player._lastVoiceChannel || null
 
+export function authorizeVoiceChannel(
+  guildId: string | null | undefined,
+  memberChannelId: string | null | undefined,
+  player: PlayerLike | undefined
+) {
+  return authorizeVoiceControl({
+    guildId: guildId ?? null,
+    memberChannelId: memberChannelId ?? null,
+    playerChannelId: player ? getPlayerVoiceChannelId(player) : null,
+    hasPlayer: Boolean(player)
+  })
+}
+
+export async function deferPlayerControl(ctx: CommandContext, t: Translations) {
+  const guildId = ctx.guildId
+  if (!guildId) {
+    return
+  }
+  const player = ctx.client.aqua.players.get(guildId)
+  if (!(await safeDefer(ctx, true))) {
+    return
+  }
+  const voice = await getMemberVoiceState(ctx)
+  if (
+    !player ||
+    player.destroyed ||
+    ctx.client.aqua.players.get(guildId) !== player
+  ) {
+    await ctx.editOrReply({ content: t.player.noPlayer, flags: 64 })
+    return
+  }
+  if (!authorizeVoiceChannel(guildId, voice?.channelId, player).ok) {
+    await ctx.editOrReply({ content: t.errors.sameVoice, flags: 64 })
+    return
+  }
+  return player
+}
+
 export const ensurePlayerForVoice = async (
   ctx: VoiceContextLike,
   textChannel = ctx.channelId || null
@@ -94,7 +137,11 @@ export const ensurePlayerForVoice = async (
 
   const voiceState = await getMemberVoiceState(ctx)
   const voiceChannelId = voiceState?.channelId
-  if (!voiceChannelId) {
+  const player = ctx.client.aqua.players.get(guildId)
+  if (
+    !voiceChannelId ||
+    !authorizeVoiceChannel(guildId, voiceChannelId, player).ok
+  ) {
     return null
   }
 
@@ -174,6 +221,12 @@ export const resolveAndQueue = async ({
   return { result, added, loadType }
 }
 
+// Kenium uses Aqualink's built-in Queue, whose move method is absent from its generic interface.
+export function moveToFront(queue: QueueLike, index: number) {
+  const ordered = queue as Pick<Queue, 'move'>
+  ordered.move(index, 0)
+}
+
 export const playPreviousTrack = async (
   player: PlayerLike
 ): Promise<boolean> => {
@@ -192,7 +245,7 @@ export const playPreviousTrack = async (
 
     const queueSize = queue.size
     if (queueSize > 1) {
-      ;(queue as Pick<Queue, 'move'>).move(queueSize - 1, 0)
+      moveToFront(queue, queueSize - 1)
     }
   }
 

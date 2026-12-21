@@ -1,11 +1,10 @@
 import { createMiddleware, Embed } from 'seyfert'
-import { getPlayerVoiceChannelId } from '../playback/playback.ts'
+import { authorizeVoiceChannel } from '../playback/playback.ts'
 import { getContextLanguage } from '../shared/i18n.ts'
 import {
   getMemberVoiceState,
   isInteractionExpired
 } from '../shared/interactions.ts'
-import { authorizeVoiceControl } from '../voice/authorization.ts'
 
 export const checkPlayer = createMiddleware<void>(
   async ({ context, stop, next }) => {
@@ -46,15 +45,15 @@ export const checkPlayer = createMiddleware<void>(
 export const checkVoice = createMiddleware<void>(
   async ({ context, stop, next }) => {
     const memberVoice = await getMemberVoiceState(context)
-    const player = context.inGuild()
-      ? context.client.aqua.players.get(context.guildId)
-      : null
-    const authorization = authorizeVoiceControl({
-      guildId: context.inGuild() ? context.guildId : null,
-      memberChannelId: memberVoice?.channelId ?? null,
-      playerChannelId: player ? getPlayerVoiceChannelId(player) : null,
-      hasPlayer: Boolean(player)
-    })
+    const guildId = context.inGuild() ? context.guildId : null
+    const player = guildId
+      ? context.client.aqua.players.get(guildId)
+      : undefined
+    const authorization = authorizeVoiceChannel(
+      guildId,
+      memberVoice?.channelId,
+      player
+    )
     if (!authorization.ok) {
       try {
         await context.editOrReply({

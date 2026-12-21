@@ -1,4 +1,4 @@
-import { safeNumber, safeText } from './matching.ts'
+import { safeText } from './matching.ts'
 import type { LyricsLine } from './query.ts'
 
 const LRC_LINE_TIMESTAMP = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g
@@ -46,56 +46,4 @@ export function parseLrc(content: string) {
   }
 
   return sortedLines(lines)
-}
-
-type Subtitle = {
-  time?: { total?: unknown; start?: unknown }
-  total?: unknown
-  start?: unknown
-  milliseconds?: unknown
-  text?: unknown
-  text_display?: unknown
-  text_highlighted?: unknown
-  lyrics?: unknown
-  line?: unknown
-}
-
-function subtitleStart(entry: Subtitle) {
-  const time =
-    safeNumber(entry.time?.total) ??
-    safeNumber(entry.time?.start) ??
-    safeNumber(entry.total) ??
-    safeNumber(entry.start) ??
-    safeNumber(entry.milliseconds) ??
-    0
-
-  return Math.round(time > 1000 ? time : time * 1000)
-}
-
-export function parseSubtitles(body: string) {
-  try {
-    const data = JSON.parse(body)
-    const entries = Array.isArray(data) ? data : data?.subtitle
-    if (!Array.isArray(entries)) {
-      return null
-    }
-
-    const lines: LyricsLine[] = []
-
-    for (const entry of entries as Subtitle[]) {
-      const line =
-        safeText(entry.text) ||
-        safeText(entry.text_display) ||
-        safeText(entry.text_highlighted) ||
-        safeText(entry.lyrics) ||
-        safeText(entry.line)
-      if (line) {
-        lines.push({ line, range: { start: subtitleStart(entry) } })
-      }
-    }
-
-    return sortedLines(lines)
-  } catch {
-    return null
-  }
 }

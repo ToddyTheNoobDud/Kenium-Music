@@ -7,9 +7,9 @@ import {
   Middlewares
 } from 'seyfert'
 import English from '../../languages/en.ts'
+import { deferPlayerControl, moveToFront } from '../../playback/playback.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
-import { safeDefer } from '../../shared/interactions.ts'
 
 class roulettecmds extends Command {
   public override async run(ctx: CommandContext) {
@@ -17,19 +17,13 @@ class roulettecmds extends Command {
       const lang = getContextLanguage(ctx)
       const t = ctx.t.get(lang)
 
-      const guildId = ctx.guildId
-      if (!guildId) {
-        return
-      }
-
-      const player = ctx.client.aqua.players.get(guildId)
+      const player = await deferPlayerControl(ctx, t)
       if (!player) {
         return
       }
-
-      const queue = player?.queue
+      const queue = player.queue
       if (queue.size === 0) {
-        return ctx.write({
+        return ctx.editOrReply({
           embeds: [
             new Embed()
               .setDescription(`❌ ${t.player.queueEmpty}`)
@@ -39,25 +33,19 @@ class roulettecmds extends Command {
         })
       }
 
-      const tracks = queue.toArray()
-      const randomIndex = Math.floor(Math.random() * tracks.length)
-      const randomTrack = tracks.splice(randomIndex, 1)[0]
+      const randomIndex = Math.floor(Math.random() * queue.size)
+      const randomTrack = queue.at(randomIndex)
       if (!randomTrack) {
         return
       }
 
-      if (!(await safeDefer(ctx, true))) {
-        return
-      }
-      tracks.unshift(randomTrack)
-      queue.clear()
-      queue.add(...tracks)
+      moveToFront(queue, randomIndex)
 
       await player.stop()
       await player.play()
 
-      const trackTitle = randomTrack?.info?.title || 'Unknown Track'
-      const trackAuthor = randomTrack?.info?.author || 'Unknown Artist'
+      const trackTitle = randomTrack.info?.title || 'Unknown Track'
+      const trackAuthor = randomTrack.info?.author || 'Unknown Artist'
 
       return ctx.editOrReply({
         embeds: [

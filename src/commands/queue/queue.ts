@@ -25,16 +25,15 @@ import { formatDuration, truncate } from '../../shared/utils.ts'
 const TRACKS_PER_PAGE = 5
 const EPHEMERAL_FLAG = 64 | (32768 as const)
 
-type QueueViewState = { page: number; maxPages: number }
 type ContainerComponentLike = APIContainerComponent['components'][number]
 
-const queueViewState = new Map<string, QueueViewState>()
+const queuePages = new Map<string, number>()
 
 const disposeQueueView = (message: Message | WebhookMessage) => {
   if (!message.id) {
     return
   }
-  queueViewState.delete(message.id)
+  queuePages.delete(message.id)
   message.edit({ components: [] }).catch(() => null)
 }
 
@@ -280,27 +279,25 @@ async function handleQueueNavigation(
     }
 
     const messageId = interaction.message.id
-    const state = queueViewState.get(messageId)
-    if (!state) {
+    const page = queuePages.get(messageId)
+    if (page === undefined) {
       return
     }
 
-    let newPage = state.page
+    let newPage = page
 
     switch (normalizedAction) {
       case 'queue_first':
         newPage = 1
         break
       case 'queue_prev':
-        newPage = Math.max(1, state.page - 1)
+        newPage = page - 1
         break
-      case 'queue_next': {
-        const { maxPages } = calcPagination(player.queue.size, state.page)
-        newPage = Math.min(maxPages, state.page + 1)
+      case 'queue_next':
+        newPage = page + 1
         break
-      }
       case 'queue_last': {
-        const { maxPages } = calcPagination(player.queue.size, state.page)
+        const { maxPages } = calcPagination(player.queue.size, page)
         newPage = maxPages
         break
       }
@@ -324,11 +321,10 @@ async function handleQueueNavigation(
         return
     }
 
-    const { maxPages } = calcPagination(player.queue.size, newPage)
-    newPage = Math.min(newPage, maxPages)
-    queueViewState.set(messageId, { page: newPage, maxPages })
+    const { validPage } = calcPagination(player.queue.size, newPage)
+    queuePages.set(messageId, validPage)
 
-    const container = createQueueContainer(player, newPage, translations)
+    const container = createQueueContainer(player, validPage, translations)
     await interaction.editOrReply({
       components: [container],
       flags: EPHEMERAL_FLAG
@@ -368,7 +364,6 @@ async function handleShowQueue(
   }
 
   const container = createQueueContainer(player, 1, translations)
-  const { maxPages } = calcPagination(queueLength, 1)
   const message = await ctx.editOrReply(
     { components: [container], flags: EPHEMERAL_FLAG },
     true
@@ -377,7 +372,7 @@ async function handleShowQueue(
     return
   }
 
-  queueViewState.set(message.id, { page: 1, maxPages })
+  queuePages.set(message.id, 1)
 
   const collector = message.createComponentCollector({
     idle: 180000,

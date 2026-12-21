@@ -8,6 +8,7 @@ import {
   Middlewares
 } from 'seyfert'
 import English from '../../languages/en.ts'
+import { authorizeVoiceChannel } from '../../playback/playback.ts'
 import { createPlayerConnection } from '../../playback/player.ts'
 import { EMBED_COLOR } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
@@ -31,32 +32,27 @@ class TwentyFourSevenCommand extends Command {
 
       const lang = getContextLanguage(ctx)
       const t = ctx.t.get(lang)
-      const settings = getGuildSettings(guildId)
-      const newEnabled = !settings.twentyFourSevenEnabled
-
-      let voiceChannelId: string | null = null
       if (!(await safeDefer(ctx, true))) {
         return
       }
 
-      if (newEnabled) {
-        const voiceState = await getMemberVoiceState(ctx)
-        voiceChannelId = voiceState?.channelId ?? null
-        if (!voiceChannelId) {
-          await ctx.editOrReply({
-            content: t.player.noVoiceChannel,
-            flags: 64
-          })
-
-          return
-        }
-        if (!ctx.client.aqua.players.has(guildId)) {
-          await createPlayerConnection(ctx.client, {
-            guildId,
-            voiceChannel: voiceChannelId,
-            textChannel: ctx.channelId
-          })
-        }
+      const channelId = (await getMemberVoiceState(ctx))?.channelId
+      const player = ctx.client.aqua.players.get(guildId)
+      if (!channelId || !authorizeVoiceChannel(guildId, channelId, player).ok) {
+        await ctx.editOrReply({
+          content: channelId ? t.errors.sameVoice : t.player.noVoiceChannel,
+          flags: 64
+        })
+        return
+      }
+      const newEnabled = !getGuildSettings(guildId).twentyFourSevenEnabled
+      const voiceChannelId = newEnabled ? channelId : null
+      if (newEnabled && !player) {
+        await createPlayerConnection(ctx.client, {
+          guildId,
+          voiceChannel: channelId,
+          textChannel: ctx.channelId
+        })
       }
 
       updateGuildSettingsSync(guildId, {

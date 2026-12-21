@@ -1,8 +1,4 @@
 import { Embed, type UsingClient } from 'seyfert'
-import {
-  cleanupKaraokeSession,
-  hasKaraokeSession
-} from '../commands/lyrics/karaoke.ts'
 import { isTwentyFourSevenEnabled } from '../storage/guildSettings.ts'
 
 export async function disconnectIdlePlayer(
@@ -10,7 +6,17 @@ export async function disconnectIdlePlayer(
   guildId: string
 ) {
   const current = client.aqua.players.get(guildId)
-  if (!current || current.playing || isTwentyFourSevenEnabled(guildId)) {
+  if (!current) {
+    return
+  }
+  const stillIdle = () =>
+    client.aqua.players.get(guildId) === current &&
+    !current.destroyed &&
+    !current.playing &&
+    !current.paused &&
+    !isTwentyFourSevenEnabled(guildId)
+
+  if (!stillIdle()) {
     return
   }
 
@@ -27,15 +33,18 @@ export async function disconnectIdlePlayer(
         embeds: [embed]
       })
       if (msg?.id) {
-        setTimeout(() => {
-          if (hasKaraokeSession(guildId)) {
-            cleanupKaraokeSession(guildId)
-          }
-          void msg.delete().catch(() => {})
-        }, 10000).unref()
+        setTimeout(() => msg.delete().catch(() => {}), 10000).unref()
       }
     } catch {}
+
+    if (!stillIdle()) {
+      return
+    }
   }
 
-  void current.destroy()
+  try {
+    await current.destroy()
+  } catch (error) {
+    client.logger.warn(`Failed to disconnect idle player in ${guildId}`, error)
+  }
 }

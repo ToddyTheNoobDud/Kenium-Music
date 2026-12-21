@@ -55,6 +55,7 @@ export default {
     resumed: 'Resumed the song.',
     stopped: 'Stopped the music.',
     destroyed: 'Destroyed the music player.',
+    cleanupFailed: 'The player stopped locally, but remote cleanup failed.',
     queueEmpty: 'The queue is empty.',
     queueCleared: 'Cleared the queue.',
     trackAdded: 'Added **[{title}]({uri})** to the queue.',

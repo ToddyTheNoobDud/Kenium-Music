@@ -57,6 +57,7 @@ export default {
     resumed: 'गाना जारी कर दिया।',
     stopped: 'संगीत बंद कर दिया।',
     destroyed: 'संगीत प्लेयर नष्ट कर दिया।',
+    cleanupFailed: 'प्लेयर स्थानीय रूप से रुक गया, लेकिन रिमोट सत्र बंद नहीं हो सका।',
     queueEmpty: 'कतार खाली है।',
     queueCleared: 'कतार साफ कर दी।',
     trackAdded: '**[{title}]({uri})** को कतार में जोड़ा।',

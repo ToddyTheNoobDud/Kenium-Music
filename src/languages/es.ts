@@ -57,6 +57,8 @@ export default {
     resumed: 'Canción reanudada.',
     stopped: 'Música detenida.',
     destroyed: 'Reproductor de música destruido.',
+    cleanupFailed:
+      'El reproductor se detuvo localmente, pero no se pudo cerrar la sesión remota.',
     queueEmpty: 'La cola está vacía.',
     queueCleared: 'Cola limpiada.',
     trackAdded: 'Añadido **[{title}]({uri})** a la cola.',

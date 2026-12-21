@@ -58,6 +58,8 @@ export default {
     resumed: 'Música retomada.',
     stopped: 'Música parada.',
     destroyed: 'Reprodutor de música destruído.',
+    cleanupFailed:
+      'O reprodutor parou localmente, mas houve uma falha ao encerrar a sessão remota.',
     queueEmpty: 'A fila está vazia.',
     queueCleared: 'Fila limpa.',
     trackAdded: 'Adicionou **[{title}]({uri})** à fila.',

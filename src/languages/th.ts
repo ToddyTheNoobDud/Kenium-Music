@@ -57,6 +57,7 @@ export default {
     resumed: 'เล่นเพลงต่อ',
     stopped: 'หยุดเพลง',
     destroyed: 'ทำลายโปรแกรมเล่นเพลง',
+    cleanupFailed: 'หยุดเครื่องเล่นในเครื่องแล้ว แต่ไม่สามารถปิดเซสชันระยะไกลได้',
     queueEmpty: 'คิวว่างเปล่า',
     queueCleared: 'ล้างคิวแล้ว',
     trackAdded: 'เพิ่ม **[{title}]({uri})** ลงในคิวแล้ว',

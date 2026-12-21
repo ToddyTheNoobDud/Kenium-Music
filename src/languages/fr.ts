@@ -59,6 +59,8 @@ export default {
     resumed: 'Chanson reprise.',
     stopped: 'Musique arrêtée.',
     destroyed: 'Lecteur de musique détruit.',
+    cleanupFailed:
+      'Le lecteur s’est arrêté localement, mais la fermeture de la session distante a échoué.',
     queueEmpty: 'La file est vide.',
     queueCleared: 'File vidée.',
     trackAdded: 'Ajouté **[{title}]({uri})** à la file.',

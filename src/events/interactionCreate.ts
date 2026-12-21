@@ -19,7 +19,7 @@ import {
   classifyInteractionId,
   type PlaylistInteraction
 } from '../playlists/interactions.ts'
-import { buildPlaylistPage } from '../playlists/page.ts'
+import { buildPlaylistPage, loadPlaylistPage } from '../playlists/page.ts'
 import {
   decidePlaylistPlayer,
   registerPendingPlaylistLoads,
@@ -135,27 +135,12 @@ const displayPlaylistPage = async (
   query: { userId: string; _id?: string; name?: string },
   page = 1
 ): Promise<ActionResult> => {
-  const playlist = getPlaylistsCollection().findOne(query, {
-    fields: [
-      '_id',
-      'name',
-      'description',
-      'totalDuration',
-      'playCount',
-      'trackCount'
-    ]
-  })
-  if (!playlist) {
+  const data = loadPlaylistPage(query, page, t)
+  if (!data) {
     return { message: `❌ ${t.playlist.notFound}`, shouldUpdate: false }
   }
 
-  const container = buildPlaylistPage(
-    playlist,
-    String(playlist.name || t.playlist.play.playlist),
-    query.userId,
-    page,
-    t
-  )
+  const container = buildPlaylistPage(data, t)
   await interaction.editOrReply({
     content: null,
     embeds: [],

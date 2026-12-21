@@ -57,6 +57,8 @@ export default {
     resumed: 'Şarkı devam ettirildi.',
     stopped: 'Müzik durduruldu.',
     destroyed: 'Müzik oynatıcısı yok edildi.',
+    cleanupFailed:
+      'Oynatıcı yerel olarak durdu ancak uzak oturum kapatılamadı.',
     queueEmpty: 'Kuyruk boş.',
     queueCleared: 'Kuyruk temizlendi.',
     trackAdded: '**[{title}]({uri})** kuyruğa eklendi.',
