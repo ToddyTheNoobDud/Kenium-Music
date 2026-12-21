@@ -5,7 +5,6 @@ import type { TrackLike } from '../shared/helperTypes.ts'
 const CACHE_BYTES = 1024 * 1024
 const MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024
 const MAX_PIXELS = 4096 * 2160
-const DOWNLOAD_TIMEOUT_MS = 3000
 
 const artworkHosts = [
   'ytimg.com',
@@ -25,14 +24,30 @@ const cache = new Map<string, { file: AttachmentBuilder; size: number }>()
 const pending = new Map<string, Promise<AttachmentBuilder | undefined>>()
 let cachedBytes = 0
 
-let freeSlots = 3
-const waiting: Array<() => void> = []
-let rendering: Promise<Buffer | undefined> = Promise.resolve(undefined)
+// Hold up to three covers in memory, with only one decoded at a time.
+const withDownloadSlot = limit(3)
+const withRenderSlot = limit(1)
 
-let renderer: typeof import('sharp').default | null | undefined
-const logo = Bun.file(mascot)
-  .bytes()
-  .then((bytes) => Buffer.from(bytes))
+function limit(slots: number) {
+  const waiting: Array<() => void> = []
+  return async (run: () => Promise<AttachmentBuilder | undefined>) => {
+    if (slots) {
+      slots--
+    } else {
+      await new Promise<void>((resolve) => waiting.push(resolve))
+    }
+    try {
+      return await run()
+    } finally {
+      const next = waiting.shift()
+      if (next) {
+        next()
+      } else {
+        slots++
+      }
+    }
+  }
+}
 
 function artwork(track: TrackLike) {
   const info = track.pluginInfo
@@ -44,10 +59,7 @@ function artwork(track: TrackLike) {
     info?.thumbnailMedium,
     info?.thumbnailDefault
   ]) {
-    if (typeof value !== 'string') {
-      continue
-    }
-    const url = URL.parse(value)
+    const url = typeof value === 'string' ? URL.parse(value) : null
     if (
       url?.protocol !== 'https:' ||
       url.port ||
@@ -80,7 +92,7 @@ export function bannerName(track: TrackLike, url?: string) {
 
 async function download(url: string) {
   const response = await fetch(url, {
-    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+    signal: AbortSignal.timeout(3000),
     redirect: 'error'
   })
   if (
@@ -105,58 +117,32 @@ async function download(url: string) {
   return Buffer.concat(chunks, size)
 }
 
-async function jpeg(bytes: Buffer) {
-  if (renderer === undefined) {
+let sharp: typeof import('sharp').default | null | undefined
+const logo = Bun.file(mascot).arrayBuffer().then(Buffer.from)
+
+async function renderBanner(key: string, bytes: Buffer) {
+  if (sharp === undefined) {
     try {
-      const { default: sharp } = await import('sharp')
+      sharp = (await import('sharp')).default
       sharp.cache(false)
       sharp.concurrency(1)
-      renderer = sharp
     } catch (error) {
-      renderer = null
+      sharp = null
       console.warn(
         '[Now Playing] Cannot load sharp. Run bun install on this host.',
         error
       )
     }
   }
-  if (!renderer) {
+  if (!sharp) {
     return
   }
-  return renderer(bytes, { limitInputPixels: MAX_PIXELS })
+  const image = await sharp(bytes, { limitInputPixels: MAX_PIXELS })
     .resize(480, 210, { fit: 'cover' })
     .composite([{ input: await logo, left: 8, top: 104 }])
     .jpeg({ quality: 82 })
     .toBuffer()
-}
-
-async function prepare(key: string, url: string) {
-  // Bound the number of downloaded covers waiting for the decoder.
-  if (freeSlots) {
-    freeSlots--
-  } else {
-    await new Promise<void>((resolve) => waiting.push(resolve))
-  }
-
-  try {
-    const bytes = await download(url)
-    if (!bytes) {
-      return
-    }
-
-    // A corrupt cover must not block later renders.
-    rendering = rendering.then(() => jpeg(bytes)).catch(() => undefined)
-    const image = await rendering
-    return image && store(key, image)
-  } finally {
-    pending.delete(key)
-    const next = waiting.shift()
-    if (next) {
-      next()
-    } else {
-      freeSlots++
-    }
-  }
+  return store(key, image)
 }
 
 function store(key: string, bytes: Buffer) {
@@ -179,7 +165,7 @@ function store(key: string, bytes: Buffer) {
 }
 
 export function getBanner(track: TrackLike) {
-  if (renderer === null) {
+  if (sharp === null) {
     return
   }
   const url = artwork(track)
@@ -188,7 +174,12 @@ export function getBanner(track: TrackLike) {
   if (existing || !url) {
     return existing
   }
-  const job = prepare(key, url).catch(() => undefined)
+  const job = withDownloadSlot(async () => {
+    const bytes = await download(url)
+    return bytes && withRenderSlot(() => renderBanner(key, bytes))
+  })
+    .catch(() => undefined)
+    .finally(() => pending.delete(key))
   pending.set(key, job)
   return job
 }

@@ -143,10 +143,11 @@ function existingBanner(player: CardOwner, track: TrackLike) {
   const attachment = message.attachments?.find(
     (file) => file.filename === filename
   )
-  if (attachment) {
+  if (attachment?.url) {
     return attachment.url
   }
 
+  // Discord can return the image only in the V2 gallery.
   const container = message.components?.[0]?.toJSON()
   if (container?.type !== ComponentType.Container) {
     return
@@ -168,16 +169,13 @@ export async function startCard(
 ) {
   const existing = existingBanner(player, track)
   const file = existing ? undefined : await getBanner(track)
-  const url = file ? `attachment://${file.data.filename}` : existing
+  const url = file ? `attachment://${file.data.filename}` : (existing ?? '')
   const body = {
     components: [createNowPlayingEmbed(player, track, client, controls, url)],
     flags: controls ? NOW_PLAYING_FLAGS : MessageFlags.IsComponentsV2,
     allowed_mentions: { parse: [] }
   }
-  if (file) {
-    return { ...body, files: [file] }
-  }
-  return body
+  return file ? { ...body, files: [file] } : body
 }
 
 const publications = new WeakMap<
