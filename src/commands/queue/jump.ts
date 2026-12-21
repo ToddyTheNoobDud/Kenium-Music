@@ -6,9 +6,11 @@ import {
   createIntegerOption,
   createStringOption,
   Declare,
+  LocalesT,
   Middlewares,
   Options
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import {
   getQueueItems,
   getQueueSize,
@@ -62,12 +64,14 @@ async function suggestTracks(
 
 const options = {
   name: createStringOption({
-    description: 'The song to jump to',
+    description: English.options.song,
+    locales: { description: 'options.song' },
     required: false,
     autocomplete: (interaction) => suggestTracks(interaction, false)
   }),
   position: createIntegerOption({
-    description: 'The song number to jump to',
+    description: English.options.number,
+    locales: { description: 'options.number' },
     required: false,
     autocomplete: (interaction) => suggestTracks(interaction, true)
   })
@@ -85,7 +89,7 @@ class JumpCommand extends Command {
 
     if (getQueueSize(player) === 0) {
       await ctx.editOrReply({
-        content: t.jump?.noSongsInQueue || 'No songs in queue',
+        content: t.jump.noSongsInQueue,
         flags: 64
       })
 
@@ -112,9 +116,7 @@ class JumpCommand extends Command {
       }
 
       await ctx.editOrReply({
-        content:
-          t.jump?.specifyPositionOrName ||
-          'Please specify either a position number or song name',
+        content: t.jump.specifyPositionOrName,
         flags: 64
       })
     } catch (error: unknown) {
@@ -125,7 +127,7 @@ class JumpCommand extends Command {
       console.error('Jump command error:', error)
       await ctx
         .editOrReply({
-          content: 'An error occurred while jumping to the song',
+          content: t.errors.general,
           flags: 64
         })
         .catch(() => {})
@@ -137,10 +139,14 @@ class JumpCommand extends Command {
     player: Player,
     position: number
   ): Promise<void> {
+    const t = ctx.t.get(getContextLanguage(ctx))
     const queueLength = getQueueSize(player)
 
     if (position < 1 || position > queueLength) {
-      const errorMsg = `Position must be between 1 and ${queueLength}`
+      const errorMsg = t.player.invalidPosition.replace(
+        '{max}',
+        String(queueLength)
+      )
 
       await ctx.editOrReply({
         content: errorMsg,
@@ -152,7 +158,7 @@ class JumpCommand extends Command {
 
     if (position === 1) {
       await ctx.editOrReply({
-        content: 'Already at position 1',
+        content: t.player.alreadyAtPosition,
         flags: 64
       })
 
@@ -168,7 +174,7 @@ class JumpCommand extends Command {
     await player.stop()
     await player.play()
 
-    const successMsg = `Jumped to song ${position}`
+    const successMsg = t.player.jumpedTo.replace('{position}', String(position))
 
     await ctx.editOrReply({ content: successMsg, flags: 64 })
   }
@@ -178,12 +184,13 @@ class JumpCommand extends Command {
     player: Player,
     name: string
   ): Promise<void> {
+    const t = ctx.t.get(getContextLanguage(ctx))
     const songIndex = getQueueItems(player).findIndex(
       (song) => getTrackTitle(song) === name
     )
 
     if (songIndex === -1) {
-      const errorMsg = `Couldn't find "${name}" in the queue`
+      const errorMsg = t.player.songNotFound.replace('{title}', name)
 
       await ctx.editOrReply({
         content: errorMsg,
@@ -194,7 +201,7 @@ class JumpCommand extends Command {
     }
 
     if (getTrackTitle(player.current) === name) {
-      const alreadyPlayingMsg = `"${name}" is already playing`
+      const alreadyPlayingMsg = t.player.alreadyPlaying.replace('{title}', name)
 
       await ctx.editOrReply({
         content: alreadyPlayingMsg,
@@ -211,7 +218,7 @@ class JumpCommand extends Command {
     await player.stop()
     await player.play()
 
-    const successMsg = `Jumped to song "${name}"`
+    const successMsg = t.player.jumpedToSong.replace('{title}', name)
 
     await ctx.editOrReply({ content: successMsg, flags: 64 })
   }
@@ -223,6 +230,7 @@ export default defineCommand(
   Options(options),
   Declare({
     name: 'jump',
-    description: 'Jump to a specific position or song in the queue'
-  })
+    description: English.commands.jump
+  }),
+  LocalesT(undefined, 'commands.jump')
 )

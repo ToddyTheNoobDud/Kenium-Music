@@ -1,4 +1,5 @@
 import { Command, type CommandContext, Declare, Embed, LocalesT } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -49,7 +50,7 @@ class PingCommand extends Command {
 
       const t = ctx.t.get('en')
       await ctx.write({
-        content: t.errors?.general || 'An error occurred',
+        content: t.errors.general,
         flags: 64
       })
     }
@@ -60,7 +61,7 @@ export default defineCommand(
   PingCommand,
   Declare({
     name: 'ping',
-    description: 'ping the bot'
+    description: English.commands.ping
   }),
-  LocalesT('commands.ping.name', 'commands.ping.description')
+  LocalesT(undefined, 'commands.ping')
 )

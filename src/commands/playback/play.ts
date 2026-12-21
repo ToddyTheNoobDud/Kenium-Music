@@ -6,10 +6,12 @@ import {
   createStringOption,
   Declare,
   Embed,
+  LocalesT,
   Middlewares,
   Options
 } from 'seyfert'
 import { LRU } from 'tiny-lru'
+import English from '../../languages/en.ts'
 import {
   enqueueTrack,
   ensurePlayerForVoice,
@@ -261,7 +263,8 @@ const handleAutocomplete = async (
 
 const options = {
   query: createStringOption({
-    description: 'The song you want to search for',
+    description: English.options.query,
+    locales: { description: 'options.query' },
     required: true,
     autocomplete: handleAutocomplete
   })
@@ -285,16 +288,14 @@ class Play extends Command {
       player = await ensurePlayerForVoice(ctx, ctx.channelId)
       if (!player) {
         await ctx.editResponse({
-          content:
-            t.player?.noVoiceChannel ||
-            'You must be in a voice channel to use this command.'
+          content: t.player.noVoiceChannel
         })
 
         return
       }
 
       if (!getQueueCapacity(player)) {
-        await ctx.editResponse({ content: 'The queue limit is 1,000 tracks.' })
+        await ctx.editResponse({ content: t.errors.limit })
 
         return
       }
@@ -305,7 +306,7 @@ class Play extends Command {
         requester: ctx.interaction.user
       })
       if (state.cancelled || player.destroyed) {
-        await ctx.editResponse({ content: 'Playback loading was cancelled.' })
+        await ctx.editResponse({ content: t.errors.cancelled })
 
         return
       }
@@ -313,8 +314,7 @@ class Play extends Command {
       const tracks = result.tracks
       if (!tracks.length) {
         await ctx.editResponse({
-          content:
-            t.player?.noTracksFound || 'No tracks found for the given query.'
+          content: t.player.noTracksFound
         })
 
         return
@@ -329,8 +329,7 @@ class Play extends Command {
         const track = tracks[0]
         if (!track) {
           await ctx.editResponse({
-            content:
-              t.player?.noTracksFound || 'No tracks found for the given query.'
+            content: t.player.noTracksFound
           })
 
           return
@@ -338,7 +337,7 @@ class Play extends Command {
 
         if (!enqueueTrack(player, track, state)) {
           await ctx.editResponse({
-            content: 'The queue limit is 1,000 tracks.'
+            content: t.errors.limit
           })
 
           return
@@ -346,12 +345,14 @@ class Play extends Command {
         addRecentTrack(userId, track)
 
         const info = track?.info
-        const title = truncate(String(info?.title || 'Track'), MAX_TITLE_LENGTH)
+        const title = truncate(
+          String(info?.title || t.player.track),
+          MAX_TITLE_LENGTH
+        )
         embed.setDescription(
-          t?.player?.trackAdded
-            ?.replace('{title}', title)
-            ?.replace('{uri}', info?.uri || '#') ||
-            `Added [**${title}**](${info?.uri || '#'}) to the queue.`
+          t.player.trackAdded
+            .replace('{title}', title)
+            .replace('{uri}', info?.uri || '#')
         )
       } else if (loadType === 'playlist' && playlistInfo?.name) {
         const added: Track[] = []
@@ -364,7 +365,7 @@ class Play extends Command {
 
         if (!added.length) {
           await ctx.editResponse({
-            content: 'The queue limit is 1,000 tracks.'
+            content: t.errors.limit
           })
 
           return
@@ -380,19 +381,17 @@ class Play extends Command {
         )
         const firstUri = tracks[0]?.info?.uri || '#'
         embed.setDescription(
-          t.player?.playlistAdded
-            ?.replace('{name}', playlistName)
-            ?.replace('{count}', String(added.length))
-            ?.replace('{uri}', firstUri) ||
-            `Added **[\`${playlistName}\`](${firstUri})** playlist (${added.length} tracks) to the queue.`
+          t.player.playlistAdded
+            .replace('{name}', playlistName)
+            .replace('{count}', String(added.length))
+            .replace('{uri}', firstUri)
         )
         if (playlistInfo.thumbnail) {
           embed.setThumbnail(playlistInfo.thumbnail)
         }
       } else {
         await ctx.editResponse({
-          content:
-            t?.errors?.unsupportedContentType || 'Unsupported content type.'
+          content: t.errors.unsupportedContentType
         })
 
         return
@@ -408,7 +407,7 @@ class Play extends Command {
 
       try {
         await ctx.editOrReply({
-          content: t.errors?.general || 'An error occurred. Please try again.'
+          content: t.errors.general
         })
       } catch (err) {
         if (isInteractionExpired(err)) {
@@ -422,7 +421,8 @@ class Play extends Command {
 
 export default defineCommand(
   Play,
-  Declare({ name: 'play', description: 'Play a song by search query or URL.' }),
+  Declare({ name: 'play', description: English.commands.play }),
+  LocalesT(undefined, 'commands.play'),
   Options(options),
   Middlewares(['checkVoice'])
 )

@@ -39,6 +39,8 @@ import {
 
 type MusicComponentInteraction = ButtonInteraction | StringSelectMenuInteraction
 
+import { getContextLanguage, type Translations } from '../shared/i18n.ts'
+
 const VOLUME_STEP = 10
 const MAX_VOLUME = 100
 const MIN_VOLUME = 0
@@ -66,7 +68,8 @@ async function safeReply(
 
 const adjustVolume = async (
   player: Player,
-  delta: number
+  delta: number,
+  t: Translations
 ): Promise<ActionResult> => {
   const volume = Math.min(
     MAX_VOLUME,
@@ -75,57 +78,60 @@ const adjustVolume = async (
   await player.setVolume(volume)
 
   return {
-    message: `${delta > 0 ? '🔊' : '🔉'} Volume set to ${volume}%`,
+    message: `${delta > 0 ? '🔊' : '🔉'} ${t.player.volumeSet.replace('{volume}', String(volume))}`,
     shouldUpdate: true
   }
 }
 
 const actionHandlers: Record<
   string,
-  (player: Player) => ActionResult | Promise<ActionResult>
+  (player: Player, t: Translations) => ActionResult | Promise<ActionResult>
 > = {
-  volume_down: (player: Player) => adjustVolume(player, -VOLUME_STEP),
-  volume_up: (player: Player) => adjustVolume(player, VOLUME_STEP),
+  volume_down: (player: Player, t: Translations) =>
+    adjustVolume(player, -VOLUME_STEP, t),
+  volume_up: (player: Player, t: Translations) =>
+    adjustVolume(player, VOLUME_STEP, t),
 
-  previous: async (player: Player) => {
+  previous: async (player: Player, t: Translations) => {
     const playedPrevious = await playPreviousTrack(player)
 
     return playedPrevious
-      ? { message: '⏮️ Playing the previous track.', shouldUpdate: false }
+      ? { message: `⏮️ ${t.player.previousPlayed}`, shouldUpdate: false }
       : {
-          message: '❌ No previous track available',
+          message: `❌ ${t.errors.previous}`,
           shouldUpdate: false
         }
   },
 
-  resume: async (player: Player) => {
+  resume: async (player: Player, t: Translations) => {
     await player.pause(false)
 
-    return { message: '▶️ Resumed playback.', shouldUpdate: true }
+    return { message: `▶️ ${t.player.resumed}`, shouldUpdate: true }
   },
 
-  pause: async (player: Player) => {
+  pause: async (player: Player, t: Translations) => {
     await player.pause(true)
 
-    return { message: '⏸️ Paused playback.', shouldUpdate: true }
+    return { message: `⏸️ ${t.player.paused}`, shouldUpdate: true }
   },
 
-  skip: async (player: Player) => {
+  skip: async (player: Player, t: Translations) => {
     if (!getQueueLength(player.queue)) {
       return {
-        message: '❌ No tracks in queue to skip to.',
+        message: `❌ ${t.player.queueEmpty}`,
         shouldUpdate: false
       }
     }
 
     await player.skip()
 
-    return { message: '⏭️ Skipped to the next track.', shouldUpdate: false }
+    return { message: `⏭️ ${t.player.skipped}`, shouldUpdate: false }
   }
 }
 
 const displayPlaylistPage = async (
   interaction: MusicComponentInteraction,
+  t: Translations,
   query: { userId: string; _id?: string; name?: string },
   page = 1
 ): Promise<ActionResult> => {
@@ -140,14 +146,15 @@ const displayPlaylistPage = async (
     ]
   })
   if (!playlist) {
-    return { message: '❌ Playlist not found.', shouldUpdate: false }
+    return { message: `❌ ${t.playlist.notFound}`, shouldUpdate: false }
   }
 
   const container = buildPlaylistPage(
     playlist,
-    String(playlist.name || 'Playlist'),
+    String(playlist.name || t.playlist.play.playlist),
     query.userId,
-    page
+    page,
+    t
   )
   await interaction.editOrReply({
     content: null,
@@ -162,6 +169,7 @@ const displayPlaylistPage = async (
 const playPlaylist = async (
   interaction: MusicComponentInteraction,
   client: UsingClient,
+  t: Translations,
   userId: string,
   playlistName: string,
   shuffle = false
@@ -176,24 +184,24 @@ const playPlaylist = async (
     }
   )
   if (!playlist) {
-    return { message: '❌ Playlist not found', shouldUpdate: false }
+    return { message: `❌ ${t.playlist.notFound}`, shouldUpdate: false }
   }
 
   const trackCount = getTracksCollection().count({ playlistId: playlist._id })
   if (trackCount === 0) {
-    return { message: '❌ Playlist is empty', shouldUpdate: false }
+    return { message: `❌ ${t.playlist.view.empty}`, shouldUpdate: false }
   }
 
   const voiceState = await getMemberVoiceState(interaction)
   if (!voiceState?.channelId) {
     return {
-      message: '\u274c Join a voice channel first',
+      message: `\u274c ${t.playlist.play.noVoiceChannelDesc}`,
       shouldUpdate: false
     }
   }
 
   if (!interaction.guildId) {
-    return { message: '\u274c Guild not found', shouldUpdate: false }
+    return { message: `\u274c ${t.errors.serverOnly}`, shouldUpdate: false }
   }
 
   const existingPlayer = client.aqua.players.get(interaction.guildId)
@@ -203,7 +211,7 @@ const playPlaylist = async (
   )
   if (playerDecision.action === 'reject') {
     return {
-      message: '❌ You must be in the same voice channel as the player.',
+      message: `❌ ${t.errors.sameVoice}`,
       shouldUpdate: false
     }
   }
@@ -219,7 +227,10 @@ const playPlaylist = async (
             : {})
         })
   if (!player) {
-    return { message: '\u274c Failed to create player', shouldUpdate: false }
+    return {
+      message: `\u274c ${t.search.failedToJoinVoice}`,
+      shouldUpdate: false
+    }
   }
 
   const docs = getPlaylistTracks(playlist._id, {
@@ -232,16 +243,16 @@ const playPlaylist = async (
     interaction.user
   )
   if (!accepted) {
-    return { message: 'The queue limit is 1,000 tracks.', shouldUpdate: false }
+    return { message: t.errors.limit, shouldUpdate: false }
   }
 
   const loaded = await topUpPlaylistBuffer(client.aqua, player, 10)
   if (state.cancelled) {
-    return { message: 'Playback loading was cancelled.', shouldUpdate: false }
+    return { message: t.errors.cancelled, shouldUpdate: false }
   }
 
   if (!loaded && !state.pending) {
-    return { message: 'No tracks could be loaded.', shouldUpdate: false }
+    return { message: t.playlist.play.loadFailedDesc, shouldUpdate: false }
   }
 
   getPlaylistsCollection().updateAtomic(
@@ -253,7 +264,7 @@ const playPlaylist = async (
   )
 
   return {
-    message: `${shuffle ? '🔀' : '▶️'} Queued playlist "${playlistName}" (${accepted} tracks; remaining tracks load during playback)`,
+    message: `${shuffle ? '🔀' : '▶️'} ${t.playlist.play.playlist}: "${playlistName}" (${t.playlist.add.added}: ${accepted}).${state.pending > 0 ? ` ${t.playlist.more}` : ''}`,
     shouldUpdate: false
   }
 }
@@ -266,7 +277,8 @@ type PlaylistControl = Extract<
 async function runPlaylistControl(
   interaction: MusicComponentInteraction,
   client: UsingClient,
-  control: PlaylistControl
+  control: PlaylistControl,
+  t: Translations
 ) {
   const { userId } = control
   if (control.kind === 'playlist-select') {
@@ -274,15 +286,18 @@ async function runPlaylistControl(
       ? interaction.values[0]
       : undefined
     if (!id) {
-      return { message: '❌ No playlist was selected.', shouldUpdate: false }
+      return {
+        message: `❌ ${t.playlist.view.choosePlaylist}`,
+        shouldUpdate: false
+      }
     }
 
-    return displayPlaylistPage(interaction, { _id: id, userId })
+    return displayPlaylistPage(interaction, t, { _id: id, userId })
   }
 
   switch (control.action) {
     case 'view':
-      return displayPlaylistPage(interaction, {
+      return displayPlaylistPage(interaction, t, {
         _id: control.playlistId,
         userId
       })
@@ -291,6 +306,7 @@ async function runPlaylistControl(
       return playPlaylist(
         interaction,
         client,
+        t,
         userId,
         control.playlistName,
         control.action === 'shuffle'
@@ -303,6 +319,7 @@ async function runPlaylistControl(
 
       return displayPlaylistPage(
         interaction,
+        t,
         { userId, name: control.playlistName },
         target
       )
@@ -322,15 +339,13 @@ export default createEvent({
       return
     }
 
+    const t = client.t(getContextLanguage(interaction)).get()
     if (classified.kind === 'unknown') {
       if (!(await safeDefer(interaction, 64))) {
         return
       }
 
-      await safeReply(
-        interaction,
-        '❌ This component action is not recognized.'
-      )
+      await safeReply(interaction, `❌ ${t.errors.notFound}`)
 
       return
     }
@@ -344,10 +359,7 @@ export default createEvent({
           return
         }
 
-        await safeReply(
-          interaction,
-          '❌ Only the playlist owner can use this control.'
-        )
+        await safeReply(interaction, `❌ ${t.errors.owner}`)
 
         return
       }
@@ -371,7 +383,12 @@ export default createEvent({
       }
 
       try {
-        const result = await runPlaylistControl(interaction, client, classified)
+        const result = await runPlaylistControl(
+          interaction,
+          client,
+          classified,
+          t
+        )
         if (result.message) {
           await safeReply(interaction, result.message, 'followup')
         }
@@ -380,7 +397,7 @@ export default createEvent({
           return
         }
         console.error('Playlist button error:', err)
-        await safeReply(interaction, '❌ An error occurred.')
+        await safeReply(interaction, `❌ ${t.errors.general}`)
       }
 
       return
@@ -391,26 +408,20 @@ export default createEvent({
     }
 
     if (!interaction.guildId) {
-      await safeReply(interaction, '❌ This control requires a server.')
+      await safeReply(interaction, `❌ ${t.errors.serverOnly}`)
 
       return
     }
 
     const player = client.aqua.players.get(interaction.guildId)
     if (!player) {
-      await safeReply(
-        interaction,
-        '\u274c There is no active music player in this server.'
-      )
+      await safeReply(interaction, `\u274c ${t.player.noPlayer}`)
 
       return
     }
 
     if (!player.current) {
-      await safeReply(
-        interaction,
-        '\u274c There is no music playing right now.'
-      )
+      await safeReply(interaction, `\u274c ${t.player.noTrack}`)
 
       return
     }
@@ -425,7 +436,11 @@ export default createEvent({
     if (!controlCheck.ok) {
       await safeReply(
         interaction,
-        controlCheck.reason || '\u274c You are not allowed to use this button.'
+        controlCheck.reason === 'requester'
+          ? t.errors.noPermission
+          : controlCheck.reason === 'player-channel'
+            ? t.errors.sameVoice
+            : t.player.noVoiceChannel
       )
 
       return
@@ -433,16 +448,13 @@ export default createEvent({
 
     const handler = actionHandlers[interaction.customId]
     if (!handler) {
-      await safeReply(
-        interaction,
-        '\u274c This button action is not recognized.'
-      )
+      await safeReply(interaction, `\u274c ${t.errors.notFound}`)
 
       return
     }
 
     try {
-      const result = await handler(player)
+      const result = await handler(player, t)
       await safeReply(interaction, result.message, 'followup')
       if (result.shouldUpdate && player.current) {
         await updateNowPlayingEmbed(player, client)
@@ -452,7 +464,7 @@ export default createEvent({
         return
       }
       console.error('Action button error:', err)
-      safeReply(interaction, '❌ An error occurred. Please try again.')
+      safeReply(interaction, `❌ ${t.errors.general}`)
     }
   }
 })

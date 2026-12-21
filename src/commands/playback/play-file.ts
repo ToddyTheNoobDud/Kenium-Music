@@ -5,9 +5,11 @@ import {
   createAttachmentOption,
   Declare,
   Embed,
+  LocalesT,
   Middlewares,
   Options
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import {
   ensurePlayerForVoice,
   maybeStartPlayback,
@@ -20,7 +22,8 @@ import { safeDefer } from '../../shared/interactions.ts'
 
 const options = {
   file: createAttachmentOption({
-    description: 'what u want to play?',
+    description: English.options.file,
+    locales: { description: 'options.file' },
     required: true
   })
 }
@@ -40,10 +43,7 @@ class PlayFile extends Command {
         await ctx.editOrReply({
           embeds: [
             new Embed()
-              .setDescription(
-                translations.player?.noVoiceChannel ||
-                  'You must be in a voice channel to use this command.'
-              )
+              .setDescription(translations.player.noVoiceChannel)
               .setColor(0xff5252)
           ],
           flags: 64
@@ -117,8 +117,9 @@ export default defineCommand(
   Options(options),
   Declare({
     name: 'play-file',
-    description: 'Play a file from your computer.'
+    description: English.commands['play-file']
   }),
+  LocalesT(undefined, 'commands.play-file'),
   Cooldown.user(1000 * 60, { uses: 2 }),
   Middlewares(['cooldown', 'checkVoice'])
 )

@@ -3,9 +3,11 @@ import {
   createAttachmentOption,
   createStringOption,
   Declare,
+  LocalesT,
   Options,
   SubCommand
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { playlistEmbed } from '../../playlists/embed.ts'
 import {
   type PlaylistFileTrack,
@@ -37,15 +39,15 @@ import {
 } from '../../storage/db.ts'
 import { generateId } from '../../storage/simpleDB.ts'
 
-const DEFAULT_IMPORTED_PLAYLIST_NAME = 'Imported Playlist'
-
 const options = {
   file: createAttachmentOption({
-    description: 'Playlist file to import',
+    description: English.options.file,
+    locales: { description: 'options.file' },
     required: true
   }),
   name: createStringOption({
-    description: 'Custom playlist name (optional)',
+    description: English.options.playlist,
+    locales: { description: 'options.playlist' },
     required: false
   })
 }
@@ -54,7 +56,8 @@ class ImportCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { file: attachment, name: providedName } = ctx.options
     const userId = ctx.author.id
-    const t = getContextTranslations(ctx).playlist.import
+    const lang = getContextTranslations(ctx)
+    const t = lang.playlist.import
 
     try {
       if (!(await safeDefer(ctx, true))) {
@@ -62,19 +65,15 @@ class ImportCommandBase extends SubCommand {
       }
 
       const fileContent = await fetchImportFile(attachment)
-      const data = parsePlaylistFile(
-        fileContent,
-        providedName || DEFAULT_IMPORTED_PLAYLIST_NAME
-      )
+      const data = parsePlaylistFile(fileContent, providedName || t.imported)
 
       if (!data) {
         return ctx.editOrReply({
           embeds: [
             playlistEmbed(
               'error',
-              t?.invalidFile || 'Invalid File',
-              t?.invalidFileDesc ||
-                'The file must contain a valid playlist with name and tracks array.',
+              t.invalidFile,
+              t.invalidFileDesc,
               [],
               ctx.client.me?.avatarURL()
             )
@@ -94,8 +93,8 @@ class ImportCommandBase extends SubCommand {
           embeds: [
             playlistEmbed(
               'error',
-              t?.invalidFile || 'Invalid File',
-              'The playlist contains no valid tracks.',
+              t.invalidFile,
+              lang.import.noValidTracks,
               [],
               ctx.client.me?.avatarURL()
             )
@@ -104,14 +103,17 @@ class ImportCommandBase extends SubCommand {
         })
       }
 
-      const playlistName = providedName || DEFAULT_IMPORTED_PLAYLIST_NAME
+      const playlistName = providedName || t.imported
       if (validatePlaylistCreation(playlistName, 0) === 'name-too-long') {
         return ctx.editOrReply({
           embeds: [
             playlistEmbed(
               'error',
-              t?.invalidFile || 'Invalid Playlist Name',
-              `Playlist name must be at most ${LIMITS.MAX_NAME_LENGTH} characters.`,
+              t.invalidFile,
+              lang.playlist.create.nameTooLong.replace(
+                '{maxLength}',
+                String(LIMITS.MAX_NAME_LENGTH)
+              ),
               [],
               ctx.client.me?.avatarURL()
             )
@@ -149,7 +151,9 @@ class ImportCommandBase extends SubCommand {
       )
       if (oversizedIndex !== -1) {
         throw new ImportFileError(
-          `Track ${oversizedIndex + 1}: metadata exceeds ${PLAYLIST_TRACK_MAX_BYTES} bytes.`
+          t.oversizedTrack
+            .replace('{number}', String(oversizedIndex + 1))
+            .replace('{bytes}', String(PLAYLIST_TRACK_MAX_BYTES))
         )
       }
 
@@ -169,11 +173,11 @@ class ImportCommandBase extends SubCommand {
           embeds: [
             playlistEmbed(
               'error',
-              t?.nameConflict || 'Name Conflict',
-              (
-                t?.nameConflictDesc ||
-                'A playlist named "{name}" already exists!'
-              ).replace('{name}', playlistName),
+              t.nameConflict,
+              lang.playlist.create.alreadyExists.replace(
+                '{name}',
+                playlistName
+              ),
               [],
               ctx.client.me?.avatarURL()
             )
@@ -187,8 +191,8 @@ class ImportCommandBase extends SubCommand {
           embeds: [
             playlistEmbed(
               'error',
-              'Playlist Limit Reached',
-              'You can only have a maximum of {max} playlists.'.replace(
+              lang.playlist.create.limitReached,
+              lang.playlist.create.maxPlaylists.replace(
                 '{max}',
                 String(LIMITS.MAX_PLAYLISTS)
               ),
@@ -206,7 +210,7 @@ class ImportCommandBase extends SubCommand {
           _id: playlistId,
           userId,
           name: playlistName,
-          description: data.description || 'Imported playlist',
+          description: data.description || t.imported,
           createdAt: timestamp,
           lastModified: timestamp,
           playCount: 0,
@@ -223,21 +227,21 @@ class ImportCommandBase extends SubCommand {
 
       const embed = playlistEmbed(
         'success',
-        t?.imported || 'Playlist Imported',
+        t.imported,
         null,
         [
           {
-            name: `Playlist ${t?.name || 'Name'}`,
+            name: lang.playlist.create.name,
             value: `**${playlistName}**`,
             inline: true
           },
           {
-            name: `Tracks ${t?.tracks || 'Tracks'}`,
+            name: lang.playlist.tracks,
             value: String(aggregate.trackCount),
             inline: true
           },
           {
-            name: `Duration ${t?.duration || 'Duration'}`,
+            name: lang.player.duration,
             value: formatDuration(aggregate.totalDuration),
             inline: true
           }
@@ -257,14 +261,12 @@ class ImportCommandBase extends SubCommand {
           embeds: [
             playlistEmbed(
               'error',
-              t?.importFailed || 'Import Failed',
+              t.importFailed,
               error instanceof ImportFileError
                 ? error.message
-                : (
-                    t?.importFailedDesc || 'Could not import playlist: {error}'
-                  ).replace(
+                : t.importFailedDesc.replace(
                     '{error}',
-                    error instanceof Error ? error.message : 'Unknown error'
+                    error instanceof Error ? error.message : lang.common.unknown
                   ),
               [],
               ctx.client.me?.avatarURL()
@@ -287,7 +289,8 @@ export const ImportCommand = defineCommand(
   ImportCommandBase,
   Declare({
     name: 'import',
-    description: 'Import a playlist from a JSON file'
+    description: English.playlistCommands.import
   }),
+  LocalesT(undefined, 'playlistCommands.import'),
   Options(options)
 )

@@ -4,9 +4,11 @@ import {
   createStringOption,
   Declare,
   Embed,
+  LocalesT,
   Middlewares,
   Options
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import {
   ensurePlayerForVoice,
   maybeStartPlayback,
@@ -19,7 +21,8 @@ import { safeDefer } from '../../shared/interactions.ts'
 
 const options = {
   tts: createStringOption({
-    description: 'Generate and play a TTS message on the voice channel',
+    description: English.options.text,
+    locales: { description: 'options.text' },
     required: true,
     max_length: 500,
     min_length: 1
@@ -28,9 +31,9 @@ const options = {
 
 class TTSCommand extends Command {
   public override async run(ctx: CommandContext<typeof options>) {
+    const t = ctx.t.get(getContextLanguage(ctx))
     try {
       const { tts } = ctx.options
-      const t = ctx.t.get(getContextLanguage(ctx))
 
       if (!(await safeDefer(ctx, true))) {
         return
@@ -41,10 +44,7 @@ class TTSCommand extends Command {
         await ctx.editOrReply({
           embeds: [
             new Embed()
-              .setDescription(
-                t.player?.noVoiceChannel ||
-                  'You must be in a voice channel to use this command.'
-              )
+              .setDescription(t.player.noVoiceChannel)
               .setColor(0xff5252)
           ],
           flags: 64
@@ -63,7 +63,7 @@ class TTSCommand extends Command {
 
       if (!added.length) {
         await ctx.editOrReply({
-          content: t.player?.noTrackFound || 'No track found.',
+          content: t.player.noTrackFound,
           flags: 64
         })
 
@@ -72,7 +72,7 @@ class TTSCommand extends Command {
 
       await maybeStartPlayback(player)
       await ctx.editOrReply({
-        content: t.player?.trackAdded || 'Added to the queue.',
+        content: t.tts.generated,
         flags: 64
       })
     } catch (error: unknown) {
@@ -82,7 +82,7 @@ class TTSCommand extends Command {
       console.error(error)
 
       try {
-        await ctx.editOrReply({ content: 'An error occurred.' })
+        await ctx.editOrReply({ content: t.errors.general })
       } catch (innerErr) {
         if (isExpiredInteraction(innerErr)) {
           return
@@ -98,6 +98,7 @@ export default defineCommand(
   Middlewares(['checkVoice']),
   Declare({
     name: 'tts',
-    description: 'Generate and play a TTS message'
-  })
+    description: English.commands.tts
+  }),
+  LocalesT(undefined, 'commands.tts')
 )

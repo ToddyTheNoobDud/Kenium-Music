@@ -4,13 +4,16 @@ import {
   type CommandContext,
   createStringOption,
   Declare,
+  LocalesT,
   Options,
   StringSelectMenu,
   StringSelectOption,
   SubCommand
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
+import { getContextTranslations } from '../../shared/i18n.ts'
 import {
   createButtons,
   createEmbed,
@@ -26,7 +29,8 @@ import {
 
 const options = {
   playlist: createStringOption({
-    description: 'Playlist name',
+    description: English.options.playlist,
+    locales: { description: 'options.playlist' },
     required: false,
     autocomplete: async (interaction) =>
       handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
@@ -87,6 +91,8 @@ function getSourceIcon(uri: string): string {
 class ViewCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { playlist: playlistName } = ctx.options
+    const lang = getContextTranslations(ctx)
+    const t = lang.playlist.view
     const userId = ctx.author.id
 
     if (!playlistName) {
@@ -112,28 +118,24 @@ class ViewCommandBase extends SubCommand {
       if (!playlists.length) {
         const embed = createEmbed(
           'info',
-          'No Playlists',
-          'You have not created any playlists yet!',
+          t.noPlaylists,
+          t.noPlaylistsDesc,
           [
             {
-              name: `${ICONS.info} Getting Started`,
-              value: 'Use `/playlist create` to make your first playlist!'
+              name: `${ICONS.info} ${t.gettingStarted}`,
+              value: t.gettingStartedDesc
             }
           ],
           ctx.client.me?.avatarURL()
         )
-        embed.addFields({
-          name: `${ICONS.add} Create One`,
-          value: 'Use `/playlists create` to create your first playlist.'
-        })
 
         return ctx.write({ embeds: [embed], flags: 64 })
       }
 
       const embed = createEmbed(
         'primary',
-        'Your Playlists',
-        `You have **${playlists.length}** playlist${playlists.length !== 1 ? 's' : ''}`,
+        t.yourPlaylists,
+        `**${playlists.length}**`,
         [],
         ctx.client.me?.avatarURL()
       )
@@ -145,7 +147,7 @@ class ViewCommandBase extends SubCommand {
         const trackCount = playlist.trackCount || 0
         embed.addFields({
           name: `${ICONS.playlist} ${playlist.name}`,
-          value: `${ICONS.tracks} ${trackCount} tracks - ${ICONS.duration} ${duration}\n${ICONS.info} Modified: ${lastMod}`,
+          value: `${ICONS.tracks} ${trackCount} ${lang.playlist.tracks} - ${ICONS.duration} ${duration}\n${ICONS.info} ${lang.playlist.modified}: ${lastMod}`,
           inline: true
         })
       })
@@ -153,7 +155,7 @@ class ViewCommandBase extends SubCommand {
       const selectOptions = playlists.slice(0, 25).map((playlist) => ({
         label: playlist.name,
         value: playlist._id,
-        description: `${playlist.trackCount || 0} tracks - ${formatDuration(playlist.totalDuration || 0)}`,
+        description: `${playlist.trackCount || 0} ${lang.playlist.tracks} - ${formatDuration(playlist.totalDuration || 0)}`,
         emoji: ICONS.playlist
       }))
       const components =
@@ -161,7 +163,7 @@ class ViewCommandBase extends SubCommand {
           ? [
               createSelectMenu(
                 `playlist:select:${userId}`,
-                'Choose a playlist to view...',
+                t.choosePlaylist,
                 selectOptions
               )
             ]
@@ -190,8 +192,8 @@ class ViewCommandBase extends SubCommand {
         embeds: [
           createEmbed(
             'error',
-            'Playlist Not Found',
-            `No playlist named "${playlistName}" exists!`,
+            lang.playlist.notFound,
+            lang.playlist.notFoundDesc.replace('{name}', playlistName),
             [],
             ctx.client.me?.avatarURL()
           )
@@ -207,12 +209,12 @@ class ViewCommandBase extends SubCommand {
     if (totalTracks === 0) {
       const embed = createEmbed(
         'info',
-        `Playlist: ${playlistName}`,
-        'This playlist is empty',
+        t.playlistTitle.replace('{name}', playlistName),
+        t.empty,
         [
           {
-            name: `${ICONS.info} Description`,
-            value: playlist.description || 'No description'
+            name: `${ICONS.info} ${t.description}`,
+            value: playlist.description || t.noDescription
           }
         ],
         ctx.client.me?.avatarURL()
@@ -238,22 +240,22 @@ class ViewCommandBase extends SubCommand {
       null,
       [
         {
-          name: `${ICONS.info} Info`,
-          value: playlist.description || 'No description',
+          name: `${ICONS.info} ${t.info}`,
+          value: playlist.description || t.noDescription,
           inline: false
         },
         {
-          name: `${ICONS.tracks} Tracks`,
+          name: `${ICONS.tracks} ${lang.playlist.tracks}`,
           value: String(totalTracks),
           inline: true
         },
         {
-          name: `${ICONS.duration} Duration`,
+          name: `${ICONS.duration} ${lang.player.duration}`,
           value: formatDuration(playlist.totalDuration || 0),
           inline: true
         },
         {
-          name: `${ICONS.info} Plays`,
+          name: `${ICONS.info} ${t.plays}`,
           value: String(playlist.playCount || 0),
           inline: true
         }
@@ -267,13 +269,13 @@ class ViewCommandBase extends SubCommand {
         const duration = formatDuration(track.duration || 0)
         const source = getSourceIcon(track.uri)
 
-        return `\`${pos}.\` **${track.title}**\n     ${ICONS.artist} ${track.author || 'Unknown'} - ${ICONS.duration} ${duration} ${source}`
+        return `\`${pos}.\` **${track.title}**\n     ${ICONS.artist} ${track.author || lang.common.unknown} - ${ICONS.duration} ${duration} ${source}`
       })
       .join('\n\n')
 
     if (trackList) {
       embed.addFields({
-        name: `${ICONS.music} Tracks (Page ${page}/${totalPages})`,
+        name: `${ICONS.music} ${t.tracksPage.replace('{current}', String(page)).replace('{total}', String(totalPages))}`,
         value: trackList,
         inline: false
       })
@@ -289,13 +291,13 @@ class ViewCommandBase extends SubCommand {
     const actions = createButtons([
       {
         id: `play_playlist_${playlistName}_${userId}`,
-        label: 'Play',
+        label: t.play,
         emoji: ICONS.play,
         style: ButtonStyle.Success
       },
       {
         id: `shuffle_playlist_${playlistName}_${userId}`,
-        label: 'Shuffle',
+        label: t.shuffle,
         emoji: ICONS.shuffle,
         style: ButtonStyle.Primary
       }
@@ -307,12 +309,12 @@ class ViewCommandBase extends SubCommand {
         createButtons([
           {
             id: `playlist_prev_${page}_${playlistName}_${userId}`,
-            label: 'Previous',
+            label: lang.common.previous,
             disabled: page === 1
           },
           {
             id: `playlist_next_${page}_${playlistName}_${userId}`,
-            label: 'Next',
+            label: lang.common.next,
             disabled: page === totalPages
           }
         ])
@@ -327,7 +329,8 @@ export const ViewCommand = defineCommand(
   ViewCommandBase,
   Declare({
     name: 'view',
-    description: 'View your playlists or a specific playlist'
+    description: English.playlistCommands.view
   }),
+  LocalesT(undefined, 'playlistCommands.view'),
   Options(options)
 )

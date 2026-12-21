@@ -5,8 +5,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { getQueueItems } from '../../playback/nowPlaying.ts'
 import { playlistTracksToKeniumText } from '../../playlists/format.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
@@ -35,9 +37,7 @@ class exportcmds extends Command {
       if (queueTracks.length === 0) {
         await ctx.editOrReply({
           embeds: [
-            new Embed()
-              .setDescription(t.player?.queueEmpty || 'The queue is empty')
-              .setColor(0xff0000)
+            new Embed().setDescription(t.player.queueEmpty).setColor(0xff0000)
           ],
           flags: 64
         })
@@ -107,11 +107,7 @@ class exportcmds extends Command {
 
       await ctx.editOrReply({
         embeds: [
-          new Embed()
-            .setDescription(
-              t?.export?.success || 'Exported the queue with URLs for import'
-            )
-            .setColor(0x100e09)
+          new Embed().setDescription(t.export.success).setColor(0x100e09)
         ],
         files: [attachment],
         flags: 64
@@ -131,7 +127,8 @@ export default defineCommand(
   Cooldown.user(1000 * 60, { uses: 2 }),
   Declare({
     name: 'export',
-    description: 'Export the queue'
+    description: English.commands.export
   }),
+  LocalesT(undefined, 'commands.export'),
   Middlewares(['checkPlayer', 'checkVoice', 'cooldown'])
 )

@@ -6,10 +6,12 @@ import {
   type ComponentInteraction,
   Container,
   Declare,
+  LocalesT,
   type Message,
   Middlewares,
   type WebhookMessage
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { canUsePlayerControl } from '../../playback/playback.ts'
 import { getTrackRequester } from '../../playback/trackRequester.ts'
 import { dropPendingPlaylistLoads } from '../../playlists/playback.ts'
@@ -171,7 +173,7 @@ function createQueueContainer(
   const components: ContainerComponentLike[] = [
     {
       type: 10,
-      content: `## DECK STACK\n-# ${translations.queue.page.replace('{current}', String(validPage)).replace('{total}', String(maxPages))} • ${queueLength} waiting in line`
+      content: `## ${translations.queue.title}\n-# ${translations.queue.page.replace('{current}', String(validPage)).replace('{total}', String(maxPages))} • ${queueLength} ${translations.playlist.tracks}`
     },
     { type: 14, divider: true, spacing: 1 }
   ]
@@ -439,7 +441,8 @@ export default defineCommand(
   Cooldown.user(60000, { uses: 2 }),
   Declare({
     name: 'queue',
-    description: 'Show the music queue with controls'
+    description: English.commands.queue
   }),
+  LocalesT(undefined, 'commands.queue'),
   Middlewares(['cooldown', 'checkPlayer', 'checkVoice'])
 )

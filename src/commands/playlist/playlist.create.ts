@@ -3,9 +3,11 @@ import {
   type CommandContext,
   createStringOption,
   Declare,
+  LocalesT,
   Options,
   SubCommand
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { validatePlaylistCreation } from '../../playlists/mutations.ts'
 import type { Playlist } from '../../playlists/types.ts'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
@@ -20,25 +22,30 @@ import { getPlaylistsCollection } from '../../storage/db.ts'
 import { generateId } from '../../storage/simpleDB.ts'
 
 const options = {
-  name: createStringOption({ description: 'Playlist name', required: true })
+  name: createStringOption({
+    description: English.options.playlist,
+    locales: { description: 'options.playlist' },
+    required: true
+  })
 }
 
 class CreateCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { name } = ctx.options
     const userId = ctx.author.id
-    const t = getContextTranslations(ctx).playlist.create
+    const lang = getContextTranslations(ctx)
+    const t = lang.playlist.create
 
     if (validatePlaylistCreation(name, 0) === 'name-too-long') {
       return ctx.write({
         embeds: [
           createEmbed(
             'error',
-            t?.invalidName || 'Invalid Name',
-            (
-              t?.nameTooLong ||
-              'Playlist name must be less than {maxLength} characters.'
-            ).replace('{maxLength}', String(LIMITS.MAX_NAME_LENGTH)),
+            t.invalidName,
+            t.nameTooLong.replace(
+              '{maxLength}',
+              String(LIMITS.MAX_NAME_LENGTH)
+            ),
             [],
             ctx.client.me?.avatarURL()
           )
@@ -63,10 +70,8 @@ class CreateCommandBase extends SubCommand {
         embeds: [
           createEmbed(
             'error',
-            t?.exists || 'Playlist Exists',
-            (
-              t?.alreadyExists || 'A playlist named "{name}" already exists!'
-            ).replace('{name}', name),
+            t.exists,
+            t.alreadyExists.replace('{name}', name),
             [],
             ctx.client.me?.avatarURL()
           )
@@ -80,11 +85,8 @@ class CreateCommandBase extends SubCommand {
         embeds: [
           createEmbed(
             'error',
-            t.limitReached || 'Playlist Limit Reached',
-            (
-              t.maxPlaylists ||
-              'You can only have a maximum of {max} playlists.'
-            ).replace('{max}', String(LIMITS.MAX_PLAYLISTS)),
+            t.limitReached,
+            t.maxPlaylists.replace('{max}', String(LIMITS.MAX_PLAYLISTS)),
             [],
             ctx.client.me?.avatarURL()
           )
@@ -110,17 +112,17 @@ class CreateCommandBase extends SubCommand {
 
     const embed = createEmbed(
       'success',
-      t?.created || 'Playlist Created',
+      t.created,
       null,
       [
         {
-          name: `${ICONS.playlist} ${t?.name || 'Name'}`,
+          name: `${ICONS.playlist} ${t.name}`,
           value: `**${name}**`,
           inline: true
         },
         {
-          name: `${ICONS.star} ${t?.status || 'Status'}`,
-          value: t?.readyForTracks || 'Ready for tracks!',
+          name: `${ICONS.star} ${t.status}`,
+          value: t.readyForTracks,
           inline: true
         }
       ],
@@ -128,15 +130,15 @@ class CreateCommandBase extends SubCommand {
     )
 
     embed.addFields({
-      name: `${ICONS.info} Next Steps`,
-      value: `Use \`/playlists add playlist:${name}\` to add tracks.`
+      name: `${ICONS.info} ${t.addTracks}`,
+      value: `\`/playlists add playlist:${name}\``
     })
 
     const components = [
       createButtons([
         {
           id: `playlist:view:${playlist._id}:${userId}`,
-          label: t?.viewPlaylist || 'View Playlist',
+          label: t.viewPlaylist,
           emoji: ICONS.playlist,
           style: ButtonStyle.Primary
         }
@@ -151,7 +153,8 @@ export const CreateCommand = defineCommand(
   CreateCommandBase,
   Declare({
     name: 'create',
-    description: 'Create a new playlist'
+    description: English.playlistCommands.create
   }),
+  LocalesT(undefined, 'playlistCommands.create'),
   Options(options)
 )

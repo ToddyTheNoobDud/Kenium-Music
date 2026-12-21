@@ -1,5 +1,5 @@
 import type { Playlist, Track } from '../playlists/types.ts'
-import { SimpleDB } from './simpleDB.ts'
+import { SCHEMA_VERSION, SimpleDB } from './simpleDB.ts'
 
 export interface GuildSettingsRow extends Record<string, unknown> {
   _id?: string
@@ -48,14 +48,45 @@ let dbInstance: SimpleDB | null = null
 
 export function getDatabase(): SimpleDB {
   if (!dbInstance) {
-    dbInstance = new SimpleDB()
+    throw new Error('Database is not initialized')
   }
 
   return dbInstance
 }
 
-export function setDatabaseInstance(db: SimpleDB): void {
-  dbInstance = db
+export function closeDatabase(): void {
+  const db = dbInstance
+  dbInstance = null
+  db?.close()
+}
+
+export function initializeDatabase(dbPath?: string): void {
+  dbInstance ??= new SimpleDB({ dbPath })
+  const db = dbInstance
+  try {
+    db.transaction(() => {
+      getPlaylistsCollection()
+      getTracksCollection()
+      getSettingsCollection()
+      db.db.exec(`
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_playlists_user_name
+          ON col_playlists_v2(userId, name);
+        CREATE INDEX IF NOT EXISTS idx_playlists_user_last_modified
+          ON col_playlists_v2(userId, lastModified DESC);
+        CREATE INDEX IF NOT EXISTS idx_tracks_playlist_order
+          ON col_tracks_v2(playlistId, addedAt, _id);
+        CREATE INDEX IF NOT EXISTS idx_settings_247_enabled
+          ON col_guildSettings(voiceChannelId, textChannelId)
+          WHERE twentyFourSevenEnabled = 1 AND voiceChannelId IS NOT NULL;
+      `)
+      if (db.userVersion === 0) {
+        db.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
+      }
+    })
+  } catch (error) {
+    closeDatabase()
+    throw error
+  }
 }
 
 export function getPlaylistsCollection() {

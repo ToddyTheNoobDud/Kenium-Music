@@ -1,160 +1,49 @@
 export default {
-  hello: 'hello',
   ping: {
     description:
       '**Gateway**: {wsPing}ms\n**Shard**: {shardPing}ms\n**Player**: {playerPing}ms',
     descriptionNoPlayer: '**Gateway**: {wsPing}ms\n**Shard**: {shardPing}ms',
     title: 'Ping Information'
   },
-  language: {
-    set: 'Language set to {lang}',
-    name: 'Language',
-    description: "Set the bot's language"
-  },
   commands: {
-    ping: {
-      name: 'ping',
-      description: 'Show the ping with discord'
-    },
-    language: {
-      name: 'language',
-      description: "Set the bot's language"
-    },
-    play: {
-      name: 'play',
-      description: 'Play a song by search query or URL.'
-    },
-    'play-file': {
-      name: 'play-file',
-      description: 'Play a file from your computer.'
-    },
-    pause: {
-      name: 'pause',
-      description: 'Pause the music'
-    },
-    resume: {
-      name: 'resume',
-      description: 'Resume the music'
-    },
-    stop: {
-      name: 'stop',
-      description: 'Stop the music'
-    },
-    skip: {
-      name: 'skip',
-      description: 'Skip the current song'
-    },
-    previous: {
-      name: 'previous',
-      description: 'Play the previous song'
-    },
-    queue: {
-      name: 'queue',
-      description: 'Show the music queue with controls'
-    },
-    nowplaying: {
-      name: 'nowplaying',
-      description: 'Show currently playing song'
-    },
-    volume: {
-      name: 'volume',
-      description: 'Set the volume'
-    },
-    clear: {
-      name: 'clear',
-      description: 'Clear the music queue'
-    },
-    shuffle: {
-      name: 'shuffle',
-      description: 'Shuffle the queue'
-    },
-    loop: {
-      name: 'loop',
-      description: 'Set loop mode'
-    },
-    autoplay: {
-      name: 'autoplay',
-      description: 'Toggle autoplay'
-    },
-    filters: {
-      name: 'filters',
-      description: 'Apply an audio filter to the current track.'
-    },
-    jump: {
-      name: 'jump',
-      description: 'Jump to a specific position in the queue'
-    },
-    remove: {
-      name: 'remove',
-      description: 'Remove a song from the queue'
-    },
-    grab: {
-      name: 'grab',
-      description: 'Grab current song and send to DMs'
-    },
-    lyrics: {
-      name: 'lyrics',
-      description: 'Get lyrics for the current song'
-    },
-    export: {
-      name: 'export',
-      description: 'Export the queue'
-    },
-    import: {
-      name: 'import',
-      description: 'Import a queue from a file'
-    },
-    destroy: {
-      name: 'destroy',
-      description: 'Destroy the music player'
-    },
-    '247': {
-      name: '247',
-      description:
-        'Keep the bot connected and prevent the player from timing out.'
-    },
-    changelog: {
-      name: 'changelog',
-      description: 'Show bot changelog'
-    },
-    help: {
-      name: 'help',
-      description: 'Browse the available commands.'
-    },
-    invite: {
-      name: 'invite',
-      description: 'Get bot invite link'
-    },
-    search: {
-      name: 'search',
-      description: 'Search for a song on music platforms'
-    },
-    seek: {
-      name: 'seek',
-      description: 'Seek to a specific position in the song'
-    },
-    restart: {
-      name: 'restart',
-      description: 'Restart the music'
-    },
-    status: {
-      name: 'status',
-      description: 'View the current bot and player status.'
-    },
-    tts: {
-      name: 'tts',
-      description: 'Generate and send a TTS message'
-    },
-    karaoke: {
-      name: 'karaoke',
-      description: 'Start a karaoke session with synced lyrics'
-    },
-    roulette: {
-      name: 'roulette',
-      description: 'Play a random track from the queue'
-    }
+    '247': 'Keep the bot connected and prevent the player from timing out.',
+    ping: 'Show the ping with discord',
+    language: "Set the bot's language",
+    play: 'Play a song by search query or URL.',
+    'play-file': 'Play a file from your computer.',
+    pause: 'Pause the music',
+    resume: 'Resume the music',
+    stop: 'Stop the music',
+    skip: 'Skip the current song',
+    previous: 'Play the previous song',
+    queue: 'Show the music queue with controls',
+    nowplaying: 'Show currently playing song',
+    volume: 'Set the volume',
+    clear: 'Clear the music queue',
+    shuffle: 'Shuffle the queue',
+    loop: 'Set loop mode',
+    autoplay: 'Toggle autoplay',
+    filters: 'Apply an audio filter to the current track.',
+    jump: 'Jump to a specific position in the queue',
+    remove: 'Remove a song from the queue',
+    grab: 'Grab current song and send to DMs',
+    lyrics: 'Get lyrics for the current song',
+    export: 'Export the queue',
+    import: 'Import a queue from a file',
+    destroy: 'Destroy the music player',
+    changelog: 'Show bot changelog',
+    help: 'Browse the available commands.',
+    invite: 'Get bot invite link',
+    search: 'Search for a song on music platforms',
+    seek: 'Seek to a specific position in the song',
+    restart: 'Restart the music',
+    status: 'View the current bot and player status.',
+    tts: 'Generate and send a TTS message',
+    karaoke: 'Start a karaoke session with synced lyrics',
+    roulette: 'Play a random track from the queue',
+    sources: 'List available music sources',
+    playlists: 'Manage your playlists'
   },
-  // Music player messages
   player: {
     ends: 'Ends',
     noVoiceChannel: 'You must be in a voice channel to use this command.',
@@ -179,7 +68,6 @@ export default {
     alreadyAtPosition: 'Already at position 1.',
     alreadyPlaying: '"{title}" is already playing.',
     volumeSet: 'Volume set to {volume}%.',
-    invalidVolume: 'Volume must be between 0 and 100.',
     autoplayEnabled: 'Autoplay has been **enabled**.',
     autoplayDisabled: 'Autoplay has been **disabled**.',
     loopEnabled: 'Loop has been **enabled**.',
@@ -191,28 +79,21 @@ export default {
     requestedBy: 'Requested by',
     duration: 'Duration',
     author: 'Author',
-    position: 'Position',
-    volume: 'Volume',
     loop: 'Loop',
-    autoplay: 'Autoplay',
     queueSize: 'Queue Size',
-    enabled: 'Enabled',
-    disabled: 'Disabled',
     none: 'None',
     track: 'Track',
-    queue: 'Queue',
     restarted: 'Restarted the music',
     shuffled: 'Shuffled the queue',
     skipped: 'Skipped the song',
     previousPlayed: 'Playing the previous song',
     previousAdded: 'Added the previous song to the queue',
-    volumeChanged: 'Changed the volume',
     removedSong: 'Removed the song',
     seeked: 'Seeked the song',
     fileAdded: 'Added to queue',
-    noTrackFound: 'No track found'
+    noTrackFound: 'No track found',
+    autoplay: 'autoplay'
   },
-  // 24/7 mode
   mode247: {
     title: '24/7 Mode',
     enabled:
@@ -220,9 +101,7 @@ export default {
     disabled:
       '24/7 mode is disabled. I can disconnect again after the idle timeout.'
   },
-  // Export/Import
   export: {
-    emptyQueue: 'The queue is empty',
     success: 'Exported the queue with URLs for import'
   },
   import: {
@@ -234,25 +113,26 @@ export default {
     failedToImport: 'Failed to import: **{count}** tracks',
     totalQueueSize: 'Total queue size: **{count}** tracks'
   },
-  // Grab command
   grab: {
-    title: 'Now Playing: **{title}**',
-    listenHere: '[Listen Here]({uri})',
-    duration: 'Duration',
-    author: 'Author',
-    server: 'Server',
-    footer: 'Grabbed from your current session',
     sentToDm: "I've sent you the track details in your DMs.",
-    dmError: "I couldn't send you a DM. Please check your privacy settings.",
-    noSongPlaying: 'No song is currently playing.'
+    dmError: "I couldn't send you a DM. Please check your privacy settings."
   },
-  // Help command
   help: {
-    pageTitle: 'Page {current} of {total}',
-    previous: 'Previous',
-    next: 'Next'
+    start: 'Start',
+    playback: 'Playback',
+    library: 'Library',
+    tools: 'Tools',
+    system: 'System',
+    commands: 'Commands',
+    summary: {
+      start: 'Find a song and start listening.',
+      playback: 'Control the current track and audio effects.',
+      queue: 'See what’s next and change the order.',
+      library: 'Save tracks and manage playlists.',
+      tools: 'Search for music and check bot information.',
+      system: 'Change the language or reset playback.'
+    }
   },
-  // Lyrics command
   lyrics: {
     title: 'Lyrics',
     error: 'Lyrics Error',
@@ -260,16 +140,13 @@ export default {
     serviceUnavailable: 'Lyrics service unavailable',
     syncedLyrics: 'Synced Lyrics',
     textLyrics: 'Text Lyrics',
-    artist: 'Artist',
     noActivePlayer: 'No active player found'
   },
-  // Jump command
   jump: {
     noSongsInQueue: 'No songs in queue',
     specifyPositionOrName:
       'Please specify either a position number or song name'
   },
-  // Filter names
   filters: {
     '8d': '8D',
     equalizer: 'Equalizer',
@@ -288,41 +165,29 @@ export default {
     clear: 'Clear',
     invalidFilter: 'Invalid filter selected.'
   },
-  // Search command
   search: {
     noVoiceChannel: '🎵 Join a voice channel first!',
-    alreadyConnected: "🎵 I'm already playing music in this channel",
     noResults: '🔍 No results found. Try another platform!',
     trackAdded: '✅ Added to queue',
     searchError: '❌ Search failed. Please try again.',
     genericError: '❌ An error occurred. Please try again.',
     invalidQuery: '❌ Query too short or invalid characters',
-    multiSearchStarted: '🔍 Searching across multiple platforms...',
     failedToJoinVoice: '❌ Failed to join voice channel.'
   },
-  // Status command
   status: {
-    title: 'Bot Status',
-    systemUptime: 'System Uptime',
-    systemCpuModel: 'System CPU Model',
-    systemCpuLoad: 'System CPU Load',
-    lavalinkUptime: 'Lavalink Uptime',
-    lavalinkVersion: 'Lavalink Version',
-    systemMemory: 'System Memory',
-    systemMemBar: 'System Mem Bar',
-    lavalinkMemory: 'Lavalink Memory',
-    lavalinkMemBar: 'Lavalink Mem Bar',
-    lavalinkCpuLoad: 'Lavalink CPU Load',
-    lavalinkPlayers: 'Lavalink Players',
+    intro:
+      'Hello, I am **{bot}**, a music bot created by {creator}. Here is my current status:',
+    uptime: 'Uptime',
+    players: 'Players',
+    playing: 'Playing',
     lavalinkNodes: 'Lavalink Nodes',
     ping: 'Ping',
-    processMemory: 'Process Memory'
+    servers: 'Guilds',
+    users: 'Users'
   },
-  // TTS command
   tts: {
     generated: 'Generated TTS message'
   },
-  // Karaoke command
   karaoke: {
     error: 'Karaoke Error',
     sessionEnded: 'Karaoke session ended',
@@ -330,40 +195,26 @@ export default {
     sessionAlreadyActive:
       'There is already an active karaoke session in this server. Please wait for it to finish or use the command again to stop the current session.',
     noLyricsAvailable: 'No synced lyrics available. Try a different song.',
-    playing: 'Playing',
-    paused: 'Paused',
-    noLyrics: 'No lyrics available'
+    stop: 'Stop',
+    final: 'Final line',
+    changed: 'Track changed.',
+    finished: 'Track finished.',
+    stopped: 'Session stopped by a user.'
   },
-  // Roulette command
   roulette: {
     playingRandom: '🎲 Playing random track: **{title}** by **{author}**',
     error: 'An error occurred while playing random track!'
   },
-  // Volume command
   volume: {
     rangeError: 'Use a number between `0 - 200`.'
   },
-  // Invite command
   invite: {
-    title: 'No Paywalls. No Voting. Just Music.',
-    description: `Tired of bots locking features behind paywalls or vote requirements? Kenium is different:
-
-- **Free Forever**: All features, all platforms (YouTube, Spotify, SoundCloud, Vimeo) – no fees, no ads.
-- **24/7 Music**: High-quality audio, fast responses, zero downtime.
-- **Easy to Use**: Just type /play – instant queue, no complicated setup.
-- **Open Source**: Transparent code, always available for review.
-- **Unlimited Features**: Playlists, filters, bass boost – all free.
-- **Powered by Aqualink**: Fast, stable, and reliable lavalink handler
-
-No cash grabs. No voting. Just press play and enjoy.
-
-**Want more?** Click on the buttons below!
-Don't want more? [\`Click here to invite me\`](https://discord.com/oauth2/authorize?client_id=1202232935311495209)`,
+    description:
+      "Tired of bots locking features behind paywalls or vote requirements? Kenium is different:\n\n- **Free Forever**: All features, all platforms (YouTube, Spotify, SoundCloud, Vimeo) – no fees, no ads.\n- **24/7 Music**: High-quality audio, fast responses, zero downtime.\n- **Easy to Use**: Just type /play – instant queue, no complicated setup.\n- **Open Source**: Transparent code, always available for review.\n- **Unlimited Features**: Playlists, filters, bass boost – all free.\n- **Powered by Aqualink**: Fast, stable, and reliable lavalink handler\n\nNo cash grabs. No voting. Just press play and enjoy.\n\n**Want more?** Click on the buttons below!\nDon't want more? [`Click here to invite me`](https://discord.com/oauth2/authorize?client_id=1202232935311495209)",
     supportServer: 'Support Server',
     github: 'GitHub',
     website: 'Website'
   },
-  // Queue command
   queue: {
     title: 'Queue',
     page: 'Page {current} of {total}',
@@ -375,32 +226,35 @@ Don't want more? [\`Click here to invite me\`](https://discord.com/oauth2/author
     tip: '*Tip: You can search or use URLs*',
     pause: 'Pause',
     resume: 'Resume',
-    shuffleOn: 'Shuffle: On',
-    shuffleOff: 'Shuffle: Off',
     loopOn: 'Loop: On',
     loopOff: 'Loop: Off',
     refresh: 'Refresh',
     clear: 'Clear',
     noActivePlayerFound: '❌ No active player found',
-    errorDisplayingQueue: '❌ An error occurred while displaying the queue'
+    errorDisplayingQueue: '❌ An error occurred while displaying the queue',
+    omitted: 'Omitted: {count}.'
   },
-  // Error messages
   errors: {
     general: 'An error occurred',
     notFound: 'Not found',
     noPermission: "You don't have permission to use this command",
-    invalidLanguage: 'Invalid language selected',
     databaseError: 'Failed to save settings',
     commandError: 'An error occurred while executing the command',
-    unsupportedContentType: 'Unsupported content type.'
+    unsupportedContentType: 'Unsupported content type.',
+    cooldown: 'Try again {time}.',
+    failed: 'Playback failed',
+    owner: 'Only the playlist owner can use this control.',
+    sameVoice: 'You must be in the same voice channel as the player.',
+    limit: 'The queue limit is 1,000 tracks.',
+    cancelled: 'Loading cancelled.',
+    serverOnly: 'This control requires a server.',
+    previous: 'No previous track available'
   },
-  // Success messages
   success: {
     languageSet: 'Language successfully changed to **{lang}**!',
-    settingsSaved: 'Settings saved successfully',
-    settingAlradySet: 'This setting has already been set'
+    settingAlreadySet:
+      'Bot replies in this server are already set to **{lang}**.'
   },
-  // Playlist system
   playlist: {
     create: {
       invalidName: 'Invalid Name',
@@ -417,25 +271,15 @@ Don't want more? [\`Click here to invite me\`](https://discord.com/oauth2/author
       viewPlaylist: 'View Playlist'
     },
     add: {
-      notFound: 'Playlist Not Found',
-      notFoundDesc: 'No playlist named "{name}" exists!',
-      full: 'Playlist Full',
-      fullDesc: 'This playlist has reached the {max}-track limit!',
       nothingAdded: 'Nothing Added',
       nothingAddedDesc:
         'No new tracks were added. They may already exist in the playlist or no matches were found.',
       tracksAdded: 'Tracks Added',
       trackAdded: 'Track Added',
-      tracks: 'Tracks',
       track: 'Track',
-      artist: 'Artist',
-      source: 'Source',
       added: 'Added',
       total: 'Total',
-      duration: 'Duration',
-      addMore: 'Add More',
       playNow: 'Play Now',
-      viewAll: 'View All',
       addFailed: 'Add Failed',
       addFailedDesc: 'Could not add tracks: {error}'
     },
@@ -445,35 +289,23 @@ Don't want more? [\`Click here to invite me\`](https://discord.com/oauth2/author
       gettingStarted: 'Getting Started',
       gettingStartedDesc:
         'Use `/playlists create` to make your first playlist!',
-      createPlaylist: 'Create Playlist',
       yourPlaylists: 'Your Playlists',
-      yourPlaylistsDesc: 'You have **{count}** playlist{plural}',
       choosePlaylist: 'Choose a playlist to view...',
-      notFound: 'Playlist Not Found',
-      notFoundDesc: 'No playlist named "{name}" exists!',
       playlistTitle: 'Playlist: {name}',
       empty: 'This playlist is empty',
       description: 'Description',
       noDescription: 'No description',
       info: 'Info',
-      tracks: 'Tracks',
       plays: 'Plays',
       tracksPage: 'Tracks (Page {current}/{total})',
       play: 'Play',
-      shuffle: 'Shuffle',
-      manage: 'Manage',
-      previous: 'Previous',
-      next: 'Next'
+      shuffle: 'Shuffle'
     },
     delete: {
-      notFound: 'Playlist Not Found',
-      notFoundDesc: 'No playlist named "{name}" exists!',
       deleted: 'Playlist Deleted',
       deletedDesc: 'Successfully deleted playlist "{name}"'
     },
     play: {
-      notFound: 'Playlist Not Found',
-      notFoundDesc: 'No playlist named "{name}" exists!',
       empty: 'Empty Playlist',
       emptyDesc: 'This playlist has no tracks to play!',
       noVoiceChannel: 'No Voice Channel',
@@ -483,8 +315,6 @@ Don't want more? [\`Click here to invite me\`](https://discord.com/oauth2/author
       shuffling: 'Shuffling Playlist',
       playing: 'Playing Playlist',
       playlist: 'Playlist',
-      loaded: 'Loaded',
-      duration: 'Duration',
       channel: 'Channel',
       mode: 'Mode',
       shuffled: 'Shuffled',
@@ -493,14 +323,10 @@ Don't want more? [\`Click here to invite me\`](https://discord.com/oauth2/author
       playFailedDesc: 'Could not play playlist. Please try again later.'
     },
     remove: {
-      notFound: 'Playlist Not Found',
-      notFoundDesc: 'No playlist named "{name}" exists!',
       invalidIndex: 'Invalid Index',
       invalidIndexDesc: 'Track index must be between 1 and {max}',
       removed: 'Track Removed',
       removedTrack: 'Removed',
-      artist: 'Artist',
-      source: 'Source',
       remaining: 'Remaining'
     },
     import: {
@@ -508,20 +334,21 @@ Don't want more? [\`Click here to invite me\`](https://discord.com/oauth2/author
       invalidFileDesc:
         'The file must contain a valid playlist with name and tracks array.',
       nameConflict: 'Name Conflict',
-      nameConflictDesc: 'A playlist named "{name}" already exists!',
       imported: 'Playlist Imported',
       system: 'Playlist System',
       importFailed: 'Import Failed',
       importFailedDesc: 'Could not import playlist: {error}',
-      name: 'Name',
-      tracks: 'Tracks',
-      duration: 'Duration'
-    }
+      oversizedTrack: 'Track {number}: metadata exceeds {bytes} bytes.'
+    },
+    more: 'More tracks will load during playback.',
+    modified: 'Modified',
+    notFound: 'Playlist Not Found',
+    notFoundDesc: 'No playlist named "{name}" exists!',
+    tracks: 'Tracks',
+    artist: 'Artist',
+    source: 'Source'
   },
-  // Common words
   common: {
-    enabled: 'enabled',
-    disabled: 'disabled',
     unknown: 'Unknown',
     loading: 'Loading...',
     page: 'Page',
@@ -529,5 +356,29 @@ Don't want more? [\`Click here to invite me\`](https://discord.com/oauth2/author
     close: 'Close',
     previous: 'Previous',
     next: 'Next'
+  },
+  playlistCommands: {
+    add: 'Add tracks to a playlist',
+    create: 'Create a playlist',
+    delete: 'Delete a playlist',
+    export: 'Export a playlist',
+    import: 'Import a playlist from a file',
+    play: 'Play a playlist',
+    remove: 'Remove a track from a playlist',
+    view: 'View your playlists or a specific playlist'
+  },
+  options: {
+    language: 'Choose the language for bot replies in this server.',
+    query: 'Song title or URL',
+    platform: 'Search platform',
+    song: 'Song title',
+    filter: 'Audio filter',
+    file: 'File',
+    seconds: 'Position in seconds',
+    text: 'Text to read aloud',
+    playlist: 'Playlist name',
+    tracks: 'Track names or URLs separated by commas or newlines',
+    number: 'Track number',
+    volume: 'Volume (0–200)'
   }
 }

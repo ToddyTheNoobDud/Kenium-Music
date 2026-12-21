@@ -7,10 +7,12 @@ import {
   Container,
   Declare,
   Embed,
+  LocalesT,
   type Message,
   Middlewares,
   type WebhookMessage
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { APP_VERSION } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import type { Translations } from '../../shared/i18n.ts'
@@ -102,10 +104,6 @@ const isAbortError = (error: unknown) =>
   'name' in error &&
   (error as { name?: unknown }).name === 'AbortError'
 
-function asText(value: unknown, fallback: string): string {
-  return typeof value === 'string' && value.trim() ? value : fallback
-}
-
 async function fetchCommits(): Promise<GithubCommit[]> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), 4000) // Reduced timeout
@@ -177,8 +175,8 @@ function createChangelogPage(
 ): Container {
   const notes = CONFIG.BOT.RELEASE_NOTES
   const navigationButtons = createNavigationButtons(currentPage)
-  const githubLabel = asText(translations?.invite?.github, 'GitHub')
-  const supportLabel = asText(translations?.invite?.supportServer, 'Support')
+  const githubLabel = translations.invite.github
+  const supportLabel = translations.invite.supportServer
   const heroContent = [
     `## [${notes.version}] - ${notes.date}`,
     notes.summary
@@ -240,9 +238,9 @@ function createCommitsPage(
   translations: Translations,
   currentPage: 'changelog' | 'commits' = 'commits'
 ): Container {
-  const githubLabel = asText(translations?.invite?.github, 'GitHub')
-  const nextLabel = asText(translations?.common?.next, 'More')
-  const supportLabel = asText(translations?.invite?.supportServer, 'Support')
+  const githubLabel = translations.invite.github
+  const nextLabel = translations.common.next
+  const supportLabel = translations.invite.supportServer
   // Build commits string in single pass
   const commitsText = commits
     .map((commit) => {
@@ -385,9 +383,9 @@ class Changelog extends Command {
 
       const errorEmbed = new Embed()
         .setColor(CONFIG.COLORS.ERROR)
-        .setTitle(asText(translations?.errors?.general, 'Error'))
+        .setTitle(translations.errors.general)
         .setDescription(
-          `${asText(translations?.errors?.commandError, 'An error occurred.')}\n\`\`\`\n${(error as Error).message || asText(translations?.common?.unknown, 'Unknown')}\n\`\`\``
+          `${translations.errors.commandError}\n\`\`\`\n${(error as Error).message || translations.common.unknown}\n\`\`\``
         )
         .addFields([
           {
@@ -476,8 +474,9 @@ export default defineCommand(
   Changelog,
   Declare({
     name: 'changelog',
-    description: 'stuff that my owner coded on me.'
+    description: English.commands.changelog
   }),
+  LocalesT(undefined, 'commands.changelog'),
   Cooldown.user(60000, { uses: 2 }),
   Middlewares(['cooldown'])
 )

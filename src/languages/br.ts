@@ -1,161 +1,51 @@
 import type English from './en.ts'
 
 export default {
-  hello: 'olá',
   ping: {
     description:
       '**Gateway**: {wsPing}ms\n**Shard**: {shardPing}ms\n**Reprodutor**: {playerPing}ms',
     descriptionNoPlayer: '**Gateway**: {wsPing}ms\n**Shard**: {shardPing}ms',
     title: 'Informações de Ping'
   },
-  language: {
-    set: 'Idioma definido para {lang}',
-    name: 'Idioma',
-    description: 'Define o idioma do bot'
-  },
   commands: {
-    ping: {
-      name: 'ping',
-      description: 'Mostra o ping com o discord'
-    },
-    language: {
-      name: 'idioma',
-      description: 'Define o idioma do bot'
-    },
-    play: {
-      name: 'tocar',
-      description: 'Toca uma música por pesquisa ou URL.'
-    },
-    'play-file': {
-      name: 'tocar-arquivo',
-      description: 'Toca um arquivo do seu computador.'
-    },
-    pause: {
-      name: 'pausar',
-      description: 'Pausa a música'
-    },
-    resume: {
-      name: 'retomar',
-      description: 'Retoma a música'
-    },
-    stop: {
-      name: 'parar',
-      description: 'Para a música'
-    },
-    skip: {
-      name: 'pular',
-      description: 'Pula a música atual'
-    },
-    previous: {
-      name: 'anterior',
-      description: 'Toca a música anterior'
-    },
-    queue: {
-      name: 'fila',
-      description: 'Mostra a fila de músicas com controles'
-    },
-    nowplaying: {
-      name: 'tocando',
-      description: 'Mostra a música que está tocando'
-    },
-    volume: {
-      name: 'volume',
-      description: 'Define o volume'
-    },
-    clear: {
-      name: 'limpar',
-      description: 'Limpa a fila de músicas'
-    },
-    shuffle: {
-      name: 'embaralhar',
-      description: 'Embaralha a fila'
-    },
-    loop: {
-      name: 'loop',
-      description: 'Define o modo de repetição'
-    },
-    autoplay: {
-      name: 'autoplay',
-      description: 'Ativa/desativa a reprodução automática'
-    },
-    filters: {
-      name: 'filtros',
-      description: 'Aplica filtros de áudio'
-    },
-    jump: {
-      name: 'pularpara',
-      description: 'Pula para uma posição específica na fila'
-    },
-    remove: {
-      name: 'remover',
-      description: 'Remove uma música da fila'
-    },
-    grab: {
-      name: 'pegar',
-      description: 'Pega a música atual e envia para suas DMs'
-    },
-    lyrics: {
-      name: 'letra',
-      description: 'Obtém a letra da música atual'
-    },
-    export: {
-      name: 'exportar',
-      description: 'Exporta a fila'
-    },
-    import: {
-      name: 'importar',
-      description: 'Importa uma fila de um arquivo'
-    },
-    destroy: {
-      name: 'destruir',
-      description: 'Destrói o reprodutor de música'
-    },
-    '247': {
-      name: '247',
-      description: 'Ativa/desativa o modo 24/7'
-    },
-    changelog: {
-      name: 'changelog',
-      description: 'Mostra o log de alterações do bot'
-    },
-    help: {
-      name: 'ajuda',
-      description: 'Mostra os comandos disponíveis'
-    },
-    invite: {
-      name: 'convite',
-      description: 'Obtém o link de convite do bot'
-    },
-    search: {
-      name: 'buscar',
-      description: 'Busca uma música nas plataformas de música'
-    },
-    seek: {
-      name: 'avançar',
-      description: 'Avança para uma posição específica na música'
-    },
-    restart: {
-      name: 'reiniciar',
-      description: 'Reinicia a música'
-    },
-    status: {
-      name: 'status',
-      description: 'Mostra o status do bot'
-    },
-    tts: {
-      name: 'tts',
-      description: 'Gerar e enviar uma mensagem TTS'
-    },
-    karaoke: {
-      name: 'karaoke',
-      description: 'Iniciar uma sessão de karaokê com letras sincronizadas'
-    },
-    roulette: {
-      name: 'roleta',
-      description: 'Tocar uma música aleatória da fila'
-    }
+    '247': 'Ativa/desativa o modo 24/7',
+    ping: 'Mostra o ping com o discord',
+    language: 'Define o idioma do bot',
+    play: 'Toca uma música por pesquisa ou URL.',
+    'play-file': 'Toca um arquivo do seu computador.',
+    pause: 'Pausa a música',
+    resume: 'Retoma a música',
+    stop: 'Para a música',
+    skip: 'Pula a música atual',
+    previous: 'Toca a música anterior',
+    queue: 'Mostra a fila de músicas com controles',
+    nowplaying: 'Mostra a música que está tocando',
+    volume: 'Define o volume',
+    clear: 'Limpa a fila de músicas',
+    shuffle: 'Embaralha a fila',
+    loop: 'Define o modo de repetição',
+    autoplay: 'Ativa/desativa a reprodução automática',
+    filters: 'Aplica filtros de áudio',
+    jump: 'Pula para uma posição específica na fila',
+    remove: 'Remove uma música da fila',
+    grab: 'Pega a música atual e envia para suas DMs',
+    lyrics: 'Obtém a letra da música atual',
+    export: 'Exporta a fila',
+    import: 'Importa uma fila de um arquivo',
+    destroy: 'Destrói o reprodutor de música',
+    changelog: 'Mostra o log de alterações do bot',
+    help: 'Mostra os comandos disponíveis',
+    invite: 'Obtém o link de convite do bot',
+    search: 'Busca uma música nas plataformas de música',
+    seek: 'Avança para uma posição específica na música',
+    restart: 'Reinicia a música',
+    status: 'Mostra o status do bot',
+    tts: 'Gerar e enviar uma mensagem TTS',
+    karaoke: 'Iniciar uma sessão de karaokê com letras sincronizadas',
+    roulette: 'Tocar uma música aleatória da fila',
+    sources: 'Listar fontes de música disponíveis',
+    playlists: 'Gerenciar suas playlists'
   },
-  // Mensagens do reprodutor de música
   player: {
     ends: 'Termina',
     noVoiceChannel:
@@ -181,7 +71,6 @@ export default {
     alreadyAtPosition: 'Já está na posição 1.',
     alreadyPlaying: '"{title}" já está tocando.',
     volumeSet: 'Volume definido para {volume}%.',
-    invalidVolume: 'O volume deve ser entre 0 e 100.',
     autoplayEnabled: 'A reprodução automática foi **ativada**.',
     autoplayDisabled: 'A reprodução automática foi **desativada**.',
     loopEnabled: 'A repetição foi **ativada**.',
@@ -193,36 +82,27 @@ export default {
     requestedBy: 'Pedido por',
     duration: 'Duração',
     author: 'Autor',
-    position: 'Posição',
-    volume: 'Volume',
     loop: 'Repetição',
-    autoplay: 'Reprodução Automática',
     queueSize: 'Tamanho da Fila',
-    enabled: 'Ativado',
-    disabled: 'Desativado',
     none: 'Nenhum',
     track: 'Faixa',
-    queue: 'Fila',
     restarted: 'Música reiniciada',
     shuffled: 'Fila embaralhada',
     skipped: 'Música pulada',
     previousPlayed: 'Tocando anterior',
     previousAdded: 'Adicionado anterior',
-    volumeChanged: 'Volume alterado',
     removedSong: 'Música removida',
     seeked: 'Avançou na música',
     fileAdded: 'Adicionado à fila',
-    noTrackFound: 'Nenhuma faixa encontrada'
+    noTrackFound: 'Nenhuma faixa encontrada',
+    autoplay: 'autoplay'
   },
-  // Modo 24/7
   mode247: {
     title: 'Modo 24/7',
     enabled: 'O modo 24/7 foi ativado',
     disabled: 'O modo 24/7 foi desativado'
   },
-  // Exportar/Importar
   export: {
-    emptyQueue: 'A fila está vazia',
     success: 'Fila exportada com URLs para importação'
   },
   import: {
@@ -234,26 +114,27 @@ export default {
     failedToImport: 'Falha ao importar: **{count}** faixas',
     totalQueueSize: 'Tamanho total da fila: **{count}** faixas'
   },
-  // Comando pegar (grab)
   grab: {
-    title: 'Tocando Agora: **{title}**',
-    listenHere: '[Ouça Aqui]({uri})',
-    duration: 'Duração',
-    author: 'Autor',
-    server: 'Servidor',
-    footer: 'Obtido da sua sessão atual',
     sentToDm: 'Enviei os detalhes da faixa para suas DMs.',
     dmError:
-      'Não consegui te enviar uma DM. Por favor, verifique suas configurações de privacidade.',
-    noSongPlaying: 'Nenhuma música está tocando no momento.'
+      'Não consegui te enviar uma DM. Por favor, verifique suas configurações de privacidade.'
   },
-  // Comando ajuda (help)
   help: {
-    pageTitle: 'Página {current} de {total}',
-    previous: 'Anterior',
-    next: 'Próximo'
+    start: 'Início',
+    playback: 'Reprodução',
+    library: 'Biblioteca',
+    tools: 'Ferramentas',
+    system: 'Sistema',
+    commands: 'Comandos',
+    summary: {
+      start: 'Encontre uma música e comece a ouvir.',
+      playback: 'Controle a faixa atual e os efeitos de áudio.',
+      queue: 'Veja as próximas faixas e altere a ordem.',
+      library: 'Salve faixas e gerencie playlists.',
+      tools: 'Busque músicas e consulte informações do bot.',
+      system: 'Mude o idioma ou reinicie a reprodução.'
+    }
   },
-  // Comando letra (lyrics)
   lyrics: {
     title: 'Letra',
     error: 'Erro na Letra',
@@ -261,16 +142,13 @@ export default {
     serviceUnavailable: 'Serviço de letras indisponível',
     syncedLyrics: 'Letra Sincronizada',
     textLyrics: 'Letra em Texto',
-    artist: 'Artista',
     noActivePlayer: 'Nenhum reprodutor ativo encontrado'
   },
-  // Comando pularpara (jump)
   jump: {
     noSongsInQueue: 'Nenhuma música na fila',
     specifyPositionOrName:
       'Por favor, especifique um número de posição ou o nome da música'
   },
-  // Nomes dos filtros
   filters: {
     '8d': '8D',
     equalizer: 'Equalizador',
@@ -289,41 +167,29 @@ export default {
     clear: 'Limpar',
     invalidFilter: 'Filtro selecionado inválido.'
   },
-  // Comando buscar (search)
   search: {
     noVoiceChannel: '🎵 Entre em um canal de voz primeiro!',
-    alreadyConnected: '🎵 Eu já estou tocando música neste canal',
     noResults: '🔍 Nenhum resultado encontrado. Tente outra plataforma!',
     trackAdded: '✅ Adicionado à fila',
     searchError: '❌ Falha na busca. Por favor, tente novamente.',
     genericError: '❌ Ocorreu um erro. Por favor, tente novamente.',
     invalidQuery: '❌ Pesquisa muito curta ou com caracteres inválidos',
-    multiSearchStarted: '🔍 Buscando em múltiplas plataformas...',
     failedToJoinVoice: '❌ Falha ao entrar no canal de voz.'
   },
-  // Comando status
   status: {
-    title: 'Status do Bot',
-    systemUptime: 'Tempo de Atividade do Sistema',
-    systemCpuModel: 'Modelo da CPU do Sistema',
-    systemCpuLoad: 'Carga da CPU do Sistema',
-    lavalinkUptime: 'Tempo de Atividade do Lavalink',
-    lavalinkVersion: 'Versão do Lavalink',
-    systemMemory: 'Memória do Sistema',
-    systemMemBar: 'Barra de Memória do Sistema',
-    lavalinkMemory: 'Memória do Lavalink',
-    lavalinkMemBar: 'Barra de Memória do Lavalink',
-    lavalinkCpuLoad: 'Carga da CPU do Lavalink',
-    lavalinkPlayers: 'Reprodutores do Lavalink',
+    intro:
+      'Olá, sou o **{bot}**, um bot de música criado por {creator}. Este é o meu status atual:',
+    uptime: 'Tempo ativo',
+    players: 'Players',
+    playing: 'Tocando',
     lavalinkNodes: 'Nós do Lavalink',
     ping: 'Ping',
-    processMemory: 'Memória do Processo'
+    servers: 'Servidores',
+    users: 'Usuários'
   },
-  // Comando tts
   tts: {
     generated: 'Mensagem TTS gerada'
   },
-  // Comando karaoke
   karaoke: {
     error: 'Erro no Karaoke',
     sessionEnded: 'Sessão de karaoke encerrada',
@@ -332,40 +198,26 @@ export default {
       'Já existe uma sessão de karaoke ativa neste servidor. Aguarde ela terminar ou use o comando novamente para parar a sessão atual.',
     noLyricsAvailable:
       'Nenhuma letra sincronizada disponível. Tente uma música diferente.',
-    playing: 'Tocando',
-    paused: 'Pausado',
-    noLyrics: 'Nenhuma letra disponível'
+    stop: 'Parar',
+    final: 'Último verso',
+    changed: 'A faixa mudou',
+    finished: 'A faixa terminou',
+    stopped: 'Sessão encerrada por um usuário.'
   },
-  // Comando roulette
   roulette: {
     playingRandom: '🎲 Tocando música aleatória: **{title}** por **{author}**',
     error: 'Ocorreu um erro ao tocar música aleatória!'
   },
-  // Comando volume
   volume: {
     rangeError: 'Use um número entre `0 - 200`.'
   },
-  // Comando convite (invite)
   invite: {
-    title: 'Sem Paywalls. Sem Votação. Apenas Música.',
-    description: `Cansado de bots que bloqueiam recursos atrás de paywalls ou requisitos de voto? O Kenium é diferente:
-
-- **Grátis para Sempre**: Todos os recursos, todas as plataformas (YouTube, Spotify, SoundCloud, Vimeo) – sem taxas, sem anúncios.
-- **Música 24/7**: Áudio de alta qualidade, respostas rápidas, zero tempo de inatividade.
-- **Fácil de Usar**: Apenas digite /tocar – fila instantânea, sem configuração complicada.
-- **Código Aberto**: Código transparente, sempre disponível para revisão.
-- **Recursos Ilimitados**: Playlists, filtros, reforço de graves – tudo gratuito.
-- **Desenvolvido com Aqualink**: Gerenciador de lavalink rápido, estável e confiável.
-
-Sem caça-níqueis. Sem votação. Apenas aperte o play e divirta-se.
-
-**Quer mais?** Clique nos botões abaixo!
-Não quer mais? [\`Clique aqui para me convidar\`](https://discord.com/oauth2/authorize?client_id=1202232935311495209)`,
+    description:
+      'Cansado de bots que bloqueiam recursos atrás de paywalls ou requisitos de voto? O Kenium é diferente:\n\n- **Grátis para Sempre**: Todos os recursos, todas as plataformas (YouTube, Spotify, SoundCloud, Vimeo) – sem taxas, sem anúncios.\n- **Música 24/7**: Áudio de alta qualidade, respostas rápidas, zero tempo de inatividade.\n- **Fácil de Usar**: Apenas digite /tocar – fila instantânea, sem configuração complicada.\n- **Código Aberto**: Código transparente, sempre disponível para revisão.\n- **Recursos Ilimitados**: Playlists, filtros, reforço de graves – tudo gratuito.\n- **Desenvolvido com Aqualink**: Gerenciador de lavalink rápido, estável e confiável.\n\nSem caça-níqueis. Sem votação. Apenas aperte o play e divirta-se.\n\n**Quer mais?** Clique nos botões abaixo!\nNão quer mais? [`Clique aqui para me convidar`](https://discord.com/oauth2/authorize?client_id=1202232935311495209)',
     supportServer: 'Servidor de Suporte',
     github: 'GitHub',
     website: 'Site'
   },
-  // Comando fila (queue)
   queue: {
     title: 'Fila',
     page: 'Página {current} de {total}',
@@ -377,32 +229,34 @@ Não quer mais? [\`Clique aqui para me convidar\`](https://discord.com/oauth2/au
     tip: '*Dica: Você pode pesquisar ou usar URLs*',
     pause: 'Pausar',
     resume: 'Retomar',
-    shuffleOn: 'Embaralhar: Ativado',
-    shuffleOff: 'Embaralhar: Desativado',
     loopOn: 'Repetir: Ativado',
     loopOff: 'Repetir: Desativado',
     refresh: 'Atualizar',
     clear: 'Limpar',
     noActivePlayerFound: '❌ Nenhum reprodutor ativo encontrado',
-    errorDisplayingQueue: '❌ Ocorreu um erro ao exibir a fila'
+    errorDisplayingQueue: '❌ Ocorreu um erro ao exibir a fila',
+    omitted: 'Ignoradas: {count}.'
   },
-  // Mensagens de erro
   errors: {
     general: 'Ocorreu um erro',
     notFound: 'Não encontrado',
     noPermission: 'Você não tem permissão para usar este comando',
-    invalidLanguage: 'Idioma selecionado inválido',
     databaseError: 'Falha ao salvar as configurações',
     commandError: 'Ocorreu um erro ao executar o comando',
-    unsupportedContentType: 'Tipo de conteúdo não suportado.'
+    unsupportedContentType: 'Tipo de conteúdo não suportado.',
+    cooldown: 'Tente novamente {time}.',
+    failed: 'Falha na reprodução',
+    owner: 'Só o dono da playlist pode usar este controle.',
+    sameVoice: 'Entre no mesmo canal de voz que o bot.',
+    limit: 'O limite da fila é de 1.000 faixas.',
+    cancelled: 'Carregamento cancelado.',
+    serverOnly: 'Use em um servidor.',
+    previous: 'Não há faixa anterior'
   },
-  // Mensagens de sucesso
   success: {
     languageSet: 'Idioma alterado com sucesso para **{lang}**!',
-    settingsSaved: 'Configurações salvas com sucesso',
-    settingAlradySet: 'Esta configuração ja foi definida'
+    settingAlreadySet: 'Já respondo em **{lang}** neste servidor.'
   },
-  // Sistema de playlists
   playlist: {
     create: {
       invalidName: 'Nome Inválido',
@@ -420,25 +274,15 @@ Não quer mais? [\`Clique aqui para me convidar\`](https://discord.com/oauth2/au
       viewPlaylist: 'Ver Playlist'
     },
     add: {
-      notFound: 'Playlist Não Encontrada',
-      notFoundDesc: 'Nenhuma playlist chamada "{name}" existe!',
-      full: 'Playlist Cheia',
-      fullDesc: 'Esta playlist atingiu o limite de {max} músicas!',
       nothingAdded: 'Nada Adicionado',
       nothingAddedDesc:
         'Nenhuma música nova foi adicionada. Elas podem já existir na playlist ou nenhuma correspondência foi encontrada.',
       tracksAdded: 'Músicas Adicionadas',
       trackAdded: 'Música Adicionada',
-      tracks: 'Músicas',
       track: 'Música',
-      artist: 'Artista',
-      source: 'Fonte',
       added: 'Adicionadas',
       total: 'Total',
-      duration: 'Duração',
-      addMore: 'Adicionar Mais',
       playNow: 'Tocar Agora',
-      viewAll: 'Ver Todas',
       addFailed: 'Falha ao Adicionar',
       addFailedDesc: 'Não foi possível adicionar músicas: {error}'
     },
@@ -448,35 +292,23 @@ Não quer mais? [\`Clique aqui para me convidar\`](https://discord.com/oauth2/au
       gettingStarted: 'Primeiros Passos',
       gettingStartedDesc:
         'Use `/playlist create` para criar sua primeira playlist!',
-      createPlaylist: 'Criar Playlist',
       yourPlaylists: 'Suas Playlists',
-      yourPlaylistsDesc: 'Você tem **{count}** playlist{plural}',
       choosePlaylist: 'Escolha uma playlist para ver...',
-      notFound: 'Playlist Não Encontrada',
-      notFoundDesc: 'Nenhuma playlist chamada "{name}" existe!',
       playlistTitle: 'Playlist: {name}',
       empty: 'Esta playlist está vazia',
       description: 'Descrição',
       noDescription: 'Sem descrição',
       info: 'Informações',
-      tracks: 'Músicas',
       plays: 'Reproduções',
       tracksPage: 'Músicas (Página {current}/{total})',
       play: 'Tocar',
-      shuffle: 'Embaralhar',
-      manage: 'Gerenciar',
-      previous: 'Anterior',
-      next: 'Próximo'
+      shuffle: 'Embaralhar'
     },
     delete: {
-      notFound: 'Playlist Não Encontrada',
-      notFoundDesc: 'Nenhuma playlist chamada "{name}" existe!',
       deleted: 'Playlist Deletada',
       deletedDesc: 'Playlist "{name}" deletada com sucesso'
     },
     play: {
-      notFound: 'Playlist Não Encontrada',
-      notFoundDesc: 'Nenhuma playlist chamada "{name}" existe!',
       empty: 'Playlist Vazia',
       emptyDesc: 'Esta playlist não tem músicas para tocar!',
       noVoiceChannel: 'Sem Canal de Voz',
@@ -486,8 +318,6 @@ Não quer mais? [\`Clique aqui para me convidar\`](https://discord.com/oauth2/au
       shuffling: 'Embaralhando Playlist',
       playing: 'Tocando Playlist',
       playlist: 'Playlist',
-      loaded: 'Carregadas',
-      duration: 'Duração',
       channel: 'Canal',
       mode: 'Modo',
       shuffled: 'Embaralhada',
@@ -497,14 +327,10 @@ Não quer mais? [\`Clique aqui para me convidar\`](https://discord.com/oauth2/au
         'Não foi possível tocar a playlist. Tente novamente mais tarde.'
     },
     remove: {
-      notFound: 'Playlist Não Encontrada',
-      notFoundDesc: 'Nenhuma playlist chamada "{name}" existe!',
       invalidIndex: 'Índice Inválido',
       invalidIndexDesc: 'O índice da música deve estar entre 1 e {max}',
       removed: 'Música Removida',
       removedTrack: 'Removida',
-      artist: 'Artista',
-      source: 'Fonte',
       remaining: 'Restantes'
     },
     import: {
@@ -512,20 +338,21 @@ Não quer mais? [\`Clique aqui para me convidar\`](https://discord.com/oauth2/au
       invalidFileDesc:
         'O arquivo deve conter uma playlist válida com nome e array de músicas.',
       nameConflict: 'Conflito de Nome',
-      nameConflictDesc: 'Uma playlist chamada "{name}" já existe!',
       imported: 'Playlist Importada',
       system: 'Sistema de Playlist',
       importFailed: 'Falha na Importação',
       importFailedDesc: 'Não foi possível importar a playlist: {error}',
-      name: 'Nome',
-      tracks: 'Músicas',
-      duration: 'Duração'
-    }
+      oversizedTrack: 'Faixa {number}: os metadados excedem {bytes} bytes.'
+    },
+    more: 'Mais faixas serão carregadas durante a reprodução.',
+    modified: 'Modificada',
+    notFound: 'Playlist Não Encontrada',
+    notFoundDesc: 'Nenhuma playlist chamada "{name}" existe!',
+    tracks: 'Músicas',
+    artist: 'Artista',
+    source: 'Fonte'
   },
-  // Palavras comuns
   common: {
-    enabled: 'ativado',
-    disabled: 'desativado',
     unknown: 'Desconhecido',
     loading: 'Carregando...',
     page: 'Página',
@@ -533,5 +360,29 @@ Não quer mais? [\`Clique aqui para me convidar\`](https://discord.com/oauth2/au
     close: 'Fechar',
     previous: 'Anterior',
     next: 'Próximo'
+  },
+  playlistCommands: {
+    add: 'Adicionar faixas à playlist',
+    create: 'Criar playlist',
+    delete: 'Excluir playlist',
+    export: 'Exportar playlist',
+    import: 'Importar playlist de um arquivo',
+    play: 'Tocar playlist',
+    remove: 'Remover faixa da playlist',
+    view: 'Ver suas playlists ou uma playlist específica'
+  },
+  options: {
+    language: 'Escolha o idioma das respostas do bot neste servidor.',
+    query: 'Título ou URL da música',
+    platform: 'Plataforma de busca',
+    song: 'Título da música',
+    filter: 'Filtro de áudio',
+    file: 'Arquivo',
+    seconds: 'Posição em segundos',
+    text: 'Texto para ler em voz alta',
+    playlist: 'Nome da playlist',
+    tracks: 'Faixas ou URLs separadas por vírgulas ou linhas',
+    number: 'Número da faixa',
+    volume: 'Volume (0–200)'
   }
 } satisfies typeof English

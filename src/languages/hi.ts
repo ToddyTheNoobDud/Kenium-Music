@@ -1,161 +1,51 @@
 import type English from './en.ts'
 
 export default {
-  hello: 'नमस्ते',
   ping: {
     description:
       '**गेटवे**: {wsPing}ms\n**शार्ड**: {shardPing}ms\n**प्लेयर**: {playerPing}ms',
     descriptionNoPlayer: '**गेटवे**: {wsPing}ms\n**शार्ड**: {shardPing}ms',
     title: 'पिंग जानकारी'
   },
-  language: {
-    set: 'भाषा {lang} पर सेट की गई',
-    name: 'भाषा',
-    description: 'बॉट की भाषा सेट करें'
-  },
   commands: {
-    ping: {
-      name: 'पिंग',
-      description: 'डिस्कॉर्ड के साथ पिंग दिखाएं'
-    },
-    language: {
-      name: 'भाषा',
-      description: 'बॉट की भाषा सेट करें'
-    },
-    play: {
-      name: 'बजाएं',
-      description: 'खोज या URL द्वारा गाना बजाएं।'
-    },
-    'play-file': {
-      name: 'फाइल-बजाएं',
-      description: 'अपने कंप्यूटर से फाइल बजाएं।'
-    },
-    pause: {
-      name: 'रोकें',
-      description: 'संगीत रोकें'
-    },
-    resume: {
-      name: 'जारी-रखें',
-      description: 'संगीत जारी रखें'
-    },
-    stop: {
-      name: 'बंद-करें',
-      description: 'संगीत बंद करें'
-    },
-    skip: {
-      name: 'छोड़ें',
-      description: 'वर्तमान गाना छोड़ें'
-    },
-    previous: {
-      name: 'पिछला',
-      description: 'पिछला गाना बजाएं'
-    },
-    queue: {
-      name: 'कतार',
-      description: 'कंट्रोल के साथ संगीत कतार दिखाएं'
-    },
-    nowplaying: {
-      name: 'अभी-बज-रहा',
-      description: 'वर्तमान में बजने वाला गाना दिखाएं'
-    },
-    volume: {
-      name: 'आवाज़',
-      description: 'आवाज़ सेट करें'
-    },
-    clear: {
-      name: 'साफ-करें',
-      description: 'संगीत कतार साफ करें'
-    },
-    shuffle: {
-      name: 'फेंटें',
-      description: 'कतार को फेंटें'
-    },
-    loop: {
-      name: 'लूप',
-      description: 'लूप मोड सेट करें'
-    },
-    autoplay: {
-      name: 'ऑटोप्ले',
-      description: 'ऑटोप्ले टॉगल करें'
-    },
-    filters: {
-      name: 'फिल्टर',
-      description: 'ऑडियो फिल्टर लागू करें'
-    },
-    jump: {
-      name: 'जाएं',
-      description: 'कतार में विशिष्ट स्थान पर जाएं'
-    },
-    remove: {
-      name: 'हटाएं',
-      description: 'कतार से गाना हटाएं'
-    },
-    grab: {
-      name: 'लें',
-      description: 'वर्तमान गाना लें और DM में भेजें'
-    },
-    lyrics: {
-      name: 'बोल',
-      description: 'वर्तमान गाने के बोल प्राप्त करें'
-    },
-    export: {
-      name: 'निर्यात',
-      description: 'कतार निर्यात करें'
-    },
-    import: {
-      name: 'आयात',
-      description: 'फाइल से कतार आयात करें'
-    },
-    destroy: {
-      name: 'नष्ट-करें',
-      description: 'संगीत प्लेयर नष्ट करें'
-    },
-    '247': {
-      name: '247',
-      description: '24/7 मोड टॉगल करें'
-    },
-    changelog: {
-      name: 'परिवर्तन-लॉग',
-      description: 'बॉट परिवर्तन लॉग दिखाएं'
-    },
-    help: {
-      name: 'सहायता',
-      description: 'उपलब्ध कमांड दिखाएं'
-    },
-    invite: {
-      name: 'आमंत्रित-करें',
-      description: 'बॉट आमंत्रण लिंक प्राप्त करें'
-    },
-    search: {
-      name: 'खोजें',
-      description: 'संगीत प्लेटफॉर्म पर गाना खोजें'
-    },
-    seek: {
-      name: 'स्थिति',
-      description: 'गाने में विशिष्ट स्थिति पर जाएं'
-    },
-    restart: {
-      name: 'पुनः-आरंभ',
-      description: 'संगीत पुनः आरंभ करें'
-    },
-    status: {
-      name: 'स्थिति',
-      description: 'बॉट स्थिति दिखाएं'
-    },
-    tts: {
-      name: 'टीटीएस',
-      description: 'TTS संदेश जेनरेट करें और भेजें'
-    },
-    karaoke: {
-      name: 'कराओके',
-      description: 'सिंक किए गए बोल के साथ कराओके सत्र शुरू करें'
-    },
-    roulette: {
-      name: 'रूले',
-      description: 'कतार से एक यादृच्छिक ट्रैक चलाएं'
-    }
+    '247': '24/7 मोड टॉगल करें',
+    ping: 'डिस्कॉर्ड के साथ पिंग दिखाएं',
+    language: 'बॉट की भाषा सेट करें',
+    play: 'खोज या URL द्वारा गाना बजाएं।',
+    'play-file': 'अपने कंप्यूटर से फाइल बजाएं।',
+    pause: 'संगीत रोकें',
+    resume: 'संगीत जारी रखें',
+    stop: 'संगीत बंद करें',
+    skip: 'वर्तमान गाना छोड़ें',
+    previous: 'पिछला गाना बजाएं',
+    queue: 'कंट्रोल के साथ संगीत कतार दिखाएं',
+    nowplaying: 'वर्तमान में बजने वाला गाना दिखाएं',
+    volume: 'आवाज़ सेट करें',
+    clear: 'संगीत कतार साफ करें',
+    shuffle: 'कतार को फेंटें',
+    loop: 'लूप मोड सेट करें',
+    autoplay: 'ऑटोप्ले टॉगल करें',
+    filters: 'ऑडियो फिल्टर लागू करें',
+    jump: 'कतार में विशिष्ट स्थान पर जाएं',
+    remove: 'कतार से गाना हटाएं',
+    grab: 'वर्तमान गाना लें और DM में भेजें',
+    lyrics: 'वर्तमान गाने के बोल प्राप्त करें',
+    export: 'कतार निर्यात करें',
+    import: 'फाइल से कतार आयात करें',
+    destroy: 'संगीत प्लेयर नष्ट करें',
+    changelog: 'बॉट परिवर्तन लॉग दिखाएं',
+    help: 'उपलब्ध कमांड दिखाएं',
+    invite: 'बॉट आमंत्रण लिंक प्राप्त करें',
+    search: 'संगीत प्लेटफॉर्म पर गाना खोजें',
+    seek: 'गाने में विशिष्ट स्थिति पर जाएं',
+    restart: 'संगीत पुनः आरंभ करें',
+    status: 'बॉट स्थिति दिखाएं',
+    tts: 'TTS संदेश जेनरेट करें और भेजें',
+    karaoke: 'सिंक किए गए बोल के साथ कराओके सत्र शुरू करें',
+    roulette: 'कतार से एक यादृच्छिक ट्रैक चलाएं',
+    sources: 'संगीत स्रोत देखें',
+    playlists: 'प्लेलिस्ट प्रबंधित करें'
   },
-  // संगीत प्लेयर संदेश
   player: {
     ends: 'समाप्ति:',
     noVoiceChannel: 'इस कमांड का उपयोग करने के लिए आपको वॉयस चैनल में होना चाहिए।',
@@ -179,7 +69,6 @@ export default {
     alreadyAtPosition: 'पहले से ही स्थिति 1 पर है।',
     alreadyPlaying: '"{title}" पहले से ही बज रहा है।',
     volumeSet: 'आवाज़ {volume}% पर सेट की गई।',
-    invalidVolume: 'आवाज़ 0 और 100 के बीच होनी चाहिए।',
     autoplayEnabled: 'ऑटोप्ले **सक्रिय** कर दिया गया।',
     autoplayDisabled: 'ऑटोप्ले **निष्क्रिय** कर दिया गया।',
     loopEnabled: 'लूप **सक्रिय** कर दिया गया।',
@@ -191,36 +80,27 @@ export default {
     requestedBy: 'द्वारा मांगा गया',
     duration: 'अवधि',
     author: 'लेखक',
-    position: 'स्थिति',
-    volume: 'आवाज़',
     loop: 'लूप',
-    autoplay: 'ऑटोप्ले',
     queueSize: 'कतार का आकार',
-    enabled: 'सक्रिय',
-    disabled: 'निष्क्रिय',
     none: 'कोई नहीं',
     track: 'ट्रैक',
-    queue: 'कतार',
     restarted: 'संगीत पुनः आरंभ किया',
     shuffled: 'कतार को फेंटा',
     skipped: 'गाना छोड़ा',
     previousPlayed: 'पिछला गाना बजाया',
     previousAdded: 'पिछला गाना जोड़ा',
-    volumeChanged: 'आवाज़ बदली',
     removedSong: 'गाना हटाया',
     seeked: 'गाने में स्थिति बदली',
     fileAdded: 'कतार में जोड़ा',
-    noTrackFound: 'कोई ट्रैक नहीं मिला'
+    noTrackFound: 'कोई ट्रैक नहीं मिला',
+    autoplay: 'ऑटोप्ले'
   },
-  // 24/7 मोड
   mode247: {
     title: '24/7 मोड',
     enabled: '24/7 मोड सक्रिय कर दिया गया',
     disabled: '24/7 मोड निष्क्रिय कर दिया गया'
   },
-  // निर्यात/आयात
   export: {
-    emptyQueue: 'कतार खाली है',
     success: 'आयात के लिए URL के साथ कतार निर्यात की गई'
   },
   import: {
@@ -232,25 +112,26 @@ export default {
     failedToImport: 'आयात करने में विफल: **{count}** ट्रैक',
     totalQueueSize: 'कुल कतार का आकार: **{count}** ट्रैक'
   },
-  // लें कमांड (grab)
   grab: {
-    title: 'अभी बज रहा: **{title}**',
-    listenHere: '[यहाँ सुनें]({uri})',
-    duration: 'अवधि',
-    author: 'लेखक',
-    server: 'सर्वर',
-    footer: 'आपके वर्तमान सत्र से लिया गया',
     sentToDm: 'मैंने आपको DM में ट्रैक विवरण भेजा है।',
-    dmError: 'मैं आपको DM नहीं भेज सका। कृपया अपनी गोपनीयता सेटिंग्स जांचें।',
-    noSongPlaying: 'वर्तमान में कोई गाना नहीं बज रहा।'
+    dmError: 'मैं आपको DM नहीं भेज सका। कृपया अपनी गोपनीयता सेटिंग्स जांचें।'
   },
-  // सहायता कमांड (help)
   help: {
-    pageTitle: 'पेज {current} में से {total}',
-    previous: 'पिछला',
-    next: 'अगला'
+    start: 'शुरू',
+    playback: 'प्लेबैक',
+    library: 'लाइब्रेरी',
+    tools: 'उपकरण',
+    system: 'सिस्टम',
+    commands: 'कमांड',
+    summary: {
+      start: 'गाना खोजें और सुनें।',
+      playback: 'मौजूदा गाना और ऑडियो प्रभाव नियंत्रित करें।',
+      queue: 'अगले गाने देखें और क्रम बदलें।',
+      library: 'गाने सहेजें और प्लेलिस्ट प्रबंधित करें।',
+      tools: 'संगीत खोजें और बॉट की जानकारी देखें।',
+      system: 'भाषा बदलें या प्लेबैक फिर शुरू करें।'
+    }
   },
-  // बोल कमांड (lyrics)
   lyrics: {
     title: 'बोल',
     error: 'बोल त्रुटि',
@@ -258,15 +139,12 @@ export default {
     serviceUnavailable: 'बोल सेवा उपलब्ध नहीं',
     syncedLyrics: 'सिंक किए गए बोल',
     textLyrics: 'टेक्स्ट बोल',
-    artist: 'कलाकार',
     noActivePlayer: 'कोई सक्रिय प्लेयर नहीं मिला'
   },
-  // जाएं कमांड (jump)
   jump: {
     noSongsInQueue: 'कतार में कोई गाना नहीं',
     specifyPositionOrName: 'कृपया या तो स्थिति संख्या या गाने का नाम निर्दिष्ट करें'
   },
-  // फिल्टर नाम
   filters: {
     '8d': '8D',
     equalizer: 'इक्वलाइज़र',
@@ -285,41 +163,29 @@ export default {
     clear: 'साफ करें',
     invalidFilter: 'अमान्य फिल्टर चुना गया।'
   },
-  // खोजें कमांड (search)
   search: {
     noVoiceChannel: '🎵 पहले वॉयस चैनल में शामिल हों!',
-    alreadyConnected: '🎵 मैं पहले से ही इस चैनल में संगीत बजा रहा हूँ',
     noResults: '🔍 कोई परिणाम नहीं मिला। दूसरे प्लेटफॉर्म की कोशिश करें!',
     trackAdded: '✅ कतार में जोड़ा',
     searchError: '❌ खोज विफल। कृपया पुनः प्रयास करें।',
     genericError: '❌ एक त्रुटि हुई। कृपया पुनः प्रयास करें।',
     invalidQuery: '❌ प्रश्न बहुत छोटा या अमान्य अक्षर',
-    multiSearchStarted: '🔍 कई प्लेटफॉर्म पर खोज रहे हैं...',
     failedToJoinVoice: '❌ वॉयस चैनल में शामिल होने में विफल।'
   },
-  // स्थिति कमांड
   status: {
-    title: 'बॉट स्थिति',
-    systemUptime: 'सिस्टम अपटाइम',
-    systemCpuModel: 'सिस्टम CPU मॉडल',
-    systemCpuLoad: 'सिस्टम CPU लोड',
-    lavalinkUptime: 'Lavalink अपटाइम',
-    lavalinkVersion: 'Lavalink संस्करण',
-    systemMemory: 'सिस्टम मेमोरी',
-    systemMemBar: 'सिस्टम मेम बार',
-    lavalinkMemory: 'Lavalink मेमोरी',
-    lavalinkMemBar: 'Lavalink मेम बार',
-    lavalinkCpuLoad: 'Lavalink CPU लोड',
-    lavalinkPlayers: 'Lavalink प्लेयर',
+    intro:
+      'नमस्ते, मैं **{bot}** हूँ। मुझे {creator} ने संगीत चलाने के लिए बनाया है। मेरी मौजूदा स्थिति:',
+    uptime: 'अपटाइम',
+    players: 'प्लेयर',
+    playing: 'सक्रिय',
     lavalinkNodes: 'Lavalink नोड्स',
     ping: 'पिंग',
-    processMemory: 'प्रोसेस मेमोरी'
+    servers: 'सर्वर',
+    users: 'उपयोगकर्ता'
   },
-  // TTS कमांड
   tts: {
     generated: 'TTS संदेश जेनरेट किया'
   },
-  // karaoke कमांड
   karaoke: {
     error: 'कराओके त्रुटि',
     sessionEnded: 'कराओके सत्र समाप्त हुआ',
@@ -327,40 +193,26 @@ export default {
     sessionAlreadyActive:
       'इस सर्वर पर पहले से ही एक सक्रिय कराओके सत्र है। इसे समाप्त होने तक प्रतीक्षा करें या वर्तमान सत्र को रोकने के लिए कमांड को फिर से उपयोग करें।',
     noLyricsAvailable: 'कोई सिंक किए गए बोल उपलब्ध नहीं हैं। एक अलग गाना आज़माएं।',
-    playing: 'बजा रहा है',
-    paused: 'रोक दिया गया',
-    noLyrics: 'कोई बोल उपलब्ध नहीं हैं'
+    stop: 'रोकें',
+    final: 'अंतिम पंक्ति',
+    changed: 'गाना बदल गया',
+    finished: 'गाना समाप्त हुआ',
+    stopped: 'उपयोगकर्ता ने सत्र रोका।'
   },
-  // roulette कमांड
   roulette: {
     playingRandom: '🎲 यादृच्छिक ट्रैक बजा रहा है: **{title}** - **{author}**',
     error: 'यादृच्छिक ट्रैक बजाते समय एक त्रुटि हुई!'
   },
-  // आवाज़ कमांड
   volume: {
     rangeError: '`0 - 200` के बीच संख्या का उपयोग करें।'
   },
-  // आमंत्रित करें कमांड (invite)
   invite: {
-    title: 'कोई Paywall नहीं। कोई वोटिंग नहीं। सिर्फ संगीत।',
-    description: `उन बॉट्स से थक गए हैं जो paywall या वोट आवश्यकताओं के पीछे सुविधाएं छुपाते हैं? Kenium अलग है:
-
-- **हमेशा के लिए मुफ्त**: सभी सुविधाएं, सभी प्लेटफॉर्म (YouTube, Spotify, SoundCloud, Vimeo) — कोई फीस नहीं, कोई विज्ञापन नहीं।
-- **24/7 संगीत**: उच्च गुणवत्ता वाला ऑडियो, तेज़ प्रतिक्रिया, शून्य डाउनटाइम।
-- **उपयोग में आसान**: बस /बजाएं टाइप करें — तुरंत कतार, कोई जटिल सेटअप नहीं।
-- **ओपन सोर्स**: पारदर्शी कोड, हमेशा समीक्षा के लिए उपलब्ध।
-- **असीमित सुविधाएं**: प्लेलिस्ट, फिल्टर, बास बूस्ट — सब मुफ्त।
-- **Aqualink द्वारा संचालित**: तेज़, स्थिर और विश्वसनीय lavalink हैंडलर
-
-कोई धन लूट नहीं। कोई वोटिंग नहीं। बस प्ले दबाएं और आनंद लें।
-
-**और चाहिए?** नीचे बटन पर क्लिक करें!
-और नहीं चाहिए? [\`मुझे आमंत्रित करने के लिए यहाँ क्लिक करें\`](https://discord.com/oauth2/authorize?client_id=1202232935311495209)`,
+    description:
+      'उन बॉट्स से थक गए हैं जो paywall या वोट आवश्यकताओं के पीछे सुविधाएं छुपाते हैं? Kenium अलग है:\n\n- **हमेशा के लिए मुफ्त**: सभी सुविधाएं, सभी प्लेटफॉर्म (YouTube, Spotify, SoundCloud, Vimeo) — कोई फीस नहीं, कोई विज्ञापन नहीं।\n- **24/7 संगीत**: उच्च गुणवत्ता वाला ऑडियो, तेज़ प्रतिक्रिया, शून्य डाउनटाइम।\n- **उपयोग में आसान**: बस /बजाएं टाइप करें — तुरंत कतार, कोई जटिल सेटअप नहीं।\n- **ओपन सोर्स**: पारदर्शी कोड, हमेशा समीक्षा के लिए उपलब्ध।\n- **असीमित सुविधाएं**: प्लेलिस्ट, फिल्टर, बास बूस्ट — सब मुफ्त।\n- **Aqualink द्वारा संचालित**: तेज़, स्थिर और विश्वसनीय lavalink हैंडलर\n\nकोई धन लूट नहीं। कोई वोटिंग नहीं। बस प्ले दबाएं और आनंद लें।\n\n**और चाहिए?** नीचे बटन पर क्लिक करें!\nऔर नहीं चाहिए? [`मुझे आमंत्रित करने के लिए यहाँ क्लिक करें`](https://discord.com/oauth2/authorize?client_id=1202232935311495209)',
     supportServer: 'सपोर्ट सर्वर',
     github: 'GitHub',
     website: 'वेबसाइट'
   },
-  // कतार कमांड (queue)
   queue: {
     title: 'कतार',
     page: 'पेज {current} में से {total}',
@@ -372,32 +224,34 @@ export default {
     tip: '*टिप: आप खोज सकते हैं या URL का उपयोग कर सकते हैं*',
     pause: 'रोकें',
     resume: 'जारी रखें',
-    shuffleOn: 'फेंटना: चालू',
-    shuffleOff: 'फेंटना: बंद',
     loopOn: 'लूप: चालू',
     loopOff: 'लूप: बंद',
     refresh: 'रीफ्रेश',
     clear: 'साफ करें',
     noActivePlayerFound: '❌ कोई सक्रिय प्लेयर नहीं मिला',
-    errorDisplayingQueue: '❌ कतार दिखाने में त्रुटि हुई'
+    errorDisplayingQueue: '❌ कतार दिखाने में त्रुटि हुई',
+    omitted: 'छोड़े गए: {count}।'
   },
-  // त्रुटि संदेश
   errors: {
     general: 'एक त्रुटि हुई',
     notFound: 'नहीं मिला',
     noPermission: 'आपको इस कमांड का उपयोग करने की अनुमति नहीं है',
-    invalidLanguage: 'अमान्य भाषा चुनी गई',
     databaseError: 'सेटिंग्स सेव करने में विफल',
     commandError: 'कमांड निष्पादित करते समय त्रुटि हुई',
-    unsupportedContentType: 'असमर्थित सामग्री प्रकार।'
+    unsupportedContentType: 'असमर्थित सामग्री प्रकार।',
+    cooldown: '{time} फिर कोशिश करें।',
+    failed: 'प्लेबैक विफल',
+    owner: 'केवल प्लेलिस्ट का मालिक यह बटन इस्तेमाल कर सकता है।',
+    sameVoice: 'बॉट के वॉइस चैनल में शामिल हों।',
+    limit: 'कतार की सीमा 1,000 गाने है।',
+    cancelled: 'लोड करना रद्द हुआ।',
+    serverOnly: 'इसे सर्वर में इस्तेमाल करें।',
+    previous: 'पिछला गाना नहीं है'
   },
-  // सफलता संदेश
   success: {
     languageSet: 'भाषा सफलतापूर्वक **{lang}** में बदली गई!',
-    settingsSaved: 'सेटिंग्स सफलतापूर्वक सेव की गईं',
-    settingAlradySet: 'यह सेटिंग पहले से ही सेट की गई है'
+    settingAlreadySet: 'इस सर्वर पर मेरे जवाबों की भाषा पहले से **{lang}** है।'
   },
-  // प्लेलिस्ट सिस्टम
   playlist: {
     create: {
       invalidName: 'अमान्य नाम',
@@ -414,25 +268,15 @@ export default {
       viewPlaylist: 'प्लेलिस्ट देखें'
     },
     add: {
-      notFound: 'प्लेलिस्ट नहीं मिली',
-      notFoundDesc: '"{name}" नाम की कोई प्लेलिस्ट मौजूद नहीं है!',
-      full: 'प्लेलिस्ट भरी हुई',
-      fullDesc: 'इस प्लेलिस्ट ने {max}-ट्रैक की सीमा पहुंचा ली है!',
       nothingAdded: 'कुछ भी नहीं जोड़ा गया',
       nothingAddedDesc:
         'कोई नए ट्रैक नहीं जोड़े गए। वे पहले से ही प्लेलिस्ट में मौजूद हो सकते हैं या कोई मैच नहीं मिला।',
       tracksAdded: 'ट्रैक जोड़े गए',
       trackAdded: 'ट्रैक जोड़ा गया',
-      tracks: 'ट्रैक',
       track: 'ट्रैक',
-      artist: 'कलाकार',
-      source: 'स्रोत',
       added: 'जोड़ा गया',
       total: 'कुल',
-      duration: 'अवधि',
-      addMore: 'और जोड़ें',
       playNow: 'अभी बजाएं',
-      viewAll: 'सभी देखें',
       addFailed: 'जोड़ना विफल',
       addFailedDesc: 'ट्रैक नहीं जोड़ सके: {error}'
     },
@@ -442,35 +286,23 @@ export default {
       gettingStarted: 'शुरुआत',
       gettingStartedDesc:
         'अपनी पहली प्लेलिस्ट बनाने के लिए `/playlist create` का उपयोग करें!',
-      createPlaylist: 'प्लेलिस्ट बनाएं',
       yourPlaylists: 'आपकी प्लेलिस्ट',
-      yourPlaylistsDesc: 'आपके पास **{count}** प्लेलिस्ट{plural} है',
       choosePlaylist: 'देखने के लिए प्लेलिस्ट चुनें...',
-      notFound: 'प्लेलिस्ट नहीं मिली',
-      notFoundDesc: '"{name}" नाम की कोई प्लेलिस्ट मौजूद नहीं है!',
       playlistTitle: 'प्लेलिस्ट: {name}',
       empty: 'यह प्लेलिस्ट खाली है',
       description: 'विवरण',
       noDescription: 'कोई विवरण नहीं',
       info: 'जानकारी',
-      tracks: 'ट्रैक',
       plays: 'प्ले',
       tracksPage: 'ट्रैक (पेज {current}/{total})',
       play: 'बजाएं',
-      shuffle: 'फेंटें',
-      manage: 'प्रबंधन',
-      previous: 'पिछला',
-      next: 'अगला'
+      shuffle: 'फेंटें'
     },
     delete: {
-      notFound: 'प्लेलिस्ट नहीं मिली',
-      notFoundDesc: '"{name}" नाम की कोई प्लेलिस्ट मौजूद नहीं है!',
       deleted: 'प्लेलिस्ट हटाई गई',
       deletedDesc: 'प्लेलिस्ट "{name}" सफलतापूर्वक हटाई गई'
     },
     play: {
-      notFound: 'प्लेलिस्ट नहीं मिली',
-      notFoundDesc: '"{name}" नाम की कोई प्लेलिस्ट मौजूद नहीं है!',
       empty: 'खाली प्लेलिस्ट',
       emptyDesc: 'इस प्लेलिस्ट में बजाने के लिए कोई ट्रैक नहीं है!',
       noVoiceChannel: 'कोई वॉयस चैनल नहीं',
@@ -480,8 +312,6 @@ export default {
       shuffling: 'प्लेलिस्ट फेंट रहे हैं',
       playing: 'प्लेलिस्ट बजा रहे हैं',
       playlist: 'प्लेलिस्ट',
-      loaded: 'लोड किया गया',
-      duration: 'अवधि',
       channel: 'चैनल',
       mode: 'मोड',
       shuffled: 'फेंटा गया',
@@ -490,34 +320,31 @@ export default {
       playFailedDesc: 'प्लेलिस्ट नहीं बजा सके। कृपया बाद में पुनः प्रयास करें।'
     },
     remove: {
-      notFound: 'प्लेलिस्ट नहीं मिली',
-      notFoundDesc: '"{name}" नाम की कोई प्लेलिस्ट मौजूद नहीं है!',
       invalidIndex: 'अमान्य इंडेक्स',
       invalidIndexDesc: 'ट्रैक इंडेक्स 1 और {max} के बीच होना चाहिए',
       removed: 'ट्रैक हटाया गया',
       removedTrack: 'हटाया गया',
-      artist: 'कलाकार',
-      source: 'स्रोत',
       remaining: 'शेष'
     },
     import: {
       invalidFile: 'अमान्य फाइल',
       invalidFileDesc: 'फाइल में नाम और ट्रैक सरणी के साथ मान्य प्लेलिस्ट होनी चाहिए।',
       nameConflict: 'नाम संघर्ष',
-      nameConflictDesc: '"{name}" नाम की प्लेलिस्ट पहले से मौजूद है!',
       imported: 'प्लेलिस्ट आयात की गई',
       system: 'प्लेलिस्ट सिस्टम',
       importFailed: 'आयात विफल',
       importFailedDesc: 'प्लेलिस्ट आयात नहीं कर सके: {error}',
-      name: 'नाम',
-      tracks: 'ट्रैक',
-      duration: 'अवधि'
-    }
+      oversizedTrack: 'गाना {number}: मेटाडेटा {bytes} बाइट से अधिक है।'
+    },
+    more: 'बाकी गाने प्लेबैक के दौरान लोड होंगे।',
+    modified: 'बदलाव',
+    notFound: 'प्लेलिस्ट नहीं मिली',
+    notFoundDesc: '"{name}" नाम की कोई प्लेलिस्ट मौजूद नहीं है!',
+    tracks: 'ट्रैक',
+    artist: 'कलाकार',
+    source: 'स्रोत'
   },
-  // सामान्य शब्द
   common: {
-    enabled: 'सक्रिय',
-    disabled: 'निष्क्रिय',
     unknown: 'अज्ञात',
     loading: 'लोड हो रहा...',
     page: 'पेज',
@@ -525,5 +352,29 @@ export default {
     close: 'बंद करें',
     previous: 'पिछला',
     next: 'अगला'
+  },
+  playlistCommands: {
+    add: 'प्लेलिस्ट में गाने जोड़ें',
+    create: 'प्लेलिस्ट बनाएं',
+    delete: 'प्लेलिस्ट मिटाएं',
+    export: 'प्लेलिस्ट निर्यात करें',
+    import: 'फ़ाइल से प्लेलिस्ट आयात करें',
+    play: 'प्लेलिस्ट चलाएं',
+    remove: 'प्लेलिस्ट से गाना हटाएं',
+    view: 'अपनी सभी या कोई एक प्लेलिस्ट देखें'
+  },
+  options: {
+    language: 'इस सर्वर पर बॉट के जवाबों की भाषा चुनें।',
+    query: 'गाने का नाम या URL',
+    platform: 'खोज प्लेटफ़ॉर्म',
+    song: 'गाने का नाम',
+    filter: 'ऑडियो फ़िल्टर',
+    file: 'फ़ाइल',
+    seconds: 'सेकंड में स्थिति',
+    text: 'बोलने के लिए पाठ',
+    playlist: 'प्लेलिस्ट का नाम',
+    tracks: 'नाम या URL को अल्पविराम या नई पंक्ति से अलग करें',
+    number: 'गाने का क्रमांक',
+    volume: 'आवाज़ (0–200)'
   }
 } satisfies typeof English

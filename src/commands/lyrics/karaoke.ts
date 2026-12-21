@@ -5,11 +5,13 @@ import {
   type CommandContext,
   type Container,
   Declare,
+  LocalesT,
   type Message,
   MessageFlags,
   Middlewares,
   type WebhookMessage
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import {
   cleanLyricText,
   endedContainer,
@@ -33,6 +35,7 @@ const AUTO_DELETE_MS = 10000
 const POSITION_CHECK_MS = 250
 
 interface KaraokeSession {
+  t: import('../../shared/i18n.ts').Translations
   message: Message | WebhookMessage
   lines: LyricLine[]
   player: Player
@@ -245,7 +248,7 @@ const cleanup = async (
   await session.pendingEdit?.catch(() => null)
   await session.message
     .edit({
-      components: [endedContainer(reason)],
+      components: [endedContainer(reason, session.t)],
       flags: MessageFlags.IsComponentsV2
     })
     .catch(() => null)
@@ -318,7 +321,7 @@ class KaraokeCommand extends Command {
 
     const title = res.track?.title || player.current?.title || 'Karaoke'
     const artist =
-      res.track?.author || player.current?.author || 'Unknown artist'
+      res.track?.author || player.current?.author || t.common.unknown
     const artworkUrl =
       res.track?.albumArt ||
       player.current?.info?.artworkUrl ||
@@ -333,7 +336,7 @@ class KaraokeCommand extends Command {
       {
         components: [
           karaokeContainer(
-            { artist, artworkUrl, title, uri },
+            { t, artist, artworkUrl, title, uri },
             res.lines,
             lineIndex
           )
@@ -374,7 +377,7 @@ class KaraokeCommand extends Command {
         })
         if (!auth.ok || !session || session.player !== currentPlayer) {
           await interaction.write({
-            content: 'You must be in the voice channel to stop karaoke.',
+            content: t.errors.sameVoice,
             flags: 64
           })
 
@@ -383,7 +386,7 @@ class KaraokeCommand extends Command {
 
         await cleanup(guildId, 'stopped')
         await interaction.write({
-          content: `Karaoke session stopped by <@${interaction.user.id}>.`,
+          content: `${t.karaoke.sessionEnded} · <@${interaction.user.id}>`,
           flags: 64
         })
       }
@@ -402,6 +405,7 @@ class KaraokeCommand extends Command {
       }
     }
     sessions.set(guildId, {
+      t,
       message: msg,
       lines: res.lines,
       player,
@@ -470,7 +474,8 @@ export default defineCommand(
   Cooldown.user(60000, { uses: 2 }),
   Declare({
     name: 'karaoke',
-    description: 'Start a karaoke session with synced lyrics'
+    description: English.commands.karaoke
   }),
+  LocalesT(undefined, 'commands.karaoke'),
   Middlewares(['cooldown', 'checkPlayer', 'checkVoice', 'checkTrack'])
 )

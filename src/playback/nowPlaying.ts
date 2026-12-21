@@ -117,7 +117,7 @@ export const createNowPlayingEmbed = (
   const t = client.t?.(getContextLanguage(player)).get() ?? English
   return createNowPlayingContainer({
     requestedBy: t.player.requestedBy,
-    queueLabel: t.player.queue,
+    queueLabel: t.queue.title,
     paused: player.paused,
     endsLabel: player.paused ? undefined : t.player.ends,
     position: player.position,
@@ -352,9 +352,7 @@ function playbackDetails(options: NowPlayingUIOptions) {
   const speaker = volume === 0 ? '🔇' : volume < 50 ? '🔈' : '🔊'
   const details = [platformLink(options.uri), `${speaker} ${volume}%`]
   if (queueLength) {
-    details.push(
-      `${options.queueLabel ?? English.player.queue}: ${queueLength}`
-    )
+    details.push(`${options.queueLabel ?? English.queue.title}: ${queueLength}`)
   }
   if (endsLabel && Number.isFinite(length) && length > Math.max(0, position)) {
     const end = Math.floor((Date.now() + length - Math.max(0, position)) / 1000)

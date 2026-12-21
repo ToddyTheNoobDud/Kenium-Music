@@ -7,6 +7,7 @@ import type {
   TrackLike,
   UserLike
 } from '../shared/helperTypes.ts'
+import { getContextLanguage } from '../shared/i18n.ts'
 import { getErrorCode, getMemberVoiceState } from '../shared/interactions.ts'
 import { authorizeVoiceControl } from '../voice/authorization.ts'
 import { getOrCreatePlayer } from './player.ts'
@@ -219,16 +220,9 @@ export const ensureMemberCanControlPlayer = async (
     requesterId: requesterId ?? null
   })
   if (!authorization.ok) {
-    const reason =
-      authorization.reason === 'requester'
-        ? 'You are not allowed to use this button.'
-        : authorization.reason === 'player-channel'
-          ? 'You must be in the same voice channel as the player.'
-          : 'You must be in a voice channel to use this button.'
-
     return {
       ok: false,
-      reason
+      reason: authorization.reason
     }
   }
 
@@ -251,7 +245,8 @@ export async function canUsePlayerControl(
   })
   if (!authorization.ok) {
     await interaction.followup({
-      content: 'You must be in the same voice channel as the active player.',
+      content: interaction.client.t(getContextLanguage(interaction)).get()
+        .errors.sameVoice,
       flags: 64
     })
   }

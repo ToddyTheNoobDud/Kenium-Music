@@ -4,10 +4,12 @@ import {
   createBooleanOption,
   createStringOption,
   Declare,
+  LocalesT,
   Middlewares,
   Options,
   SubCommand
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { getQueueLoadState } from '../../playback/playback.ts'
 import { getOrCreatePlayer } from '../../playback/player.ts'
 import {
@@ -31,13 +33,15 @@ const FIRST_CHUNK_TRACKS = 10
 
 const options = {
   playlist: createStringOption({
-    description: 'Playlist name to play',
+    description: English.options.playlist,
+    locales: { description: 'options.playlist' },
     required: true,
     autocomplete: async (interaction) =>
       handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
   }),
   shuffle: createBooleanOption({
-    description: 'Whether to shuffle tracks before playing',
+    description: English.playlist.view.shuffle,
+    locales: { description: 'playlist.view.shuffle' },
     required: false
   })
 }
@@ -63,7 +67,8 @@ class PlayCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { playlist: playlistName, shuffle = false } = ctx.options
 
-    const translations = getContextTranslations(ctx).playlist.play
+    const lang = getContextTranslations(ctx)
+    const translations = lang.playlist.play
 
     const playlistDb = getPlaylistsCollection().findOne(
       {
@@ -78,10 +83,8 @@ class PlayCommandBase extends SubCommand {
     if (!playlistDb) {
       return writeError(
         ctx,
-        translations?.notFound || 'Playlist Not Found',
-        (
-          translations?.notFoundDesc || 'No playlist named "{name}" exists!'
-        ).replace('{name}', playlistName)
+        lang.playlist.notFound,
+        lang.playlist.notFoundDesc.replace('{name}', playlistName)
       )
     }
 
@@ -89,11 +92,7 @@ class PlayCommandBase extends SubCommand {
       fields: ['uri', 'source', 'identifier', 'title', 'author', 'isrc']
     })
     if (dbTracks.length === 0) {
-      return writeError(
-        ctx,
-        translations?.empty || 'Empty Playlist',
-        translations?.emptyDesc || 'This playlist has no tracks to play!'
-      )
+      return writeError(ctx, translations.empty, translations.emptyDesc)
     }
 
     if (!(await safeDefer(ctx, true))) {
@@ -104,9 +103,8 @@ class PlayCommandBase extends SubCommand {
     if (!voiceState?.channelId) {
       return editError(
         ctx,
-        translations?.noVoiceChannel || 'No Voice Channel',
-        translations?.noVoiceChannelDesc ||
-          'Join a voice channel to play a playlist'
+        translations.noVoiceChannel,
+        translations.noVoiceChannelDesc
       )
     }
 
@@ -118,11 +116,7 @@ class PlayCommandBase extends SubCommand {
         voiceState.channelId
       )
       if (playerDecision.action === 'reject') {
-        return editError(
-          ctx,
-          translations?.playFailed || 'Play Failed',
-          'You must be in the same voice channel as the player.'
-        )
+        return editError(ctx, translations.playFailed, lang.errors.sameVoice)
       }
 
       const player =
@@ -143,7 +137,7 @@ class PlayCommandBase extends SubCommand {
         ctx.interaction.user
       )
       if (!accepted) {
-        return editError(ctx, 'Queue Full', 'The queue limit is 1,000 tracks.')
+        return editError(ctx, lang.queue.title, lang.errors.limit)
       }
 
       const loadedCount = await topUpPlaylistBuffer(
@@ -152,19 +146,14 @@ class PlayCommandBase extends SubCommand {
         FIRST_CHUNK_TRACKS
       )
       if (state.cancelled) {
-        return editError(
-          ctx,
-          'Load Cancelled',
-          'Playback loading was cancelled.'
-        )
+        return editError(ctx, translations.playlist, lang.errors.cancelled)
       }
 
       if (!loadedCount && !state.pending) {
         return editError(
           ctx,
-          translations?.loadFailed || 'Load Failed',
-          translations?.loadFailedDesc ||
-            'Could not load any tracks from this playlist.'
+          translations.loadFailed,
+          translations.loadFailedDesc
         )
       }
 
@@ -182,12 +171,14 @@ class PlayCommandBase extends SubCommand {
 
       const notes: string[] = []
       if (state.pending > 0) {
-        notes.push('More tracks will load as the queue plays.')
+        notes.push(lang.playlist.more)
       }
 
       if (accepted < total) {
         notes.push(
-          'The queue limit is 1,000 tracks; excess tracks were omitted.'
+          lang.errors.limit +
+            ' ' +
+            lang.queue.omitted.replace('{count}', String(total - accepted))
         )
       }
 
@@ -195,41 +186,39 @@ class PlayCommandBase extends SubCommand {
         embeds: [
           createEmbed(
             'success',
-            shuffle
-              ? translations?.shuffling || 'Shuffling Playlist'
-              : translations?.playing || 'Playing Playlist',
+            shuffle ? translations.shuffling : translations.playing,
             notes.length > 0 ? `\n\n${notes.join('\n')}` : null,
             [
               {
-                name: `${ICONS.playlist} ${translations?.playlist || 'Playlist'}`,
+                name: `${ICONS.playlist} ${translations.playlist}`,
                 value: `**${playlistName}**`,
                 inline: true
               },
               {
-                name: `${ICONS.tracks} Queued`,
-                value: `${accepted}/${total} tracks`,
+                name: `${ICONS.tracks} ${lang.playlist.add.added}`,
+                value: `${accepted}/${total}`,
                 inline: true
               },
               {
-                name: `${ICONS.duration} ${translations?.duration || 'Duration'}`,
+                name: `${ICONS.duration} ${lang.player.duration}`,
                 value: formatDuration(playlistDb.totalDuration || 0),
                 inline: true
               },
               {
-                name: `${ICONS.music} ${translations?.channel || 'Channel'}`,
+                name: `${ICONS.music} ${translations.channel}`,
                 value: voiceState.channelId,
                 inline: true
               },
               {
-                name: `${ICONS.shuffle} ${translations?.mode || 'Mode'}`,
+                name: `${ICONS.shuffle} ${translations.mode}`,
                 value: shuffle
-                  ? translations?.shuffled || 'Shuffled'
-                  : translations?.sequential || 'Sequential',
+                  ? translations.shuffled
+                  : translations.sequential,
                 inline: true
               },
               {
-                name: `${ICONS.tracks} In Queue`,
-                value: `${player.queue?.size ?? loadedCount} track(s)`,
+                name: `${ICONS.tracks} ${lang.player.queueSize}`,
+                value: `${player.queue?.size ?? loadedCount}`,
                 inline: true
               }
             ],
@@ -240,11 +229,10 @@ class PlayCommandBase extends SubCommand {
     } catch (err) {
       return editError(
         ctx,
-        translations?.playFailed || 'Play Failed',
+        translations.playFailed,
         `${
-          translations?.playFailedDesc ||
-          'Could not play playlist. Please try again later.'
-        }\n\nError: ${err instanceof Error ? err.message : 'Unknown error'}`
+          translations.playFailedDesc
+        }\n\n${err instanceof Error ? err.message : lang.common.unknown}`
       )
     }
   }
@@ -254,8 +242,9 @@ export const PlayCommand = defineCommand(
   PlayCommandBase,
   Declare({
     name: 'play',
-    description: '🎵 Play a playlist'
+    description: English.playlistCommands.play
   }),
+  LocalesT(undefined, 'playlistCommands.play'),
   Options(options),
   Cooldown.user(20000, { uses: 2 }),
   Middlewares(['checkVoice'])

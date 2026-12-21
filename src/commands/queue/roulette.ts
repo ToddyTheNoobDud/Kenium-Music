@@ -3,8 +3,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
@@ -93,7 +95,8 @@ export default defineCommand(
   roulettecmds,
   Declare({
     name: 'roulette',
-    description: 'Play a random track from the queue'
+    description: English.commands.roulette
   }),
+  LocalesT(undefined, 'commands.roulette'),
   Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
 )

@@ -8,9 +8,11 @@ import {
   createStringOption,
   Declare,
   Embed,
+  LocalesT,
   Middlewares,
   Options
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { syncedPages, textPages } from '../../lyrics/pages.ts'
 import type { LyricsLine } from '../../lyrics/query.ts'
 import { findLyrics } from '../../lyrics/service.ts'
@@ -208,7 +210,8 @@ function shouldPreferMatchedTrackTitle(
 
 const options = {
   search: createStringOption({
-    description: 'Song title to search for',
+    description: English.options.song,
+    locales: { description: 'options.song' },
     required: false
   })
 }
@@ -303,7 +306,8 @@ export default defineCommand(
   Options(options),
   Declare({
     name: 'lyrics',
-    description: 'Get lyrics for the current song or search'
+    description: English.commands.lyrics
   }),
+  LocalesT(undefined, 'commands.lyrics'),
   Middlewares(['cooldown'])
 )

@@ -5,9 +5,11 @@ import {
   createIntegerOption,
   Declare,
   Embed,
+  LocalesT,
   Middlewares,
   Options
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import {
   getQueueItems,
   getQueueSize,
@@ -38,7 +40,8 @@ type ChoiceLike = {
 
 const options = {
   position: createIntegerOption({
-    description: 'remove track from playlist',
+    description: English.options.number,
+    locales: { description: 'options.number' },
     required: true,
     autocomplete: async (interaction: RemoveAutocompleteInteractionLike) => {
       const player = interaction.client.aqua.players.get(
@@ -94,7 +97,7 @@ class removecmds extends Command {
         await ctx.editOrReply({
           embeds: [
             new Embed()
-              .setDescription('❌ No track at that position.')
+              .setDescription(`❌ ${t.player.noTrackFound}`)
               .setColor(0x100e09)
           ],
           flags: 64
@@ -108,7 +111,7 @@ class removecmds extends Command {
       player.queue.add(...tracks)
       await ctx.editOrReply({
         embeds: [
-          new Embed().setDescription(t.player?.removedSong).setColor(0x100e09)
+          new Embed().setDescription(t.player.removedSong).setColor(0x100e09)
         ],
         flags: 64
       })
@@ -128,6 +131,7 @@ export default defineCommand(
   Middlewares(['checkPlayer', 'checkVoice']),
   Declare({
     name: 'remove',
-    description: 'remove track from the queue'
-  })
+    description: English.commands.remove
+  }),
+  LocalesT(undefined, 'commands.remove')
 )

@@ -1,4 +1,4 @@
-import type { CommandContext } from 'seyfert'
+import type { Client, CommandContext } from 'seyfert'
 import { getGuildLang } from '../storage/guildSettings.ts'
 
 const AVAILABLE_LANGUAGES: Record<string, string> = Object.freeze({
@@ -16,6 +16,15 @@ const AVAILABLE_LANGUAGES: Record<string, string> = Object.freeze({
 })
 
 export type Translations = ReturnType<CommandContext['t']['get']>
+
+export const languageConfig = {
+  default: 'en',
+  aliases: {
+    en: ['en-US', 'en-GB'],
+    br: ['pt-BR'],
+    es: ['es-ES', 'es-419']
+  }
+} satisfies Parameters<Client['setServices']>[0]['langs']
 
 export const getContextLanguage = (ctx: {
   guildId?: string | null

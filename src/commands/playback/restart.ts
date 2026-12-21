@@ -3,8 +3,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -24,7 +26,7 @@ class restartStuff extends Command {
 
       await ctx.editOrReply({
         embeds: [
-          new Embed().setDescription(t.player?.restarted).setColor(0x100e09)
+          new Embed().setDescription(t.player.restarted).setColor(0x100e09)
         ],
         flags: 64
       })
@@ -42,7 +44,8 @@ export default defineCommand(
   restartStuff,
   Declare({
     name: 'restart',
-    description: 'Restart the music'
+    description: English.commands.restart
   }),
+  LocalesT(undefined, 'commands.restart'),
   Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
 )

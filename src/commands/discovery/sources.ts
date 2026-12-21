@@ -1,6 +1,13 @@
 import type { Node } from 'aqualink'
-import { Command, type CommandContext, Container, Declare } from 'seyfert'
+import {
+  Command,
+  type CommandContext,
+  Container,
+  Declare,
+  LocalesT
+} from 'seyfert'
 import { lru } from 'tiny-lru'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -157,20 +164,16 @@ function createSourcesContainer(
     isCurrentPlayerNode: boolean
     page: number
     total: number
-    emptyText: string
+    t: typeof English
   }
 ): Container {
   const groupedSources = groupSources(summary.sources)
-  const title =
-    options.total === 1
-      ? '### Sources'
-      : `### Sources (${options.page}/${options.total})`
-
+  const { t } = options
+  const title = `### ${t.commands.sources}${options.total > 1 ? ` (${options.page}/${options.total})` : ''}`
   const scope = options.isCurrentPlayerNode
-    ? 'current player node'
-    : 'available node'
-  const compactSummary = `**${summary.nodeName}** • \`${summary.version}\` • \`${summary.sources.length}\` sources • ${scope}`
-
+    ? t.player.nowPlaying
+    : t.status.lavalinkNodes
+  const compactSummary = `**${summary.nodeName}** • \`${summary.version}\` • ${t.playlist.source}: ${summary.sources.length} • ${scope}`
   const components: Array<TextComponent | DividerComponent> = [
     { type: 10, content: title },
     { type: 14, divider: true, spacing: 1 },
@@ -182,7 +185,7 @@ function createSourcesContainer(
       { type: 14, divider: true, spacing: 1 },
       {
         type: 10,
-        content: options.emptyText
+        content: t.errors.notFound
       }
     )
 
@@ -226,7 +229,7 @@ class SourcesCommand extends Command {
                 { type: 14, divider: true, spacing: 2 },
                 {
                   type: 10,
-                  content: 'No Lavalink nodes are available right now.'
+                  content: `${t.status.lavalinkNodes}: ${t.errors.notFound}`
                 }
               ]
             })
@@ -249,7 +252,7 @@ class SourcesCommand extends Command {
           isCurrentPlayerNode: showingCurrentPlayerNode && index === 0,
           page: index + 1,
           total: summaries.length,
-          emptyText: t.errors?.notFound || 'No source information available.'
+          t
         })
       )
 
@@ -271,6 +274,7 @@ export default defineCommand(
   SourcesCommand,
   Declare({
     name: 'sources',
-    description: 'Displays the sources enabled in kenium'
-  })
+    description: English.commands.sources
+  }),
+  LocalesT(undefined, 'commands.sources')
 )

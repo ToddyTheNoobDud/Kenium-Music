@@ -3,9 +3,11 @@ import {
   type CommandContext,
   createStringOption,
   Declare,
+  LocalesT,
   Options,
   SubCommand
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { playlistEmbed } from '../../playlists/embed.ts'
 import { playlistTracksToKeniumText } from '../../playlists/format.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
@@ -18,7 +20,8 @@ import {
 
 const options = {
   name: createStringOption({
-    description: 'Playlist name',
+    description: English.options.playlist,
+    locales: { description: 'options.playlist' },
     required: true,
     autocomplete: async (interaction) =>
       handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
@@ -29,7 +32,7 @@ class ExportCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { name: playlistName } = ctx.options
     const userId = ctx.author.id
-    const t = getContextTranslations(ctx).playlist.view
+    const t = getContextTranslations(ctx).playlist
 
     const playlist = getPlaylistsCollection().findOne({
       userId,
@@ -41,11 +44,8 @@ class ExportCommandBase extends SubCommand {
         embeds: [
           playlistEmbed(
             'error',
-            t?.notFound || 'Playlist Not Found',
-            (t?.notFoundDesc || 'No playlist named "{name}" exists!').replace(
-              '{name}',
-              playlistName
-            ),
+            t.notFound,
+            t.notFoundDesc.replace('{name}', playlistName),
             [],
             ctx.client.me?.avatarURL()
           )
@@ -74,7 +74,8 @@ export const ExportCommand = defineCommand(
   ExportCommandBase,
   Declare({
     name: 'export',
-    description: 'Export a playlist'
+    description: English.playlistCommands.export
   }),
+  LocalesT(undefined, 'playlistCommands.export'),
   Options(options)
 )

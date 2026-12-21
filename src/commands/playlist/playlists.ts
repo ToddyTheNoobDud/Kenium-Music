@@ -1,4 +1,5 @@
-import { Command, Declare, Options } from 'seyfert'
+import { Command, Declare, LocalesT, Options } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { AddCommand } from './playlist.add.ts'
 import { CreateCommand } from './playlist.create.ts'
@@ -15,8 +16,9 @@ export default defineCommand(
   Playlists,
   Declare({
     name: 'playlists',
-    description: 'I can put any description here, inst that cool?'
+    description: English.commands.playlists
   }),
+  LocalesT(undefined, 'commands.playlists'),
   Options([
     CreateCommand,
     AddCommand,

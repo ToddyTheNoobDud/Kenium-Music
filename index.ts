@@ -32,16 +32,17 @@ import {
   dropPendingPlaylistLoads,
   topUpPlaylistBuffer
 } from './src/playlists/playback.ts'
+import { databasePlugin } from './src/plugins/database.ts'
 import { APP_VERSION } from './src/shared/constants.ts'
+import { getContextLanguage, languageConfig } from './src/shared/i18n.ts'
 import { setupLogging } from './src/shared/logger.ts'
-import { closeDatabase, initDatabase } from './src/storage/db.ts'
 import { isTwentyFourSevenEnabled } from './src/storage/guildSettings.ts'
 import {
   setVoiceGatewayHealthy,
   manager as voiceManager
 } from './src/voice/recovery.ts'
 
-const plugins = definePlugins(cooldown())
+const plugins = definePlugins(cooldown(), databasePlugin())
 
 const VOICE_STATUS_LENGTH = 30
 const VOICE_STATUS_THROTTLE = 5000
@@ -146,7 +147,12 @@ const cleanupPlayer = (
   state.voiceStatusUpdates.delete(guildId)
 }
 
+let shuttingDown = false
 const shutdown = async () => {
+  if (shuttingDown) {
+    return
+  }
+  shuttingDown = true
   voiceManager.cleanup()
   if (presenceState.presenceInterval) {
     clearInterval(presenceState.presenceInterval)
@@ -154,14 +160,16 @@ const shutdown = async () => {
   }
 
   await aqua.savePlayer().catch((error) => console.error(error))
-  await Promise.all(Array.from(aqua.players.values(), deleteNowPlayingMessage))
+  await Promise.all(
+    Array.from(aqua.players.values(), deleteNowPlayingMessage)
+  ).catch((error) => console.error(error))
   await cleanupAllKaraokeSessions().catch((error) => console.error(error))
-  closeDatabase()
+  await client.close().catch((error) => console.error(error))
   process.exit(0)
 }
 
 client.setServices({
-  langs: { default: 'en' },
+  langs: languageConfig,
   middlewares,
   cache: {
     disabledCache: {
@@ -251,10 +259,11 @@ aqua.on('trackError', async (player, track, error) => {
     return
   }
 
-  const errorMsg = payload.exception?.message || 'Playback failed'
+  const t = client.t(getContextLanguage(player)).get()
+  const errorMsg = payload.exception?.message || t.errors.failed
   const fallbackTrack = player.current || track
   const rawTitle =
-    fallbackTrack?.info?.title || fallbackTrack?.title || 'Unknown track'
+    fallbackTrack?.info?.title || fallbackTrack?.title || t.common.unknown
   const title = truncateText(rawTitle, 25)
 
   await client.messages
@@ -328,12 +337,12 @@ process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
 
 try {
-  await initDatabase()
   voiceManager.register(musicClient)
   await client.start()
   await client.uploadCommands({ cachePath: './commands.json' }).catch(() => {})
 } catch (error) {
   console.error('Startup failed:', error)
+  await client.close().catch((error) => console.error(error))
   process.exit(1)
 }
 

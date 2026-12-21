@@ -5,6 +5,7 @@ import {
 } from 'seyfert'
 import { truncateText } from '../playback/nowPlaying.ts'
 import { ICONS, LIMITS } from '../shared/constants.ts'
+import type { Translations } from '../shared/i18n.ts'
 import {
   createButtons,
   extractYouTubeId,
@@ -40,18 +41,19 @@ function playlistControls(
   playlistName: string,
   userId: string,
   currentPage: number,
-  totalPages: number
+  totalPages: number,
+  t: Translations
 ) {
   const playback = [
     {
       id: `play_playlist_${playlistName}_${userId}`,
-      label: 'Play',
+      label: t.playlist.view.play,
       emoji: ICONS.play,
       style: 3
     },
     {
       id: `shuffle_playlist_${playlistName}_${userId}`,
-      label: 'Shuffle',
+      label: t.playlist.view.shuffle,
       emoji: ICONS.shuffle,
       style: 1
     }
@@ -64,13 +66,13 @@ function playlistControls(
     ...playback,
     {
       id: `playlist_prev_${currentPage}_${playlistName}_${userId}`,
-      label: 'Previous',
+      label: t.common.previous,
       emoji: '◀️',
       disabled: currentPage === 1
     },
     {
       id: `playlist_next_${currentPage}_${playlistName}_${userId}`,
-      label: 'Next',
+      label: t.common.next,
       emoji: '▶️',
       disabled: currentPage === totalPages
     }
@@ -79,7 +81,8 @@ function playlistControls(
 
 function trackList(
   tracks: ReturnType<typeof getPlaylistTracks>,
-  startIdx: number
+  startIdx: number,
+  t: Translations
 ) {
   return tracks
     .map((track, index) => {
@@ -89,7 +92,7 @@ function trackList(
         ? `**${position}.** [\`${title}\`](${track.uri})`
         : `**${position}.** \`${title}\``
 
-      return `${heading}\n-# ${ICONS.artist} ${track.author || 'Unknown'} • ${ICONS.duration} ${formatDuration(track.duration || 0)} ${getSourceIcon(track.uri)}`
+      return `${heading}\n-# ${ICONS.artist} ${track.author || t.common.unknown} • ${ICONS.duration} ${formatDuration(track.duration || 0)} ${getSourceIcon(track.uri)}`
     })
     .join('\n\n')
 }
@@ -98,7 +101,8 @@ export const buildPlaylistPage = (
   playlist: PlaylistSummary,
   playlistName: string,
   userId: string,
-  page: number | undefined
+  page: number | undefined,
+  t: Translations
 ) => {
   const total = playlist.trackCount
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -113,7 +117,7 @@ export const buildPlaylistPage = (
 
   const header = [
     `## ${ICONS.playlist} ${playlistName}`,
-    `-# ${total} tracks • ${formatDuration(playlist.totalDuration || 0)} • ${playlist.playCount || 0} plays`
+    `-# ${t.playlist.tracks}: ${total} • ${formatDuration(playlist.totalDuration || 0)} • ${t.playlist.view.plays}: ${playlist.playCount || 0}`
   ]
   if (playlist.description) {
     header.push(`-# ${playlist.description}`)
@@ -125,7 +129,7 @@ export const buildPlaylistPage = (
   ]
 
   if (tracks.length) {
-    const range = `### Tracks (${startIdx + 1}-${startIdx + tracks.length} of ${total})`
+    const range = `### ${t.playlist.tracks} (${startIdx + 1}-${startIdx + tracks.length} ${t.common.of} ${total})`
     const titleBlock: APITextDisplayComponent = { type: 10, content: range }
     const firstVideoId = extractYouTubeId(tracks[0]?.uri)
     content.push(
@@ -143,19 +147,19 @@ export const buildPlaylistPage = (
         : titleBlock,
       {
         type: 10,
-        content: trackList(tracks, startIdx)
+        content: trackList(tracks, startIdx, t)
       }
     )
   } else {
     content.push({
       type: 10,
-      content: '-# No tracks in this playlist yet.'
+      content: `-# ${t.playlist.view.empty}`
     })
   }
 
   content.push(
     { type: 14, divider: true, spacing: 2 },
-    playlistControls(playlistName, userId, currentPage, totalPages)
+    playlistControls(playlistName, userId, currentPage, totalPages, t)
   )
 
   return new Container({ components: content })

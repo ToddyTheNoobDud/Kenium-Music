@@ -1,5 +1,6 @@
 import type { CooldownResult } from '@slipher/cooldown'
 import { type AnyContext, createMiddleware, Formatter } from 'seyfert'
+import { getContextLanguage } from '../shared/i18n.ts'
 
 export const cooldownMiddleware = createMiddleware<
   CooldownResult | undefined,
@@ -11,8 +12,12 @@ export const cooldownMiddleware = createMiddleware<
     return next(result)
   }
 
+  const t = context.t.get(getContextLanguage(context))
   await context.write({
-    content: `You're in cooldown, try again ${Formatter.timestamp(result.retryAfter)}`,
+    content: t.errors.cooldown.replace(
+      '{time}',
+      Formatter.timestamp(result.retryAfter)
+    ),
     flags: 64
   })
   stop()

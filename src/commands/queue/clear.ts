@@ -3,8 +3,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { dropPendingPlaylistLoads } from '../../playlists/playback.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
@@ -32,9 +34,7 @@ class clearcmds extends Command {
       if (!player.hasQueue || player.queue.size === 0) {
         await ctx.editOrReply({
           embeds: [
-            new Embed()
-              .setDescription(t.player?.queueEmpty || 'The queue is empty')
-              .setColor(0x100e09)
+            new Embed().setDescription(t.player.queueEmpty).setColor(0x100e09)
           ],
           flags: 64
         })
@@ -46,9 +46,7 @@ class clearcmds extends Command {
 
       await ctx.editOrReply({
         embeds: [
-          new Embed()
-            .setDescription(t.player?.queueCleared || 'Cleared the queue')
-            .setColor(0x100e09)
+          new Embed().setDescription(t.player.queueCleared).setColor(0x100e09)
         ],
         flags: 64
       })
@@ -66,7 +64,8 @@ export default defineCommand(
   clearcmds,
   Declare({
     name: 'clear',
-    description: 'Clear the music queue'
+    description: English.commands.clear
   }),
+  LocalesT(undefined, 'commands.clear'),
   Middlewares(['checkPlayer', 'checkVoice'])
 )

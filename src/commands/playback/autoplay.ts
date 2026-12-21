@@ -3,8 +3,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -30,15 +32,15 @@ class autoPlaycmd extends Command {
       player.setAutoplay(newState)
 
       const statusText = newState
-        ? t?.player?.autoplayEnabled || 'Autoplay has been **enabled**'
-        : t?.player?.disabled || 'Autoplay has been **disabled**'
+        ? t.player.autoplayEnabled
+        : t.player.autoplayDisabled
 
       const embed = new Embed()
         .setColor(newState ? 0x100e09 : 0x100e09)
-        .setTitle(t.commands?.autoplay?.name || 'Autoplay Status')
+        .setTitle(t.player.autoplay)
         .setDescription(statusText)
         .setFooter({
-          text: t.commands?.autoplay?.name || 'Autoplay',
+          text: t.player.autoplay,
           iconUrl: client.me.avatarURL()
         })
         .setTimestamp()
@@ -58,7 +60,8 @@ export default defineCommand(
   autoPlaycmd,
   Declare({
     name: 'autoplay',
-    description: 'Toggle autoplay'
+    description: English.commands.autoplay
   }),
+  LocalesT(undefined, 'commands.autoplay'),
   Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
 )

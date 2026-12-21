@@ -3,8 +3,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { playPreviousTrack } from '../../playback/playback.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
@@ -34,10 +36,10 @@ class previoiusCmds extends Command {
           new Embed()
             .setDescription(
               !playedPrevious
-                ? '❌ No previous track available'
+                ? `❌ ${t.errors.previous}`
                 : player.playing
                   ? t.player.previousPlayed
-                  : t.player.previousAdded || 'Playing/added the previous track'
+                  : t.player.previousAdded
             )
             .setColor(0x100e09)
         ],
@@ -57,7 +59,8 @@ export default defineCommand(
   previoiusCmds,
   Declare({
     name: 'previous',
-    description: 'Play the previous song'
+    description: English.commands.previous
   }),
+  LocalesT(undefined, 'commands.previous'),
   Middlewares(['checkPlayer', 'checkVoice'])
 )

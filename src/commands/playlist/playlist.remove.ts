@@ -3,9 +3,11 @@ import {
   createIntegerOption,
   createStringOption,
   Declare,
+  LocalesT,
   Options,
   SubCommand
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { ICONS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
@@ -25,14 +27,16 @@ import {
 
 const options = {
   playlist: createStringOption({
-    description: 'Playlist name',
+    description: English.options.playlist,
+    locales: { description: 'options.playlist' },
     required: true,
     autocomplete: async (interaction) => {
       return handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
     }
   }),
   index: createIntegerOption({
-    description: 'Track number to remove',
+    description: English.options.number,
+    locales: { description: 'options.number' },
     required: true,
     min_value: 1,
     autocomplete: async (interaction) => {
@@ -45,7 +49,8 @@ class RemoveCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { playlist: playlistName, index } = ctx.options
     const userId = ctx.author.id
-    const t = getContextTranslations(ctx).playlist.remove
+    const lang = getContextTranslations(ctx)
+    const t = lang.playlist.remove
 
     const playlist = getPlaylistsCollection().findOne(
       {
@@ -62,11 +67,8 @@ class RemoveCommandBase extends SubCommand {
         embeds: [
           createEmbed(
             'error',
-            t?.notFound || 'Playlist Not Found',
-            (t?.notFoundDesc || 'No playlist named "{name}" exists!').replace(
-              '{name}',
-              playlistName
-            ),
+            lang.playlist.notFound,
+            lang.playlist.notFoundDesc.replace('{name}', playlistName),
             [],
             ctx.client.me?.avatarURL()
           )
@@ -93,10 +95,8 @@ class RemoveCommandBase extends SubCommand {
           embeds: [
             createEmbed(
               'error',
-              t?.invalidIndex || 'Invalid Index',
-              (
-                t?.invalidIndexDesc || 'Track index must be between 1 and {max}'
-              ).replace('{max}', String(totalTracks)),
+              t.invalidIndex,
+              t.invalidIndexDesc.replace('{max}', String(totalTracks)),
               [],
               ctx.client.me?.avatarURL()
             )
@@ -132,11 +132,8 @@ class RemoveCommandBase extends SubCommand {
         embeds: [
           createEmbed(
             'error',
-            'Remove Failed',
-            'Could not remove track: {error}'.replace(
-              '{error}',
-              dbError instanceof Error ? dbError.message : 'Unknown error'
-            ),
+            lang.errors.general,
+            lang.errors.databaseError,
             [],
             ctx.client.me?.avatarURL()
           )
@@ -147,26 +144,26 @@ class RemoveCommandBase extends SubCommand {
 
     const embed = createEmbed(
       'success',
-      t?.removed || 'Track Removed',
+      t.removed,
       null,
       [
         {
-          name: `${ICONS.remove} ${t?.removedTrack || 'Removed'}`,
+          name: `${ICONS.remove} ${t.removedTrack}`,
           value: `**${removedTrack.title}**`,
           inline: false
         },
         {
-          name: `${ICONS.artist} ${t?.artist || 'Artist'}`,
-          value: removedTrack.author || 'Unknown',
+          name: `${ICONS.artist} ${lang.playlist.artist}`,
+          value: removedTrack.author || lang.common.unknown,
           inline: true
         },
         {
-          name: `${ICONS.source} ${t?.source || 'Source'}`,
-          value: removedTrack.source || 'Unknown',
+          name: `${ICONS.source} ${lang.playlist.source}`,
+          value: removedTrack.source || lang.common.unknown,
           inline: true
         },
         {
-          name: `${ICONS.tracks} ${t?.remaining || 'Remaining'}`,
+          name: `${ICONS.tracks} ${t.remaining}`,
           value: `${totalTracks} tracks`,
           inline: true
         }
@@ -189,7 +186,8 @@ export const RemoveCommand = defineCommand(
   RemoveCommandBase,
   Declare({
     name: 'remove',
-    description: '❌ Remove a track from a playlist'
+    description: English.playlistCommands.remove
   }),
+  LocalesT(undefined, 'playlistCommands.remove'),
   Options(options)
 )

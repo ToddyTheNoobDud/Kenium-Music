@@ -3,8 +3,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -42,7 +44,8 @@ export default defineCommand(
   shuffleCmds,
   Declare({
     name: 'shuffle',
-    description: 'shuffle your queue'
+    description: English.commands.shuffle
   }),
+  LocalesT(undefined, 'commands.shuffle'),
   Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
 )

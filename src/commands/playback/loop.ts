@@ -5,21 +5,24 @@ import {
   createStringOption,
   Declare,
   Embed,
+  LocalesT,
   Middlewares,
   Options
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
 import { getErrorCode } from '../../shared/interactions.ts'
 
 const options = {
   loop: createStringOption({
-    description: 'select your loop mode',
+    description: English.player.loop,
+    locales: { description: 'player.loop' },
     required: true,
     choices: [
-      { name: 'none', value: 'none' },
-      { name: 'song', value: 'track' },
-      { name: 'queue', value: 'queue' }
+      { name: 'none', value: 'none', locales: 'player.none' },
+      { name: 'song', value: 'track', locales: 'player.track' },
+      { name: 'queue', value: 'queue', locales: 'queue.title' }
     ]
   })
 }
@@ -47,19 +50,8 @@ class LoopCommand extends Command {
       const loopValue = loopMap[loop] ?? 0
       player.setLoop(loopValue)
 
-      const status =
-        loopValue === 0
-          ? t.common?.disabled || 'disabled'
-          : t.common?.enabled || 'enabled'
-
-      let description: string
-      if (player?.loop === 0) {
-        description = t?.player?.loopDisabled || `Looping has been ${status}.`
-      } else {
-        description =
-          t?.player?.loopEnabled?.replace('{mode}', loop) ||
-          `Current song loop has been ${status}.`
-      }
+      const description =
+        loopValue === 0 ? t.player.loopDisabled : t.player.loopEnabled
 
       await ctx.editOrReply({
         embeds: [new Embed().setColor(0x100e09).setDescription(description)],
@@ -79,6 +71,7 @@ export default defineCommand(
   Middlewares(['checkVoice', 'checkPlayer']),
   Declare({
     name: 'loop',
-    description: 'Want some loop bro?'
-  })
+    description: English.commands.loop
+  }),
+  LocalesT(undefined, 'commands.loop')
 )

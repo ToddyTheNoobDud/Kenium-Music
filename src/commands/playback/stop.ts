@@ -3,8 +3,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -23,7 +25,7 @@ class skipCmds extends Command {
 
       await ctx.editOrReply({
         embeds: [
-          new Embed().setDescription(t.player?.stopped).setColor(0x100e09)
+          new Embed().setDescription(t.player.stopped).setColor(0x100e09)
         ],
         flags: 64
       })
@@ -41,7 +43,8 @@ export default defineCommand(
   skipCmds,
   Declare({
     name: 'stop',
-    description: 'Stop the music player in the guild.'
+    description: English.commands.stop
   }),
+  LocalesT(undefined, 'commands.stop'),
   Middlewares(['checkPlayer', 'checkVoice'])
 )

@@ -3,8 +3,10 @@ import {
   Command,
   type CommandContext,
   Container,
-  Declare
+  Declare,
+  LocalesT
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { EMBED_COLOR } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import type { Translations } from '../../shared/i18n.ts'
@@ -14,19 +16,17 @@ import { safeDefer } from '../../shared/interactions.ts'
 const COMMANDS_PER_PAGE = 4
 const EPHEMERAL_FLAG = 64 | 32768
 
-type CommandLike = {
-  name: string
-  description?: string
-}
+type CommandLike = { name: keyof Translations['commands'] }
 
-type HelpCategoryId =
-  'start' | 'playback' | 'queue' | 'library' | 'tools' | 'system'
-
-type HelpCategory = {
-  id: HelpCategoryId
-  label: string
-  summary: string
-}
+const HELP_CATEGORIES = [
+  'start',
+  'playback',
+  'queue',
+  'library',
+  'tools',
+  'system'
+] as const
+type HelpCategoryId = (typeof HELP_CATEGORIES)[number]
 
 type ButtonComponent = {
   type: 2
@@ -51,39 +51,6 @@ type DividerComponent = {
   divider: true
   spacing: 1 | 2
 }
-
-const HELP_CATEGORIES: HelpCategory[] = [
-  {
-    id: 'start',
-    label: 'Start',
-    summary: 'Quick entry points for first actions.'
-  },
-  {
-    id: 'playback',
-    label: 'Playback',
-    summary: 'Core controls for what is currently playing.'
-  },
-  {
-    id: 'queue',
-    label: 'Queue',
-    summary: 'Reorder, inspect, and shape what comes next.'
-  },
-  {
-    id: 'library',
-    label: 'Library',
-    summary: 'Save, export, import, and collect tracks.'
-  },
-  {
-    id: 'tools',
-    label: 'Tools',
-    summary: 'Utility commands and information panels.'
-  },
-  {
-    id: 'system',
-    label: 'System',
-    summary: 'Bot settings and maintenance controls.'
-  }
-]
 
 const START_COMMANDS = new Set([
   'play',
@@ -118,7 +85,7 @@ const CATEGORY_COMMANDS: Record<
     'volume'
   ]),
   queue: new Set(['clear', 'jump', 'queue', 'remove', 'roulette', 'shuffle']),
-  library: new Set(['export', 'grab', 'import']),
+  library: new Set(['export', 'grab', 'import', 'playlists']),
   tools: new Set([
     'changelog',
     'help',
@@ -128,20 +95,7 @@ const CATEGORY_COMMANDS: Record<
     'sources',
     'status'
   ]),
-  system: new Set(['destroy', 'lenguage', 'restart'])
-}
-
-const getCategory = (id: HelpCategoryId) => {
-  const category = HELP_CATEGORIES.find((entry) => entry.id === id)
-  if (category) {
-    return category
-  }
-
-  return {
-    id: 'start',
-    label: 'Start',
-    summary: 'Quick entry points for first actions.'
-  } satisfies HelpCategory
+  system: new Set(['destroy', 'language', 'restart'])
 }
 
 class HelpCommand extends Command {
@@ -200,9 +154,9 @@ class HelpCommand extends Command {
 
     for (const entry of HELP_CATEGORIES) {
       collector.run(
-        `ignore_help_cat_${entry.id}`,
+        `ignore_help_cat_${entry}`,
         async (i: ButtonInteraction) => {
-          category = entry.id
+          category = entry
           page = 0
           const updated = this._buildContainer(
             commands,
@@ -269,17 +223,15 @@ class HelpCommand extends Command {
     commandMap: Map<string, string>,
     t: Translations
   ) {
-    const name = command.name || 'unknown'
-    const description =
-      t.commands[name as keyof Translations['commands']]?.description ||
-      command.description ||
-      'No description available.'
-
-    return `**</${name}:${commandMap.get(name) || 'unknown'}>**\n-# ${description}`
+    const name = command.name
+    const description = t.commands[name]
+    const id = commandMap.get(name)
+    return `**${id ? `</${name}:${id}>` : `/${name}`}**\n-# ${description}`
   }
 
   private _buildCategoryRows(
     category: HelpCategoryId,
+    t: Translations,
     disabled: boolean
   ): ActionRowComponent[] {
     const rows = [HELP_CATEGORIES.slice(0, 3), HELP_CATEGORIES.slice(3)]
@@ -288,9 +240,9 @@ class HelpCommand extends Command {
       type: 1,
       components: row.map((entry) => ({
         type: 2,
-        custom_id: `ignore_help_cat_${entry.id}`,
-        label: entry.label,
-        style: entry.id === category ? 1 : 2,
+        custom_id: `ignore_help_cat_${entry}`,
+        label: entry === 'queue' ? t.queue.title : t.help[entry],
+        style: entry === category ? 1 : 2,
         disabled
       }))
     }))
@@ -308,14 +260,14 @@ class HelpCommand extends Command {
         {
           type: 2,
           custom_id: 'ignore_help_prev',
-          label: t.help?.previous || 'Previous',
+          label: t.common.previous,
           style: 2,
           disabled: disabled || page === 0
         },
         {
           type: 2,
           custom_id: 'ignore_help_next',
-          label: t.help?.next || 'Next',
+          label: t.common.next,
           style: 2,
           disabled: disabled || page >= totalPages - 1
         }
@@ -332,7 +284,8 @@ class HelpCommand extends Command {
     t: Translations,
     disabled = false
   ) {
-    const currentCategory = getCategory(category)
+    const currentCategory =
+      category === 'queue' ? t.queue.title : t.help[category]
     const categoryCommands = this._getCommandsForCategory(commands, category)
     const totalPages = Math.max(
       1,
@@ -344,7 +297,7 @@ class HelpCommand extends Command {
 
     const quickStart =
       category === 'start'
-        ? '-# Start with `/play`. Use `/search` for options. Open `/queue` next.'
+        ? `-# ${t.commands.play} · \`/play\` → \`/search\` → \`/queue\``
         : null
 
     const commandEntries =
@@ -365,7 +318,7 @@ class HelpCommand extends Command {
         : [
             {
               type: 10,
-              content: '-# No commands available in this deck yet.'
+              content: `-# ${t.errors.notFound}`
             } satisfies TextDisplayComponent
           ]
 
@@ -373,9 +326,9 @@ class HelpCommand extends Command {
       components: [
         {
           type: 10,
-          content: `## Control Deck\n-# ${currentCategory.label} | ${currentCategory.summary}${totalPages > 1 ? ` | ${safePage + 1}/${totalPages}` : ''}`
+          content: `## ${t.help.commands} · ${currentCategory}${totalPages > 1 ? ` (${safePage + 1}/${totalPages})` : ''}\n-# ${t.help.summary[category]}`
         },
-        ...this._buildCategoryRows(category, disabled),
+        ...this._buildCategoryRows(category, t, disabled),
         { type: 14, divider: true, spacing: 1 },
         ...(quickStart
           ? ([
@@ -400,6 +353,7 @@ export default defineCommand(
   HelpCommand,
   Declare({
     name: 'help',
-    description: 'Browse the available commands.'
-  })
+    description: English.commands.help
+  }),
+  LocalesT(undefined, 'commands.help')
 )

@@ -4,16 +4,19 @@ import {
   createIntegerOption,
   Declare,
   Embed,
+  LocalesT,
   Middlewares,
   Options
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
 
 const options = {
   time: createIntegerOption({
-    description: 'Time to seek (in secs)',
+    description: English.options.seconds,
+    locales: { description: 'options.seconds' },
     required: true
   })
 }
@@ -59,7 +62,8 @@ export default defineCommand(
   Options(options),
   Declare({
     name: 'seek',
-    description: 'Seek to a specific position in the song'
+    description: English.commands.seek
   }),
+  LocalesT(undefined, 'commands.seek'),
   Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
 )

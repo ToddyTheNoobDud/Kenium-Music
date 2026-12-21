@@ -1,5 +1,6 @@
 import { createMiddleware, Embed } from 'seyfert'
 import { getPlayerVoiceChannelId } from '../playback/playback.ts'
+import { getContextLanguage } from '../shared/i18n.ts'
 import {
   getMemberVoiceState,
   isInteractionExpired
@@ -24,7 +25,7 @@ export const checkPlayer = createMiddleware<void>(
             new Embed()
               .setColor(0x100e09)
               .setDescription(
-                `**[❌ | No active \`player\` found.](https://discord.com/oauth2/authorize?client_id=1202232935311495209)**`
+                `**[❌ | ${context.t.get(getContextLanguage(context)).player.noPlayer}](https://discord.com/oauth2/authorize?client_id=1202232935311495209)**`
               )
           ]
         })
@@ -62,7 +63,7 @@ export const checkVoice = createMiddleware<void>(
             new Embed()
               .setColor(0x100e09)
               .setDescription(
-                `**[❌ | You must be in a voice channel.](https://discord.com/oauth2/authorize?client_id=1202232935311495209)**`
+                `**[❌ | ${context.t.get(getContextLanguage(context)).player.noVoiceChannel}](https://discord.com/oauth2/authorize?client_id=1202232935311495209)**`
               )
           ]
         })
@@ -98,7 +99,7 @@ export const checkTrack = createMiddleware<void>(
             new Embed()
               .setColor(0x100e09)
               .setDescription(
-                `**[❌ | No active \`track\` found.](https://discord.com/oauth2/authorize?client_id=1202232935311495209)**`
+                `**[❌ | ${context.t.get(getContextLanguage(context)).player.noTrack}](https://discord.com/oauth2/authorize?client_id=1202232935311495209)**`
               )
           ]
         })

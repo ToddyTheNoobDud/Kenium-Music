@@ -3,9 +3,11 @@ import {
   type CommandContext,
   createStringOption,
   Declare,
+  LocalesT,
   Options,
   SubCommand
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import {
   appendPlaylistTracks,
   resolvePlaylistTracks
@@ -25,13 +27,15 @@ import { getPlaylistsCollection } from '../../storage/db.ts'
 
 const options = {
   playlist: createStringOption({
-    description: 'Playlist name',
+    description: English.options.playlist,
+    locales: { description: 'options.playlist' },
     required: true,
     autocomplete: async (interaction) =>
       handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
   }),
   tracks: createStringOption({
-    description: 'Track names or URLs (comma/newline separated)',
+    description: English.options.tracks,
+    locales: { description: 'options.tracks' },
     required: true,
     autocomplete: async (interaction) => handleTrackAutocomplete(interaction)
   })
@@ -41,7 +45,8 @@ class AddCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { playlist: playlistName, tracks: rawQuery } = ctx.options
     const userId = ctx.author.id
-    const translations = getContextTranslations(ctx).playlist.add
+    const lang = getContextTranslations(ctx)
+    const translations = lang.playlist.add
 
     const playlistDb = getPlaylistsCollection().findOne(
       {
@@ -58,10 +63,8 @@ class AddCommandBase extends SubCommand {
         embeds: [
           createEmbed(
             'error',
-            translations?.notFound || 'Playlist Not Found',
-            (
-              translations?.notFoundDesc || 'No playlist named "{name}" exists!'
-            ).replace('{name}', playlistName),
+            lang.playlist.notFound,
+            lang.playlist.notFoundDesc.replace('{name}', playlistName),
             [],
             ctx.client.me?.avatarURL()
           )
@@ -83,9 +86,8 @@ class AddCommandBase extends SubCommand {
           embeds: [
             createEmbed(
               'warning',
-              translations?.nothingAdded || 'Nothing Added',
-              translations?.nothingAddedDesc ||
-                'No new tracks were added. They may already exist in the playlist or no matches were found.',
+              translations.nothingAdded,
+              translations.nothingAddedDesc,
               [],
               ctx.client.me?.avatarURL()
             )
@@ -103,15 +105,11 @@ class AddCommandBase extends SubCommand {
               createEmbed(
                 'warning',
                 result.status === 'not-found'
-                  ? translations?.notFound || 'Playlist Not Found'
-                  : translations?.nothingAdded || 'Nothing Added',
+                  ? lang.playlist.notFound
+                  : translations.nothingAdded,
                 result.status === 'not-found'
-                  ? (
-                      translations?.notFoundDesc ||
-                      'No playlist named "{name}" exists!'
-                    ).replace('{name}', playlistName)
-                  : translations?.nothingAddedDesc ||
-                      'No new tracks were added. They may already exist or the playlist may be full.',
+                  ? lang.playlist.notFoundDesc.replace('{name}', playlistName)
+                  : translations.nothingAddedDesc,
                 [],
                 ctx.client.me?.avatarURL()
               )
@@ -125,13 +123,10 @@ class AddCommandBase extends SubCommand {
           embeds: [
             createEmbed(
               'error',
-              translations?.addFailed || 'Add Failed',
-              (
-                translations?.addFailedDesc ||
-                'Could not save playlist changes: {error}'
-              ).replace(
+              translations.addFailed,
+              translations.addFailedDesc.replace(
                 '{error}',
-                dbError instanceof Error ? dbError.message : 'Unknown error'
+                dbError instanceof Error ? dbError.message : lang.common.unknown
               ),
               [],
               ctx.client.me?.avatarURL()
@@ -144,41 +139,39 @@ class AddCommandBase extends SubCommand {
 
       const embed = createEmbed(
         'success',
-        count > 1
-          ? translations?.tracksAdded || 'Tracks Added'
-          : translations?.trackAdded || 'Track Added',
+        count > 1 ? translations.tracksAdded : translations.trackAdded,
         null,
         [
           {
-            name: `${ICONS.music} ${count > 1 ? translations?.tracks || 'Tracks' : translations?.track || 'Track'}`,
+            name: `${ICONS.music} ${count > 1 ? lang.playlist.tracks : translations.track}`,
             value:
               count > 1
-                ? `**${primary.title}** (+${count - 1} more)`
+                ? `**${primary.title}** (+${count - 1})`
                 : `**${primary.title}**`,
             inline: false
           },
           {
-            name: `${ICONS.artist} ${translations?.artist || 'Artist'}`,
+            name: `${ICONS.artist} ${lang.playlist.artist}`,
             value: primary.author,
             inline: true
           },
           {
-            name: `${ICONS.source} ${translations?.source || 'Source'}`,
+            name: `${ICONS.source} ${lang.playlist.source}`,
             value: primary.source,
             inline: true
           },
           {
-            name: `${ICONS.tracks} ${translations?.added || 'Added'}`,
-            value: `${count} track${count !== 1 ? 's' : ''}`,
+            name: `${ICONS.tracks} ${translations.added}`,
+            value: String(count),
             inline: true
           },
           {
-            name: `${ICONS.playlist} ${translations?.total || 'Total'}`,
-            value: `${aggregate.trackCount}/${LIMITS.MAX_TRACKS} tracks`,
+            name: `${ICONS.playlist} ${translations.total}`,
+            value: `${aggregate.trackCount}/${LIMITS.MAX_TRACKS}`,
             inline: true
           },
           {
-            name: `${ICONS.duration} ${translations?.duration || 'Duration'}`,
+            name: `${ICONS.duration} ${lang.player.duration}`,
             value: formatDuration(aggregate.totalDuration),
             inline: true
           }
@@ -189,7 +182,7 @@ class AddCommandBase extends SubCommand {
       const buttons = createButtons([
         {
           id: `play_playlist_${playlistName}_${userId}`,
-          label: translations?.playNow || 'Play Now',
+          label: translations.playNow,
           emoji: ICONS.play,
           style: ButtonStyle.Success
         }
@@ -201,12 +194,10 @@ class AddCommandBase extends SubCommand {
         embeds: [
           createEmbed(
             'error',
-            translations?.addFailed || 'Add Failed',
-            (
-              translations?.addFailedDesc || 'Could not add tracks: {error}'
-            ).replace(
+            translations.addFailed,
+            translations.addFailedDesc.replace(
               '{error}',
-              err instanceof Error ? err.message : 'Unknown error'
+              err instanceof Error ? err.message : lang.common.unknown
             ),
             [],
             ctx.client.me?.avatarURL()
@@ -221,7 +212,8 @@ export const AddCommand = defineCommand(
   AddCommandBase,
   Declare({
     name: 'add',
-    description: 'Add tracks to playlist'
+    description: English.playlistCommands.add
   }),
+  LocalesT(undefined, 'playlistCommands.add'),
   Options(options)
 )

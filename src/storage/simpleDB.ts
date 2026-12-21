@@ -5,6 +5,8 @@ import { closeStatement, Database, type Statement } from './sqlite.ts'
 
 export { generateId } from './collection.ts'
 
+export const SCHEMA_VERSION = 7
+
 interface SimpleDBOptions {
   dbPath?: string
 }
@@ -39,6 +41,26 @@ export class SimpleDB {
     }
 
     this.db = new Database(dbPath)
+
+    // WAL and optimize can change the file even before tables are created.
+    try {
+      const version = this.userVersion
+      const fresh =
+        version === 0 &&
+        !this.db
+          .query(
+            "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*' LIMIT 1"
+          )
+          .get()
+      if (version !== SCHEMA_VERSION && !fresh) {
+        throw new Error(
+          `Unsupported Kenium database schema v${version}; expected v${SCHEMA_VERSION} or an empty database`
+        )
+      }
+    } catch (error) {
+      this.db.close()
+      throw error
+    }
 
     for (const pragma of [
       'busy_timeout = 1000',
@@ -96,6 +118,11 @@ export class SimpleDB {
     this.collections.set(name, collection)
 
     return collection
+  }
+
+  get userVersion() {
+    return this.db.query<{ user_version: number }>('PRAGMA user_version').get()
+      ?.user_version
   }
 
   transaction(callback: () => void): void {

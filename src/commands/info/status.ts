@@ -5,10 +5,13 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
 import { presenceState as state } from '../../events/gateway/botReady.ts'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
+import { getContextLanguage } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
 
 const CPU_CACHE = {
@@ -24,32 +27,21 @@ const BANNER_CACHE = {
   ttl: 7 * 24 * 60 * 60 * 1000 // 7 days
 }
 
-function formatDates(totalSeconds: number): string {
-  const SECONDS_IN_DAY = 86400
-  const SECONDS_IN_HOUR = 3600
-  const SECONDS_IN_MINUTE = 60
-
-  if (totalSeconds >= SECONDS_IN_DAY) {
-    const days = Math.floor(totalSeconds / SECONDS_IN_DAY)
-
-    return `${days} day${days > 1 ? 's' : ''}`
-  }
-
-  if (totalSeconds >= SECONDS_IN_HOUR) {
-    const hours = Math.floor(totalSeconds / SECONDS_IN_HOUR)
-
-    return `${hours} hour${hours > 1 ? 's' : ''}`
-  }
-
-  if (totalSeconds >= SECONDS_IN_MINUTE) {
-    const minutes = Math.floor(totalSeconds / SECONDS_IN_MINUTE)
-
-    return `${minutes} minute${minutes > 1 ? 's' : ''}`
-  }
-
-  const seconds = Math.floor(totalSeconds)
-
-  return `${seconds} second${seconds !== 1 ? 's' : ''}`
+function formatDates(seconds: number, lang: string) {
+  const unit =
+    seconds >= 86400
+      ? 'day'
+      : seconds >= 3600
+        ? 'hour'
+        : seconds >= 60
+          ? 'minute'
+          : 'second'
+  const divisor = { day: 86400, hour: 3600, minute: 60, second: 1 }[unit]
+  return new Intl.NumberFormat(lang === 'br' ? 'pt-BR' : lang, {
+    style: 'unit',
+    unit,
+    unitDisplay: 'long'
+  }).format(Math.floor(seconds / divisor))
 }
 
 function formatMemoryUsage(bytes: number): string {
@@ -103,6 +95,8 @@ class statusCmds extends Command {
       return
     }
 
+    const lang = getContextLanguage(ctx)
+    const t = ctx.t.get(lang)
     const now = Date.now()
     if (now - CPU_CACHE.lastCheck > 5000) {
       CPU_CACHE.loadAvg = loadavg()
@@ -145,18 +139,23 @@ class statusCmds extends Command {
     const embed = new Embed()
       .setColor(0x100e09)
       .setDescription(
-        `Hello, I am **${client.me?.username}**, a music bot created by [\`mushroom0162\`](https://github.com/ToddyTheNoobDud). Here is my current status:`
+        t.status.intro
+          .replace(
+            '{creator}',
+            '[`mushroom0162`](https://github.com/ToddyTheNoobDud)'
+          )
+          .replace('{bot}', () => client.me.username)
       )
       .addFields(
         {
           inline: true,
-          name: '`📋` Info',
-          value: `\`📦\` Guilds: ${guildCount}\n\`👤\`Users: ${userCount}\n\`🎤\`Players: ${totalPlayers || client.aqua.players.size} / Playing: ${playingPlayers || 0}`
+          name: `\`📋\` ${t.playlist.view.info}`,
+          value: `\`📦\` ${t.status.servers}: ${guildCount}\n\`👤\`${t.status.users}: ${userCount}\n\`🎤\`${t.status.players}: ${totalPlayers || client.aqua.players.size} / ${t.status.playing}: ${playingPlayers || 0}`
         },
         {
           inline: true,
-          name: '`🖥️` System',
-          value: `\`💻\` Heap: ${formatMemoryUsage(memory.heapUsed)}\n\`📦\` RSS: ${formatMemoryUsage(memory.rss)}\n\`🕛\`Uptime: ${formatDates(process.uptime())}\n\`🛜\` Ping: ${pingText}`
+          name: `\`🖥️\` ${t.help.system}`,
+          value: `\`💻\` Heap: ${formatMemoryUsage(memory.heapUsed)}\n\`📦\` RSS: ${formatMemoryUsage(memory.rss)}\n\`🕛\`${t.status.uptime}: ${formatDates(process.uptime(), lang)}\n\`🛜\` ${t.status.ping}: ${pingText}`
         }
       )
 
@@ -173,8 +172,9 @@ export default defineCommand(
   statusCmds,
   Declare({
     name: 'status',
-    description: 'status of the bot'
+    description: English.commands.status
   }),
+  LocalesT(undefined, 'commands.status'),
   Cooldown.user(1000 * 60, { uses: 2 }),
   Middlewares(['cooldown'])
 )

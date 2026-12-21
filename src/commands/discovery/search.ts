@@ -6,11 +6,13 @@ import {
   Container,
   createStringOption,
   Declare,
+  LocalesT,
   type Message,
   Middlewares,
   Options,
   type WebhookMessage
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import {
   canUsePlayerControl,
   enqueueTrack,
@@ -84,11 +86,13 @@ type SectionComponent = {
 
 const options = {
   query: createStringOption({
-    description: 'The song you want to search for',
+    description: English.options.query,
+    locales: { description: 'options.query' },
     required: true
   }),
   platform: createStringOption({
-    description: 'Choose which platform to search first',
+    description: English.options.platform,
+    locales: { description: 'options.platform' },
     required: false,
     choices: [
       { name: 'YouTube', value: 'youtube' },
@@ -233,20 +237,15 @@ class SearchCommand extends Command {
     translations: Translations
   ): string {
     const emoji = platform.emoji
-    const titleValue = track.title || 'Unknown'
+    const titleValue = track.title || translations.common.unknown
     const title = truncate(titleValue, UI_LIMITS.TITLE)
     const author = truncate(
-      String(
-        track.info?.author ||
-          track.author ||
-          translations.common?.unknown ||
-          'Unknown'
-      ),
+      String(track.info?.author || track.author || translations.common.unknown),
       UI_LIMITS.AUTHOR
     )
     const uri = track.uri || '#'
     const length = track.length || 0
-    const authorLabel = String(translations.player?.author || 'Author')
+    const authorLabel = String(translations.player.author)
 
     return [
       `**${index + 1}** ${emoji} [\`${title}\`](${uri})`,
@@ -271,7 +270,7 @@ class SearchCommand extends Command {
       accessory: {
         type: 2,
         custom_id: `ignore_select_${index}`,
-        label: index === 0 ? 'Play First' : 'Play',
+        label: translations.playlist.view.play,
         style: index === 0 ? 1 : CONFIG.BUTTON_STYLE_SELECTION
       }
     }
@@ -291,7 +290,7 @@ class SearchCommand extends Command {
     > = [
       {
         type: 10,
-        content: `-# Query | \`${query}\` | audition one lane at a time`
+        content: `-# ${translations.options.query} | \`${query}\``
       },
       { type: 1, components: this.createPlatformButtons(platform) },
       { type: 14, divider: true, spacing: 2 },
@@ -403,7 +402,7 @@ class SearchCommand extends Command {
 
     if (!getQueueCapacity(player)) {
       await i.followup({
-        content: 'The queue limit is 1,000 tracks.',
+        content: translations.errors.limit,
         flags: 64
       })
 
@@ -419,15 +418,15 @@ class SearchCommand extends Command {
     if (!freshTrack || !enqueueTrack(player, freshTrack, state)) {
       await i.followup({
         content: state.cancelled
-          ? 'Playback loading was cancelled.'
-          : 'The track could not be added; the queue limit is 1,000 tracks.',
+          ? translations.errors.cancelled
+          : translations.errors.limit,
         flags: 64
       })
 
       return
     }
 
-    const titleValue = track.title || 'Unknown'
+    const titleValue = track.title || translations.common.unknown
     await i.followup({
       content: `${translations.search.trackAdded}: **${titleValue.slice(0, 30)}${titleValue.length > 30 ? '...' : ''}**`,
       flags: 64
@@ -483,6 +482,7 @@ export default defineCommand(
   Middlewares(['checkVoice']),
   Declare({
     name: 'search',
-    description: 'Search for a song on music platforms'
-  })
+    description: English.commands.search
+  }),
+  LocalesT(undefined, 'commands.search')
 )

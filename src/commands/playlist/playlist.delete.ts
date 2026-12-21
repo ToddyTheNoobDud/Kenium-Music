@@ -2,9 +2,11 @@ import {
   type CommandContext,
   createStringOption,
   Declare,
+  LocalesT,
   Options,
   SubCommand
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import {
@@ -20,7 +22,8 @@ import {
 
 const options = {
   name: createStringOption({
-    description: 'Playlist name',
+    description: English.options.playlist,
+    locales: { description: 'options.playlist' },
     required: true,
     autocomplete: async (interaction) => {
       return handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
@@ -32,7 +35,8 @@ class DeleteCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
     const { name: playlistName } = ctx.options
     const userId = ctx.author.id
-    const t = getContextTranslations(ctx).playlist.delete
+    const lang = getContextTranslations(ctx)
+    const t = lang.playlist.delete
 
     const playlist = getPlaylistsCollection().findOne(
       {
@@ -47,11 +51,8 @@ class DeleteCommandBase extends SubCommand {
         embeds: [
           createEmbed(
             'error',
-            t?.notFound || 'Playlist Not Found',
-            (t?.notFoundDesc || 'No playlist named "{name}" exists!').replace(
-              '{name}',
-              playlistName
-            ),
+            lang.playlist.notFound,
+            lang.playlist.notFoundDesc.replace('{name}', playlistName),
             [],
             ctx.client.me?.avatarURL()
           )
@@ -71,11 +72,8 @@ class DeleteCommandBase extends SubCommand {
 
     const embed = createEmbed(
       'success',
-      t?.deleted || 'Playlist Deleted',
-      (t?.deletedDesc || 'Successfully deleted playlist "{name}"').replace(
-        '{name}',
-        playlistName
-      ),
+      t.deleted,
+      t.deletedDesc.replace('{name}', playlistName),
       [],
       ctx.client.me?.avatarURL()
     )
@@ -88,7 +86,8 @@ export const DeleteCommand = defineCommand(
   DeleteCommandBase,
   Declare({
     name: 'delete',
-    description: '🗑️ Delete a playlist'
+    description: English.playlistCommands.delete
   }),
+  LocalesT(undefined, 'playlistCommands.delete'),
   Options(options)
 )

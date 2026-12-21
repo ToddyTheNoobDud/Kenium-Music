@@ -4,9 +4,11 @@ import {
   createStringOption,
   Declare,
   Embed,
+  LocalesT,
   Middlewares,
   Options
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { EMBED_COLOR } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
@@ -15,24 +17,33 @@ import { safeDefer } from '../../shared/interactions.ts'
 
 const options = {
   filters: createStringOption({
-    description: 'Choose an audio filter preset.',
+    description: English.options.filter,
+    locales: { description: 'options.filter' },
     required: true,
     choices: [
-      { name: '8D', value: '8d' },
-      { name: 'Equalizer', value: 'equalizer' },
-      { name: 'Karaoke', value: 'karaoke' },
-      { name: 'Timescale', value: 'timescale' },
-      { name: 'Tremolo', value: 'tremolo' },
-      { name: 'Vibrato', value: 'vibrato' },
-      { name: 'Rotation', value: 'rotation' },
-      { name: 'Distortion', value: 'distortion' },
-      { name: 'Channel Mix', value: 'channelMix' },
-      { name: 'Low Pass', value: 'lowPass' },
-      { name: 'Bassboost', value: 'bassboost' },
-      { name: 'Slowmode', value: 'slowmode' },
-      { name: 'Nightcore', value: 'nightcore' },
-      { name: 'Vaporwave', value: 'vaporwave' },
-      { name: 'Clear', value: 'clear' }
+      { name: '8D', value: '8d', locales: 'filters.8d' },
+      { name: 'Equalizer', value: 'equalizer', locales: 'filters.equalizer' },
+      { name: 'Karaoke', value: 'karaoke', locales: 'filters.karaoke' },
+      { name: 'Timescale', value: 'timescale', locales: 'filters.timescale' },
+      { name: 'Tremolo', value: 'tremolo', locales: 'filters.tremolo' },
+      { name: 'Vibrato', value: 'vibrato', locales: 'filters.vibrato' },
+      { name: 'Rotation', value: 'rotation', locales: 'filters.rotation' },
+      {
+        name: 'Distortion',
+        value: 'distortion',
+        locales: 'filters.distortion'
+      },
+      {
+        name: 'Channel Mix',
+        value: 'channelMix',
+        locales: 'filters.channelMix'
+      },
+      { name: 'Low Pass', value: 'lowPass', locales: 'filters.lowPass' },
+      { name: 'Bassboost', value: 'bassboost', locales: 'filters.bassboost' },
+      { name: 'Slowmode', value: 'slowmode', locales: 'filters.slowmode' },
+      { name: 'Nightcore', value: 'nightcore', locales: 'filters.nightcore' },
+      { name: 'Vaporwave', value: 'vaporwave', locales: 'filters.vaporwave' },
+      { name: 'Clear', value: 'clear', locales: 'filters.clear' }
     ] as const
   })
 }
@@ -56,7 +67,7 @@ class FiltersCommand extends Command {
       const player = client.aqua.players.get(guildId)
       if (!player) {
         await ctx.editOrReply({
-          content: t.player?.noPlayer || 'No music player found.',
+          content: t.player.noPlayer,
           flags: 64
         })
 
@@ -123,19 +134,18 @@ class FiltersCommand extends Command {
           break
         default:
           await ctx.editOrReply({
-            content: t.player?.filterInvalid || 'Invalid filter selected.',
+            content: t.player.filterInvalid,
             flags: 64
           })
 
           return
       }
 
-      const filterName = t.filters?.[filters] || filters
+      const filterName = t.filters[filters]
       const appliedText =
         filters === 'clear'
-          ? t.player?.filtersCleared || 'Cleared all filters.'
-          : t.player?.filterApplied?.replace('{filter}', filterName) ||
-            `Applied **${filterName}** filter.`
+          ? t.player.filtersCleared
+          : t.player.filterApplied.replace('{filter}', filterName)
 
       await ctx.editOrReply({
         embeds: [new Embed().setDescription(appliedText).setColor(EMBED_COLOR)],
@@ -155,7 +165,8 @@ export default defineCommand(
   Options(options),
   Declare({
     name: 'filters',
-    description: 'Apply an audio filter to the current track.'
+    description: English.commands.filters
   }),
+  LocalesT(undefined, 'commands.filters'),
   Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
 )

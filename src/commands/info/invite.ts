@@ -1,4 +1,11 @@
-import { Command, type CommandContext, Container, Declare } from 'seyfert'
+import {
+  Command,
+  type CommandContext,
+  Container,
+  Declare,
+  LocalesT
+} from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
 
@@ -28,13 +35,13 @@ class iunvitecmds extends Command {
               type: 2,
               style: 5,
               emoji: { id: '1413636321557217280', name: 'Github' },
-              label: 'GitHub',
+              label: t.invite.github,
               url: 'https://github.com/ToddyTheNoobDud/Kenium-Music'
             },
             {
               type: 2,
               style: 5,
-              label: 'Website',
+              label: t.invite.website,
               emoji: { id: '1413636728283201566', name: 'DiscordI' },
               url: 'https://kenium-wtf.vercel.app/'
             }
@@ -52,6 +59,7 @@ export default defineCommand(
   iunvitecmds,
   Declare({
     name: 'invite',
-    description: 'invite kenium cuz yes.'
-  })
+    description: English.commands.invite
+  }),
+  LocalesT(undefined, 'commands.invite')
 )

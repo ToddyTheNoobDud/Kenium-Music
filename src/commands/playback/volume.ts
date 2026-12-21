@@ -4,16 +4,19 @@ import {
   createIntegerOption,
   Declare,
   Embed,
+  LocalesT,
   Middlewares,
   Options
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
 
 const options = {
   volume: createIntegerOption({
-    description: 'Volume, min is 0 and max is 200',
+    description: English.options.volume,
+    locales: { description: 'options.volume' },
     max_value: 200,
     min_value: 0,
     required: true
@@ -36,11 +39,7 @@ class Volume extends Command {
       if (volume < 0 || volume > 200) {
         return ctx.write({
           embeds: [
-            new Embed()
-              .setColor(0x100e09)
-              .setDescription(
-                t.volume?.rangeError || 'Use an integer between 0 and 200.'
-              )
+            new Embed().setColor(0x100e09).setDescription(t.volume.rangeError)
           ]
         })
       }
@@ -51,10 +50,7 @@ class Volume extends Command {
         embeds: [
           new Embed()
             .setDescription(
-              (t.player?.volumeSet || 'Volume set to {volume}%.').replace(
-                '{volume}',
-                volume.toString()
-              )
+              t.player.volumeSet.replace('{volume}', volume.toString())
             )
             .setColor(0x100e09)
         ],
@@ -75,7 +71,8 @@ export default defineCommand(
   Options(options),
   Declare({
     name: 'volume',
-    description: 'Change the volume of the music player in the guild'
+    description: English.commands.volume
   }),
+  LocalesT(undefined, 'commands.volume'),
   Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
 )

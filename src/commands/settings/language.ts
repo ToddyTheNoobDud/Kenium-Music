@@ -6,6 +6,7 @@ import {
   LocalesT,
   Options
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import {
   getContextLanguage,
@@ -13,11 +14,12 @@ import {
   getLanguageDisplayName
 } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
-import { getGuildLang, setGuildLang } from '../../storage/guildSettings.ts'
+import { setGuildLang } from '../../storage/guildSettings.ts'
 
 const options = {
   language: createStringOption({
-    description: 'Choose the language used for this server.',
+    description: English.options.language,
+    locales: { description: 'options.language' },
     required: true,
     choices: getLanguageChoices()
   })
@@ -33,7 +35,7 @@ class LanguageCommand extends Command {
 
     if (!ctx.guildId) {
       await ctx.editOrReply({
-        content: 'This command can only be used in a server.',
+        content: ctx.t.get('en').errors.serverOnly,
         flags: 64
       })
 
@@ -45,11 +47,13 @@ class LanguageCommand extends Command {
       const currentLang = getContextLanguage(ctx)
       const currentTranslations = ctx.t.get(currentLang)
 
-      if (getGuildLang(ctx.guildId) === language) {
+      const displayName = getLanguageDisplayName(language)
+      if (currentLang === language) {
         await ctx.editOrReply({
-          content:
-            currentTranslations.success?.settingAlradySet ||
-            'The language is already set to that option.',
+          content: currentTranslations.success.settingAlreadySet.replace(
+            '{lang}',
+            displayName
+          ),
           flags: 64
         })
 
@@ -58,13 +62,9 @@ class LanguageCommand extends Command {
 
       const success = setGuildLang(ctx.guildId, language)
       const translations = ctx.t.get(language)
-      const displayName = getLanguageDisplayName(language)
       const content = success
-        ? translations.success?.languageSet?.replace(
-            '{language}',
-            displayName
-          ) || `Language set to ${displayName}`
-        : translations.errors?.databaseError || 'Failed to save settings'
+        ? translations.success.languageSet.replace('{lang}', displayName)
+        : currentTranslations.errors.databaseError
 
       await ctx.editOrReply({ content, flags: 64 })
     } catch (error) {
@@ -72,7 +72,7 @@ class LanguageCommand extends Command {
       const currentLang = getContextLanguage(ctx)
       const t = ctx.t.get(currentLang)
       await ctx.editOrReply({
-        content: t.errors?.general || 'An error occurred',
+        content: t.errors.general,
         flags: 64
       })
     }
@@ -83,9 +83,9 @@ export default defineCommand(
   LanguageCommand,
   Declare({
     name: 'language',
-    description: 'Set the language of the bot',
+    description: English.commands.language,
     defaultMemberPermissions: ['Administrator']
   }),
-  LocalesT('commands.language.name', 'commands.language.description'),
+  LocalesT(undefined, 'commands.language'),
   Options(options)
 )

@@ -3,8 +3,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -30,9 +32,7 @@ class destroycmd extends Command {
 
       await ctx.editOrReply({
         embeds: [
-          new Embed()
-            .setDescription(t.player?.destroyed || 'Destroyed the music')
-            .setColor(0x100e09)
+          new Embed().setDescription(t.player.destroyed).setColor(0x100e09)
         ],
         flags: 64
       })
@@ -50,7 +50,8 @@ export default defineCommand(
   destroycmd,
   Declare({
     name: 'destroy',
-    description: 'destroy the music'
+    description: English.commands.destroy
   }),
+  LocalesT(undefined, 'commands.destroy'),
   Middlewares(['checkPlayer', 'checkVoice'])
 )

@@ -5,9 +5,11 @@ import {
   createAttachmentOption,
   Declare,
   Embed,
+  LocalesT,
   Middlewares,
   Options
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import {
   enqueueTrack,
   getQueueCapacity,
@@ -31,7 +33,8 @@ import { safeDefer } from '../../shared/interactions.ts'
 
 const options = {
   file: createAttachmentOption({
-    description: 'The file to import',
+    description: English.options.file,
+    locales: { description: 'options.file' },
     required: true
   })
 }
@@ -59,7 +62,7 @@ class importcmds extends Command {
       }
 
       if (!getQueueCapacity(player)) {
-        await ctx.editOrReply({ content: 'The queue limit is 1,000 tracks.' })
+        await ctx.editOrReply({ content: t.errors.limit })
 
         return
       }
@@ -67,7 +70,7 @@ class importcmds extends Command {
       const state = getQueueLoadState(player)
       const fileContent = await fetchImportFile(file)
       if (state.cancelled || player.destroyed) {
-        await ctx.editOrReply({ content: 'Import cancelled.' })
+        await ctx.editOrReply({ content: t.errors.cancelled })
 
         return
       }
@@ -75,9 +78,7 @@ class importcmds extends Command {
       if (!fileContent.trim()) {
         await ctx.editOrReply({
           embeds: [
-            new Embed()
-              .setDescription(t?.import?.emptyFile || '❌ The file is empty')
-              .setColor(0xff0000)
+            new Embed().setDescription(t.import.emptyFile).setColor(0xff0000)
           ]
         })
 
@@ -95,10 +96,7 @@ class importcmds extends Command {
         await ctx.editOrReply({
           embeds: [
             new Embed()
-              .setDescription(
-                t?.import?.noValidTracks ||
-                  '❌ No valid tracks found in the file'
-              )
+              .setDescription(t.import.noValidTracks)
               .setColor(0xff0000)
           ]
         })
@@ -106,9 +104,10 @@ class importcmds extends Command {
         return
       }
 
-      const importingText =
-        t?.import?.importing?.replace('{count}', tracks.length.toString()) ||
-        `🎵 Importing ${tracks.length} tracks...`
+      const importingText = t.import.importing.replace(
+        '{count}',
+        tracks.length.toString()
+      )
 
       const embed = new Embed().setDescription(importingText).setColor(0x00ff00)
 
@@ -130,7 +129,7 @@ class importcmds extends Command {
             resolveTrack(client.aqua, track, ctx.interaction.user, state)
         )
         if (state.cancelled || player.destroyed) {
-          await ctx.editOrReply({ content: 'Import cancelled.' })
+          await ctx.editOrReply({ content: t.errors.cancelled })
 
           return
         }
@@ -145,29 +144,24 @@ class importcmds extends Command {
 
       await maybeStartPlayback(player)
 
-      const completeTitle = t?.import?.complete || '🔥 Import Complete'
-      const successText =
-        t?.import?.successfullyImported?.replace(
-          '{count}',
-          successCount.toString()
-        ) || `✅ Successfully imported: **${successCount}** tracks`
+      const completeTitle = t.import.complete
+      const successText = t.import.successfullyImported.replace(
+        '{count}',
+        successCount.toString()
+      )
       const failText =
         failCount > 0
-          ? t?.import?.failedToImport?.replace(
-              '{count}',
-              failCount.toString()
-            ) || `❌ Failed to import: **${failCount}** tracks`
+          ? t.import.failedToImport.replace('{count}', failCount.toString())
           : ''
-      const totalText =
-        t?.import?.totalQueueSize?.replace(
-          '{count}',
-          player.queue.size.toString()
-        ) || `🎵 Total queue size: **${player.queue.size}** tracks`
+      const totalText = t.import.totalQueueSize.replace(
+        '{count}',
+        player.queue.size.toString()
+      )
 
       const omitted = validTracks.length - successCount - failCount
       const limitText =
         omitted > 0
-          ? `${omitted} track(s) omitted; the queue limit is 1,000 tracks.`
+          ? `${t.queue.omitted.replace('{count}', String(omitted))} ${t.errors.limit}`
           : ''
       const description = [successText, failText, totalText, limitText]
         .filter(Boolean)
@@ -188,7 +182,7 @@ class importcmds extends Command {
       const message =
         error instanceof ImportFileError
           ? error.message
-          : 'The file could not be imported. Please try again.'
+          : ctx.t.get(getContextLanguage(ctx)).playlist.import.importFailed
 
       try {
         await ctx.editOrReply({
@@ -213,8 +207,9 @@ export default defineCommand(
   Cooldown.user(1000 * 60, { uses: 2 }),
   Declare({
     name: 'import',
-    description: 'Import a queue from a file (txt, pdf)'
+    description: English.commands.import
   }),
+  LocalesT(undefined, 'commands.import'),
   Options(options),
   Middlewares(['checkVoice', 'cooldown', 'checkPlayer'])
 )

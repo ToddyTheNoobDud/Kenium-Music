@@ -3,8 +3,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -56,7 +58,8 @@ export default defineCommand(
   pauseCmds,
   Declare({
     name: 'pause',
-    description: 'pause the music'
+    description: English.commands.pause
   }),
+  LocalesT(undefined, 'commands.pause'),
   Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
 )

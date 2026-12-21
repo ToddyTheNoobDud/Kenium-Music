@@ -11,6 +11,7 @@ import {
   getPlaylistTracks
 } from '../storage/db.ts'
 import { COLORS, ICONS } from './constants.ts'
+import { getContextLanguage } from './i18n.ts'
 
 const MAX_AUTOCOMPLETE_OPTIONS = 25
 const PLAYLIST_NAME_CACHE = createPlaylistNameCache()
@@ -174,7 +175,13 @@ export const handlePlaylistAutocomplete = async (
   return interaction.respond(
     names.length
       ? names.map((name) => ({ name: name.slice(0, 100), value: name }))
-      : [{ name: 'No Playlists', value: 'No Playlists' }]
+      : [
+          {
+            name: interaction.client.t(getContextLanguage(interaction)).get()
+              .playlist.view.noPlaylists,
+            value: 'No Playlists'
+          }
+        ]
   )
 }
 
@@ -184,13 +191,12 @@ export const invalidatePlaylistNameCache = (userId: string) =>
 export const handleTrackAutocomplete = async (
   interaction: AutocompleteInteraction
 ) => {
+  const t = interaction.client.t(getContextLanguage(interaction)).get()
   try {
     const query = String(interaction.getInput() ?? '').trim()
 
     if (!query) {
-      return interaction.respond([
-        { name: 'Start typing to search...', value: 'empty' }
-      ])
+      return interaction.respond([{ name: t.options.query, value: 'empty' }])
     }
 
     const result = await interaction.client.aqua.resolve({
@@ -201,15 +207,18 @@ export const handleTrackAutocomplete = async (
     const options =
       tracks.length > 0
         ? tracks.slice(0, MAX_AUTOCOMPLETE_OPTIONS).map((track) => ({
-            name: String(track.title || track.uri || 'Unknown').slice(0, 100),
+            name: String(track.title || track.uri || t.common.unknown).slice(
+              0,
+              100
+            ),
             value: String(track.uri || '')
           }))
-        : [{ name: 'No Tracks Found', value: 'no_tracks' }]
+        : [{ name: t.player.noTrackFound, value: 'no_tracks' }]
 
     return interaction.respond(options)
   } catch {
     return interaction.respond([
-      { name: 'Search Error', value: 'search_error' }
+      { name: t.search.searchError, value: 'search_error' }
     ])
   }
 }
@@ -218,9 +227,10 @@ export const handleTrackIndexAutocomplete = async (
   interaction: AutocompleteInteraction,
   playlistsCollection: PlaylistCollection
 ) => {
+  const t = interaction.client.t(getContextLanguage(interaction)).get()
   const playlistName = interaction.options.getString('playlist')
   if (!playlistName) {
-    return interaction.respond([{ name: 'Select playlist first', value: 0 }])
+    return interaction.respond([{ name: t.options.playlist, value: 0 }])
   }
 
   const playlist = playlistsCollection.findOne({
@@ -229,7 +239,7 @@ export const handleTrackIndexAutocomplete = async (
   })
 
   if (!playlist) {
-    return interaction.respond([{ name: 'Playlist not found', value: 0 }])
+    return interaction.respond([{ name: t.playlist.notFound, value: 0 }])
   }
 
   const tracks = getPlaylistTracks(playlist._id, {
@@ -238,11 +248,11 @@ export const handleTrackIndexAutocomplete = async (
   })
 
   if (tracks.length === 0) {
-    return interaction.respond([{ name: 'No Tracks', value: 0 }])
+    return interaction.respond([{ name: t.playlist.view.empty, value: 0 }])
   }
 
   const options = tracks.map((track, index) => ({
-    name: `${index + 1}. ${String(track.title || 'Untitled').slice(0, 80)}`,
+    name: `${index + 1}. ${String(track.title || t.common.unknown).slice(0, 80)}`,
     value: index + 1
   }))
 

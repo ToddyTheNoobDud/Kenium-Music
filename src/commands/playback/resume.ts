@@ -3,8 +3,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -24,7 +26,7 @@ class resumecmds extends Command {
         await ctx.editOrReply({
           embeds: [
             new Embed()
-              .setDescription(t.player?.alreadyResumed)
+              .setDescription(t.player.alreadyResumed)
               .setColor(0x100e09)
           ],
           flags: 64
@@ -37,7 +39,7 @@ class resumecmds extends Command {
 
       await ctx.editOrReply({
         embeds: [
-          new Embed().setDescription(t.player?.resumed).setColor(0x100e09)
+          new Embed().setDescription(t.player.resumed).setColor(0x100e09)
         ],
         flags: 64
       })
@@ -55,7 +57,8 @@ export default defineCommand(
   resumecmds,
   Declare({
     name: 'resume',
-    description: 'resume the music'
+    description: English.commands.resume
   }),
+  LocalesT(undefined, 'commands.resume'),
   Middlewares(['checkPlayer', 'checkVoice', 'checkTrack'])
 )

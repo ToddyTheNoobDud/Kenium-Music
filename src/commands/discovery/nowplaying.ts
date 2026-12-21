@@ -3,9 +3,11 @@ import {
   Command,
   type CommandContext,
   Declare,
+  LocalesT,
   MessageFlags,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { startCard } from '../../playback/nowPlaying.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
@@ -54,7 +56,8 @@ export default defineCommand(
   Cooldown.user(1000 * 60, { uses: 2 }),
   Declare({
     name: 'nowplaying',
-    description: 'Displays the currently playing song.'
+    description: English.commands.nowplaying
   }),
+  LocalesT(undefined, 'commands.nowplaying'),
   Middlewares(['cooldown', 'checkPlayer'])
 )

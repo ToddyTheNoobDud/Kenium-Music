@@ -4,8 +4,10 @@ import {
   type CommandContext,
   Declare,
   Embed,
+  LocalesT,
   Middlewares
 } from 'seyfert'
+import English from '../../languages/en.ts'
 import { createPlayerConnection } from '../../playback/player.ts'
 import { EMBED_COLOR } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
@@ -42,9 +44,7 @@ class TwentyFourSevenCommand extends Command {
         voiceChannelId = voiceState?.channelId ?? null
         if (!voiceChannelId) {
           await ctx.editOrReply({
-            content:
-              t.player?.noVoiceChannel ||
-              'You must be in a voice channel to use this command.',
+            content: t.player.noVoiceChannel,
             flags: 64
           })
 
@@ -71,20 +71,14 @@ class TwentyFourSevenCommand extends Command {
       void update247Nickname(ctx.client, guildId, newEnabled)
 
       const embed = new Embed()
-        .setTitle(t.mode247?.title || '24/7 Mode')
-        .setDescription(
-          newEnabled
-            ? t.mode247?.enabled ||
-                '24/7 mode is enabled. I will stay in your voice channel and keep the player alive when idle.'
-            : t.mode247?.disabled ||
-                '24/7 mode is disabled. I can disconnect again after the idle timeout.'
-        )
+        .setTitle(t.mode247.title)
+        .setDescription(newEnabled ? t.mode247.enabled : t.mode247.disabled)
         .setColor(EMBED_COLOR)
         .setTimestamp()
 
       if (newEnabled && voiceChannelId) {
         embed.addFields({
-          name: 'Connected Channel',
+          name: t.playlist.play.channel,
           value: `<#${voiceChannelId}>`,
           inline: true
         })
@@ -104,9 +98,9 @@ export default defineCommand(
   TwentyFourSevenCommand,
   Declare({
     name: '247',
-    description:
-      'Keep the bot connected and prevent the player from timing out.'
+    description: English.commands['247']
   }),
+  LocalesT(undefined, 'commands.247'),
   Cooldown.user(60000, { uses: 2 }),
   Middlewares(['cooldown', 'checkVoice'])
 )

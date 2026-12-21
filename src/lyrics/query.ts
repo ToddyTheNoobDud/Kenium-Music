@@ -132,8 +132,7 @@ const shouldUseHints = (query: string, hints?: LyricsSearchHints) => {
 
 export const buildSearchTarget = (
   query: string,
-  hints?: LyricsSearchHints,
-  provider: 'lrclib' | 'musixmatch' = 'lrclib'
+  hints?: LyricsSearchHints
 ): SearchTarget | null => {
   const cleanedQuery = norm(query)
   const trustedHints = shouldUseHints(cleanedQuery, hints)
@@ -158,7 +157,7 @@ export const buildSearchTarget = (
   if (
     !artist &&
     hintArtist &&
-    (provider === 'musixmatch' || !isGenericUploader(hintArtist)) &&
+    !isGenericUploader(hintArtist) &&
     (!cleanedQuery || trustedHints || similarity(title, hintTitle) >= 0.86)
   ) {
     artist = hintArtist

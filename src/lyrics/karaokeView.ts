@@ -11,6 +11,8 @@ import {
   Thumbnail
 } from 'seyfert'
 
+import type { Translations } from '../shared/i18n.ts'
+
 const ACCENT_COLOR = '#100e09'
 const ERROR_COLOR = '#e74c3c'
 export type LyricLine = {
@@ -35,20 +37,16 @@ export const errorContainer = (
     )
 
 export const endedContainer = (
-  reason: 'stopped' | 'finished' | 'error' | 'changed'
+  reason: 'stopped' | 'finished' | 'error' | 'changed',
+  t: Translations
 ) =>
-  new Container().setColor(ERROR_COLOR).addComponents(
-    new TextDisplay().setContent('## KARAOKE STAGE'),
-    divider(),
-    new TextDisplay().setContent(
-      {
-        stopped: 'Session stopped by a user.',
-        finished: 'Track finished. Stage lights down.',
-        error: 'The karaoke display has been closed.',
-        changed: 'Track changed. Karaoke closed to avoid stale lyrics.'
-      }[reason]
+  new Container()
+    .setColor(ERROR_COLOR)
+    .addComponents(
+      new TextDisplay().setContent(`## ${t.karaoke.sessionEnded}`),
+      divider(),
+      new TextDisplay().setContent(t.karaoke[reason])
     )
-  )
 
 const viewportLine = (line: LyricLine, kind: 'past' | 'current' | 'next') => {
   const t = cleanLyricText(line.line) || '...'
@@ -56,14 +54,14 @@ const viewportLine = (line: LyricLine, kind: 'past' | 'current' | 'next') => {
   return kind === 'current' ? `## ${t}` : `-# ${t}`
 }
 
-function viewport(lines: LyricLine[], lineIndex: number) {
+function viewport(t: Translations, lines: LyricLine[], lineIndex: number) {
   if (lineIndex < 0) {
     const preview = lines
       .slice(0, 2)
       .map((line) => viewportLine(line, 'next'))
       .join('\n')
 
-    return `### Mic check\n-# First line coming up\n\n${preview}`
+    return `### ${t.common.loading}\n\n${preview}`
   }
 
   const currentLine = lines[lineIndex]
@@ -80,28 +78,35 @@ function viewport(lines: LyricLine[], lineIndex: number) {
   }
   parts.push(viewportLine(currentLine, 'current'))
   if (next) {
-    parts.push('', '-# UP NEXT', viewportLine(next, 'next'))
+    parts.push('', `-# ${t.common.next}`, viewportLine(next, 'next'))
   } else if (lineIndex === lines.length - 1) {
-    parts.push('', '-# FINAL LINE  •  bring it home')
+    parts.push('', `-# ${t.karaoke.final}`)
   }
 
   return parts.join('\n')
 }
 
 export const karaokeContainer = (
-  details: { artist: string; artworkUrl?: string; title: string; uri?: string },
+  details: {
+    t: Translations
+    artist: string
+    artworkUrl?: string
+    title: string
+    uri?: string
+  },
   lines: LyricLine[],
   lineIndex: number
 ) => {
+  const { t } = details
   const stop = new Button()
     .setCustomId('ignore_karaoke-stop')
-    .setLabel('Stop')
+    .setLabel(t.karaoke.stop)
     .setStyle(ButtonStyle.Secondary)
 
   const linked = details.uri
     ? `[${details.title}](${details.uri})`
     : details.title
-  const headerText = `## KARAOKE\n**${linked}**\n-# ${details.artist || 'Unknown artist'}  •  synchronized lyrics`
+  const headerText = `## KARAOKE\n**${linked}**\n-# ${details.artist || t.common.unknown}  •  ${t.lyrics.syncedLyrics}`
   const header = details.artworkUrl
     ? new Section()
         .addComponents(new TextDisplay().setContent(headerText))
@@ -114,13 +119,11 @@ export const karaokeContainer = (
       .addComponents(
         header,
         divider(),
-        new TextDisplay().setContent(
-          'No time-synced lyrics available for this track.'
-        )
+        new TextDisplay().setContent(t.karaoke.noLyricsAvailable)
       )
   }
 
-  const content = viewport(lines, lineIndex)
+  const content = viewport(t, lines, lineIndex)
   if (content === null) {
     return new Container()
       .setColor(ACCENT_COLOR)
