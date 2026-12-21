@@ -33,6 +33,7 @@ import {
   topUpPlaylistBuffer
 } from './src/playlists/playback.ts'
 import { APP_VERSION } from './src/shared/constants.ts'
+import { setupLogging } from './src/shared/logger.ts'
 import { closeDatabase, initDatabase } from './src/storage/db.ts'
 import { isTwentyFourSevenEnabled } from './src/storage/guildSettings.ts'
 import {
@@ -57,6 +58,7 @@ if (!id) {
   process.exit(1)
 }
 
+const aquaLogger = setupLogging()
 const client = new Client({
   plugins,
   onShardDisconnect({ shardId, code, reason }) {
@@ -80,6 +82,7 @@ const aqua = new RecoveryAqua(
     }
   ],
   {
+    logger: aquaLogger,
     defaultSearchPlatform: 'ytsearch',
     infiniteReconnects: true,
     autoResume: true,
