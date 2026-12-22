@@ -1,310 +1,309 @@
 import {
-  type APIContainerComponent,
-  type APITextDisplayComponent,
+  type APIButtonComponentWithCustomId,
+  AttachmentBuilder,
   ButtonStyle,
-  Container
+  ComponentType,
+  Container,
+  MessageFlags,
+  type RESTAPIContainerComponents,
+  Spacing,
+  ThumbnailSize
 } from 'seyfert'
-import { truncateText } from '../playback/nowPlaying.ts'
-import { ICONS, LIMITS } from '../shared/constants.ts'
+import bannerPath from '../../assets/playlist.png' with { type: 'file' }
+import { LIMITS } from '../shared/constants.ts'
 import type { Translations } from '../shared/i18n.ts'
-import {
-  createButtons,
-  createEmbed,
-  extractYouTubeId,
-  formatDuration
-} from '../shared/utils.ts'
-import {
-  getPlaylistsCollection,
-  getPlaylistTracks,
-  getTracksCollection
-} from '../storage/db.ts'
+import { formatDuration } from '../shared/utils.ts'
+import { getPlaylistsCollection, getPlaylistTracks } from '../storage/db.ts'
+import { playlistCover } from './cover.ts'
+import type { Playlist, Track } from './types.ts'
 
-const PAGE_SIZE = LIMITS.PAGE_SIZE
+const PAGE_SIZE = 5
+const banner = Bun.file(bannerPath)
+  .arrayBuffer()
+  .then((bytes) =>
+    new AttachmentBuilder()
+      .setFile('buffer', Buffer.from(bytes))
+      .setName('playlist.png')
+  )
 
-export function loadPlaylistPage(
-  query: { userId: string; _id?: string; name?: string },
-  page: number,
-  t: Translations
+const text = (content: string) =>
+  ({ type: ComponentType.TextDisplay, content }) as const
+const divider = {
+  type: ComponentType.Separator,
+  divider: true,
+  spacing: Spacing.Small
+} as const
+
+function clean(value: string, max = 60) {
+  const line = value.replace(/\s+/g, ' ').trim()
+  return (line.length > max ? `${line.slice(0, max - 1)}…` : line).replace(
+    /[\\`*_~|[\]<>]/g,
+    '\\$&'
+  )
+}
+
+function section(content: string, url?: string): RESTAPIContainerComponents {
+  if (!url) {
+    return text(content)
+  }
+  return {
+    type: ComponentType.Section,
+    components: [text(content)],
+    accessory: {
+      type: ComponentType.Thumbnail,
+      media: { url },
+      size: ThumbnailSize.Medium
+    }
+  }
+}
+
+function button(
+  custom_id: string,
+  label: string,
+  disabled = false,
+  style: APIButtonComponentWithCustomId['style'] = ButtonStyle.Secondary
 ) {
-  const playlist = getPlaylistsCollection().findOne(query, {
-    fields: [
-      '_id',
-      'name',
-      'description',
-      'totalDuration',
-      'playCount',
-      'trackCount'
-    ]
+  return {
+    type: ComponentType.Button as const,
+    custom_id,
+    label,
+    disabled,
+    style
+  }
+}
+
+function topArtists(tracks: Track[]) {
+  const artists = new Map<string, number>()
+  for (const track of tracks) {
+    if (track.author) {
+      artists.set(track.author, (artists.get(track.author) ?? 0) + 1)
+    }
+  }
+  const names = [...artists]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([artist]) => artist)
+  return names.length
+    ? clean(names.join(', ') + (artists.size > 3 ? '…' : ''), 70)
+    : ''
+}
+
+function modified(playlist: Playlist, t: Translations) {
+  const time = Date.parse(playlist.lastModified || playlist.createdAt)
+  return Number.isFinite(time)
+    ? `${t.playlist.modified} <t:${Math.floor(time / 1000)}:R>`
+    : ''
+}
+
+function trackLine(track: Track, index: number) {
+  const title = clean(track.title)
+  const url = URL.parse(track.uri)
+  const href =
+    url && ['https:', 'http:'].includes(url.protocol) && url.href.length <= 240
+      ? url.href.replaceAll(')', '%29').replaceAll('(', '%28')
+      : ''
+  const label = href ? `[${title}](${href})` : title
+  const heading = `\`${String(index + 1).padStart(2, '0')}\`  **${label}**`
+  const duration = track.isStream ? '🔴' : formatDuration(track.duration)
+  const author = clean(track.author || '')
+  return text(`${heading}\n-# ${author} · ${duration}`)
+}
+
+function stats(t: Translations, count: number, duration: number) {
+  return `${count} ${t.playlist.tracks} · ${formatDuration(duration)}`
+}
+
+function libraryEntry(playlist: Playlist, t: Translations, avatarUrl?: string) {
+  const tracks = getPlaylistTracks(playlist._id, {
+    fields: ['author', 'uri', 'artworkUrl']
   })
 
-  if (!playlist) {
+  const details = stats(t, playlist.trackCount, playlist.totalDuration)
+  const content = [
+    `### ${clean(playlist.name)}`,
+    topArtists(tracks),
+    `-# ${details} · ${modified(playlist, t)}`
+  ]
+    .filter(Boolean)
+    .join('\n')
+
+  return section(content, playlistCover(tracks) ?? avatarUrl)
+}
+
+function library(userId: string, t: Translations, avatarUrl?: string) {
+  const playlists = getPlaylistsCollection().find(
+    { userId },
+    { sort: { lastModified: -1 }, limit: LIMITS.MAX_PLAYLISTS }
+  )
+  const components: RESTAPIContainerComponents[] = []
+  const view = t.playlist.view
+
+  if (!playlists.length) {
+    components.push(
+      text(
+        `## ${view.noPlaylists}\n${view.noPlaylistsDesc}\n-# ${view.gettingStartedDesc}`
+      )
+    )
+    return message(components, [])
+  }
+
+  const count = playlists.reduce((sum, p) => sum + p.trackCount, 0)
+  const duration = playlists.reduce((sum, p) => sum + p.totalDuration, 0)
+  components.push(
+    text(
+      `## ${view.yourPlaylists} · ${playlists.length}\n-# ${stats(t, count, duration)}`
+    )
+  )
+
+  for (const playlist of playlists) {
+    components.push(divider, libraryEntry(playlist, t, avatarUrl))
+  }
+
+  components.push({
+    type: ComponentType.ActionRow,
+    components: [
+      {
+        type: ComponentType.StringSelect,
+        custom_id: `playlist:select:${userId}`,
+        placeholder: view.choosePlaylist,
+        options: playlists.map((p) => ({
+          label: p.name,
+          value: p._id,
+          description: stats(t, p.trackCount, p.totalDuration)
+        }))
+      }
+    ]
+  })
+  return message(components, [])
+}
+
+function playlistHeader(playlist: Playlist, tracks: Track[], t: Translations) {
+  const lines = [`## ${clean(playlist.name)}`]
+  if (playlist.description) {
+    lines.push(clean(playlist.description, 140))
+  }
+
+  const artists = topArtists(tracks)
+  if (artists) {
+    lines.push(`-# ${artists}`)
+  }
+
+  const details = stats(t, tracks.length, playlist.totalDuration)
+  lines.push(
+    `-# ${details} · ${t.playlist.view.plays}: ${playlist.playCount || 0}`
+  )
+  return text(lines.join('\n'))
+}
+
+function playbackControls({ name, userId }: Playlist, t: Translations) {
+  const view = t.playlist.view
+  return {
+    type: ComponentType.ActionRow as const,
+    components: [
+      button(
+        `play_playlist_${name}_${userId}`,
+        `▶ ${view.play}`,
+        false,
+        ButtonStyle.Success
+      ),
+      button(
+        `shuffle_playlist_${name}_${userId}`,
+        `🔀 ${view.shuffle}`,
+        false,
+        ButtonStyle.Primary
+      )
+    ]
+  }
+}
+
+function navigation(
+  playlist: Playlist,
+  current: number,
+  pages: number,
+  t: Translations
+) {
+  const { _id: id, userId } = playlist
+  const browse = (id: string, target: number) =>
+    `playlist:browse:${userId}:${id}:${target}`
+  const nav = []
+  if (pages > 1) {
+    nav.push(
+      button(browse(id, current - 1), '‹', current === 1),
+      button('ignore_page', `${current} / ${pages}`, true),
+      button(browse(id, current + 1), '›', current === pages)
+    )
+  }
+  nav.push(button(browse('', 1), t.playlist.view.yourPlaylists))
+  return { type: ComponentType.ActionRow as const, components: nav }
+}
+
+export type PlaylistQuery = {
+  userId: string
+  name?: string | undefined
+  _id?: string
+  avatarUrl?: string | undefined
+}
+
+export async function playlistView(
+  query: PlaylistQuery,
+  t: Translations,
+  page = 1,
+  bannerUrl?: string
+) {
+  const { userId, name, _id } = query
+  if (!_id && !name) {
+    return library(userId, t, query.avatarUrl)
+  }
+
+  const selected = getPlaylistsCollection().findOne(
+    _id ? { userId, _id } : { userId, name }
+  )
+  if (!selected) {
     return
   }
-  const { userId } = query
-  const playlistName =
-    query.name ?? String(playlist.name || t.playlist.play.playlist)
-  const total =
-    playlist.trackCount ??
-    getTracksCollection().count({ playlistId: playlist._id })
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const currentPage = Math.min(Math.max(1, page || 1), totalPages)
-  const startIdx = (currentPage - 1) * PAGE_SIZE
 
-  const tracks =
-    total === 0
-      ? []
-      : getPlaylistTracks(playlist._id, {
-          limit: PAGE_SIZE,
-          skip: startIdx,
-          fields: ['title', 'author', 'duration', 'uri']
-        })
+  const tracks = getPlaylistTracks(selected._id, {
+    fields: ['title', 'author', 'uri', 'duration', 'isStream']
+  })
+  const pages = Math.max(1, Math.ceil(tracks.length / PAGE_SIZE))
+  const current = Math.max(1, Math.min(page, pages))
+  const start = (current - 1) * PAGE_SIZE
+  const visible = tracks.slice(start, start + PAGE_SIZE)
 
-  const videoId = extractYouTubeId(tracks[0]?.uri)
-  const thumbnail = videoId
-    ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`
-    : undefined
-  const playback = [
-    {
-      id: `play_playlist_${playlistName}_${userId}`,
-      label: t.playlist.view.play,
-      emoji: ICONS.play,
-      style: ButtonStyle.Success
-    },
-    {
-      id: `shuffle_playlist_${playlistName}_${userId}`,
-      label: t.playlist.view.shuffle,
-      emoji: ICONS.shuffle,
-      style: ButtonStyle.Primary
-    }
+  const url = bannerUrl ?? 'attachment://playlist.png'
+  const components: RESTAPIContainerComponents[] = [
+    { type: ComponentType.MediaGallery, items: [{ media: { url } }] },
+    playlistHeader(selected, tracks, t)
   ]
 
-  const navigation =
-    totalPages === 1
-      ? []
-      : [
-          {
-            id: `playlist_prev_${currentPage}_${playlistName}_${userId}`,
-            label: t.common.previous,
-            disabled: currentPage === 1
-          },
-          {
-            id: `playlist_next_${currentPage}_${playlistName}_${userId}`,
-            label: t.common.next,
-            disabled: currentPage === totalPages
-          }
-        ]
+  if (tracks.length) {
+    const range = `${start + 1}–${start + visible.length} ${t.common.of} ${tracks.length}`
+    components.push(
+      playbackControls(selected, t),
+      divider,
+      text(`### ${t.playlist.tracks} · ${range}`),
+      ...visible.map((track, i) => trackLine(track, start + i))
+    )
+  } else {
+    components.push(divider, text(t.playlist.view.empty))
+  }
+
+  components.push(
+    divider,
+    text(`-# ${modified(selected, t)}`),
+    navigation(selected, current, pages, t)
+  )
+  return message(components, bannerUrl ? [] : [await banner])
+}
+
+function message(
+  components: RESTAPIContainerComponents[],
+  files: AttachmentBuilder[]
+) {
   return {
-    playlist,
-    playlistName,
-    total,
-    totalPages,
-    currentPage,
-    startIdx,
-    tracks,
-    thumbnail,
-    playback,
-    navigation
+    components: [new Container({ components })],
+    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    allowed_mentions: { parse: [] },
+    files
   }
-}
-type PlaylistPage = NonNullable<ReturnType<typeof loadPlaylistPage>>
-
-function sourceIcon(uri: string, layout: 'embed' | 'v2') {
-  if (!uri) {
-    return ICONS.music
-  }
-  // Embeds match domains; V2 also recognizes provider names in other links.
-  if (layout === 'embed') {
-    if (uri.includes('youtube.com') || uri.includes('youtu.be')) {
-      return ICONS.youtube
-    }
-    if (uri.includes('spotify.com')) {
-      return ICONS.spotify
-    }
-    if (uri.includes('soundcloud.com')) {
-      return ICONS.soundcloud
-    }
-  } else {
-    const source = uri.toLowerCase()
-    if (source.includes('youtu')) {
-      return ICONS.youtube
-    }
-    if (source.includes('spotify')) {
-      return ICONS.spotify
-    }
-    if (source.includes('soundcloud')) {
-      return ICONS.soundcloud
-    }
-  }
-  return ICONS.music
-}
-
-export function buildPlaylistEmbed(
-  data: PlaylistPage,
-  lang: Translations,
-  avatar?: string
-) {
-  const {
-    playlist,
-    playlistName,
-    total: totalTracks,
-    totalPages,
-    currentPage: page,
-    tracks,
-    thumbnail,
-    playback,
-    navigation
-  } = data
-  const t = lang.playlist.view
-  if (totalTracks === 0) {
-    const embed = createEmbed(
-      'info',
-      t.playlistTitle.replace('{name}', playlistName),
-      t.empty,
-      [
-        {
-          name: `${ICONS.info} ${t.description}`,
-          value: playlist.description || t.noDescription
-        }
-      ],
-      avatar
-    )
-
-    return { embeds: [embed], flags: 64 }
-  }
-
-  const embed = createEmbed(
-    'primary',
-    `${ICONS.playlist} ${playlistName}`,
-    null,
-    [
-      {
-        name: `${ICONS.info} ${t.info}`,
-        value: playlist.description || t.noDescription,
-        inline: false
-      },
-      {
-        name: `${ICONS.tracks} ${lang.playlist.tracks}`,
-        value: String(totalTracks),
-        inline: true
-      },
-      {
-        name: `${ICONS.duration} ${lang.player.duration}`,
-        value: formatDuration(playlist.totalDuration || 0),
-        inline: true
-      },
-      {
-        name: `${ICONS.info} ${t.plays}`,
-        value: String(playlist.playCount || 0),
-        inline: true
-      }
-    ],
-    avatar
-  )
-
-  if (tracks.length) {
-    embed.addFields({
-      name: `${ICONS.music} ${t.tracksPage.replace('{current}', String(page)).replace('{total}', String(totalPages))}`,
-      value: trackList(data, lang, 'embed'),
-      inline: false
-    })
-  }
-
-  if (thumbnail) {
-    embed.setThumbnail(thumbnail)
-  }
-
-  const components = [createButtons(playback)]
-  if (navigation.length) {
-    components.push(createButtons(navigation))
-  }
-  return { embeds: [embed], components, flags: 64 }
-}
-
-function trackList(
-  { tracks, startIdx }: PlaylistPage,
-  t: Translations,
-  layout: 'embed' | 'v2'
-) {
-  return tracks
-    .map((track, index) => {
-      const position = String(startIdx + index + 1).padStart(2, '0')
-      const artist = `${ICONS.artist} ${track.author || t.common.unknown}`
-      const duration = `${ICONS.duration} ${formatDuration(track.duration || 0)} ${sourceIcon(track.uri, layout)}`
-      if (layout === 'embed') {
-        return `\`${position}.\` **${track.title}**\n     ${artist} - ${duration}`
-      }
-      const title = truncateText(track.title, 60)
-      const heading = track.uri
-        ? `**${position}.** [\`${title}\`](${track.uri})`
-        : `**${position}.** \`${title}\``
-
-      return `${heading}\n-# ${artist} • ${duration}`
-    })
-    .join('\n\n')
-}
-
-export function buildPlaylistPage(data: PlaylistPage, t: Translations) {
-  const {
-    playlist,
-    playlistName,
-    total,
-    startIdx,
-    tracks,
-    thumbnail,
-    playback,
-    navigation
-  } = data
-  const header = [
-    `## ${ICONS.playlist} ${playlistName}`,
-    `-# ${t.playlist.tracks}: ${total} • ${formatDuration(playlist.totalDuration || 0)} • ${t.playlist.view.plays}: ${playlist.playCount || 0}`
-  ]
-  if (playlist.description) {
-    header.push(`-# ${playlist.description}`)
-  }
-
-  const content: APIContainerComponent['components'] = [
-    { type: 10, content: header.join('\n') },
-    { type: 14, divider: true, spacing: 1 }
-  ]
-
-  if (tracks.length) {
-    const range = `### ${t.playlist.tracks} (${startIdx + 1}-${startIdx + tracks.length} ${t.common.of} ${total})`
-    const titleBlock: APITextDisplayComponent = { type: 10, content: range }
-    content.push(
-      thumbnail
-        ? {
-            type: 9,
-            components: [titleBlock],
-            accessory: {
-              type: 11,
-              media: {
-                url: thumbnail
-              }
-            }
-          }
-        : titleBlock,
-      {
-        type: 10,
-        content: trackList(data, t, 'v2')
-      }
-    )
-  } else {
-    content.push({
-      type: 10,
-      content: `-# ${t.playlist.view.empty}`
-    })
-  }
-
-  content.push(
-    { type: 14, divider: true, spacing: 2 },
-    createButtons([
-      ...playback,
-      ...navigation.map((button, index) => ({
-        ...button,
-        emoji: index === 0 ? '◀️' : '▶️'
-      }))
-    ]).toJSON()
-  )
-
-  return new Container({ components: content })
 }

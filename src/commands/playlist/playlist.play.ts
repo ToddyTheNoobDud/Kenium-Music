@@ -14,6 +14,7 @@ import { getQueueLoadState } from '../../playback/playback.ts'
 import { getOrCreatePlayer } from '../../playback/player.ts'
 import {
   decidePlaylistPlayer,
+  playbackTracks,
   registerPendingPlaylistLoads,
   topUpPlaylistBuffer
 } from '../../playlists/playback.ts'
@@ -27,7 +28,7 @@ import {
   handlePlaylistAutocomplete,
   shuffleArray
 } from '../../shared/utils.ts'
-import { getPlaylistsCollection, getPlaylistTracks } from '../../storage/db.ts'
+import { getPlaylistsCollection } from '../../storage/db.ts'
 
 const FIRST_CHUNK_TRACKS = 10
 
@@ -88,9 +89,7 @@ class PlayCommandBase extends SubCommand {
       )
     }
 
-    const dbTracks = getPlaylistTracks(playlistDb._id, {
-      fields: ['uri', 'source', 'identifier', 'title', 'author', 'isrc']
-    })
+    const dbTracks = playbackTracks(playlistDb._id)
     if (dbTracks.length === 0) {
       return writeError(ctx, translations.empty, translations.emptyDesc)
     }

@@ -4,6 +4,7 @@ import { ImportFileError } from '../shared/importFile.ts'
 export type PlaylistFileTrack = {
   title: string
   author: string
+  artworkUrl?: string | null
   album?: string | undefined
   playlistName?: string | undefined
   uri?: string | undefined
@@ -264,6 +265,9 @@ function parseJsonTrack(track: unknown) {
   return {
     title: safeText(fields.title),
     uri: safeText(fields.uri) || undefined,
+    ...(typeof fields.artworkUrl === 'string' && {
+      artworkUrl: fields.artworkUrl
+    }),
     author: safeText(fields.author),
     duration: safeNumber(fields.duration),
     source: safeText(fields.source) || undefined,

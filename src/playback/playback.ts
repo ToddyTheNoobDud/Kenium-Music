@@ -64,7 +64,7 @@ export const enqueueTrack = (
     player.loop !== 1 &&
     player.nowPlayingMessage
   ) {
-    void getBanner(track)
+    void getBanner(track, player)
   }
 
   return true

@@ -247,7 +247,7 @@ aqua.on('trackStart', async (player: Player, track: Track | null) => {
   if (sent && player.loop !== 1 && player.hasQueue) {
     const next = player.queue.at(0)
     if (next) {
-      void getBanner(next)
+      void getBanner(next, player)
     }
   }
 })

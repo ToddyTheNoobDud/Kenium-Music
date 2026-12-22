@@ -5,12 +5,15 @@ import {
   getQueueLoadState,
   maybeStartPlayback
 } from '../playback/playback.ts'
+import { artwork } from '../playback/preview.ts'
 import type {
   PlayerLike,
   ResolveResultLike,
   TrackLike,
   UserLike
 } from '../shared/helperTypes.ts'
+import { getPlaylistTracks, getTracksCollection } from '../storage/db.ts'
+import { playlistCover } from './cover.ts'
 import type { PlaylistFileTrack } from './format.ts'
 import { buildTrackResolveQueries } from './format.ts'
 
@@ -42,7 +45,42 @@ export const decidePlaylistPlayer = (
 export type PlaylistTrackDoc = Pick<
   PlaylistFileTrack,
   'uri' | 'source' | 'identifier' | 'title' | 'author' | 'isrc'
->
+> & {
+  _id?: string
+  saveCover?: (id: string, url: string) => void
+}
+
+export function playbackTracks(playlistId: string): PlaylistTrackDoc[] {
+  const tracks = getPlaylistTracks(playlistId, {
+    fields: [
+      '_id',
+      'uri',
+      'source',
+      'identifier',
+      'title',
+      'author',
+      'isrc',
+      'artworkUrl'
+    ]
+  })
+  if (playlistCover(tracks)) return tracks
+
+  // Imported playlists need only one URL, even when tracks resolve concurrently.
+  let saved = false
+  function saveCover(id: string, artworkUrl: string) {
+    if (saved) return
+    saved = true
+    try {
+      getTracksCollection().update({ _id: id, playlistId }, { artworkUrl })
+    } catch (error) {
+      console.warn('Could not save playlist artwork:', error)
+    }
+  }
+
+  const docs: PlaylistTrackDoc[] = tracks
+  for (const doc of docs) doc.saveCover = saveCover
+  return docs
+}
 
 export type ResolvedQueueTrack = TrackLike
 
@@ -93,6 +131,15 @@ export const resolveTrack = async (
 
       const firstTrack = res.tracks?.[0]
       if (firstTrack) {
+        if (
+          track.saveCover &&
+          track._id &&
+          track.uri &&
+          track.uri === (firstTrack.uri ?? firstTrack.info?.uri)
+        ) {
+          const url = artwork(firstTrack)
+          if (url) track.saveCover(track._id, url)
+        }
         return firstTrack
       }
     }

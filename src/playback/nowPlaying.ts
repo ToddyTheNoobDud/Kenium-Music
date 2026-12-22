@@ -14,7 +14,7 @@ import English from '../languages/en.ts'
 import { MUSIC_PLATFORMS, PLAYBACK_E } from '../shared/emojis.ts'
 import type { PlayerLike, QueueLike, TrackLike } from '../shared/helperTypes.ts'
 import { getContextLanguage } from '../shared/i18n.ts'
-import { bannerName, getBanner } from './preview.ts'
+import { bannerName, cancelBanners, getBanner } from './preview.ts'
 import { getTrackRequester } from './trackRequester.ts'
 
 const NOW_PLAYING_FLAGS =
@@ -168,7 +168,9 @@ export async function startCard(
   controls = true
 ) {
   const existing = existingBanner(player, track)
-  const file = existing ? undefined : await getBanner(track)
+  const file = existing
+    ? undefined
+    : await getBanner(track, controls ? player : undefined)
   const url = file ? `attachment://${file.data.filename}` : (existing ?? '')
   const body = {
     components: [createNowPlayingEmbed(player, track, client, controls, url)],
@@ -191,6 +193,7 @@ export async function publishCard(
 ) {
   const publication = { writing: publications.get(player)?.writing }
   publications.set(player, publication)
+  cancelBanners(player, track)
   const current = () =>
     publications.get(player) === publication &&
     !player.destroyed &&
@@ -273,6 +276,7 @@ export const deleteNowPlayingMessage = async (
   const message = player?.nowPlayingMessage as NowPlayingMessage
   if (player) {
     publications.delete(player)
+    cancelBanners(player)
     player.nowPlayingMessage = null
   }
 

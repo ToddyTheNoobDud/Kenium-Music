@@ -7,11 +7,11 @@
     "check": "tsc --noEmit && biome lint --only=plugin src && bun test ./tests"
   },
   "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
     "@slipher/cooldown": "2.0.0",
     "aqualink": "^4.0.1",
     "dotenv": "^18.0.10",
     "seyfert": "6.2.1",
-    "sharp": "0.35.6",
     "tiny-lru": "^13.1.1"
   },
   "devDependencies": {

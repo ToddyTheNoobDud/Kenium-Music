@@ -134,6 +134,7 @@ class ImportCommandBase extends SubCommand {
           track.isrc ||
           `${track.title} ${track.author}`,
         author: track.author,
+        ...(track.artworkUrl && { artworkUrl: track.artworkUrl }),
         duration: track.duration || 0,
         addedAt: new Date(Date.now() + index).toISOString(),
         addedBy: userId,

@@ -1,6 +1,7 @@
 import type { Player } from 'aqualink'
 import {
   type ButtonInteraction,
+  ComponentType,
   createEvent,
   type StringSelectMenuInteraction,
   type UsingClient
@@ -19,9 +20,10 @@ import {
   classifyInteractionId,
   type PlaylistInteraction
 } from '../playlists/interactions.ts'
-import { buildPlaylistPage, loadPlaylistPage } from '../playlists/page.ts'
+import { type PlaylistQuery, playlistView } from '../playlists/page.ts'
 import {
   decidePlaylistPlayer,
+  playbackTracks,
   registerPendingPlaylistLoads,
   topUpPlaylistBuffer
 } from '../playlists/playback.ts'
@@ -31,11 +33,7 @@ import {
   safeDefer
 } from '../shared/interactions.ts'
 import { shuffleArray } from '../shared/utils.ts'
-import {
-  getPlaylistsCollection,
-  getPlaylistTracks,
-  getTracksCollection
-} from '../storage/db.ts'
+import { getPlaylistsCollection, getTracksCollection } from '../storage/db.ts'
 
 type MusicComponentInteraction = ButtonInteraction | StringSelectMenuInteraction
 
@@ -45,8 +43,6 @@ const VOLUME_STEP = 10
 const MAX_VOLUME = 100
 const MIN_VOLUME = 0
 
-const PLAYLIST_VIEW_FLAGS = 64 | 32768
-
 type ActionResult = {
   message: string
   shouldUpdate: boolean
@@ -55,10 +51,11 @@ type ActionResult = {
 async function safeReply(
   interaction: MusicComponentInteraction,
   content: string,
-  method: 'editOrReply' | 'followup' = 'editOrReply'
+  method: 'editOrReply' | 'followup' = 'editOrReply',
+  ephemeral = false
 ) {
   try {
-    await interaction[method]({ content })
+    await interaction[method]({ content, ...(ephemeral ? { flags: 64 } : {}) })
   } catch (error) {
     if (!isInteractionExpired(error)) {
       throw error
@@ -132,20 +129,32 @@ const actionHandlers: Record<
 const displayPlaylistPage = async (
   interaction: MusicComponentInteraction,
   t: Translations,
-  query: { userId: string; _id?: string; name?: string },
+  query: PlaylistQuery,
   page = 1
 ): Promise<ActionResult> => {
-  const data = loadPlaylistPage(query, page, t)
-  if (!data) {
+  const container = interaction.message?.components?.[0]?.toJSON()
+  const gallery =
+    container?.type === ComponentType.Container
+      ? container.components[0]
+      : undefined
+  const url =
+    gallery?.type === ComponentType.MediaGallery
+      ? gallery.items[0]?.media.url
+      : undefined
+  const bannerUrl =
+    query._id && url && URL.parse(url)?.pathname.endsWith('/playlist.png')
+      ? url
+      : undefined
+  const body = await playlistView(query, t, page, bannerUrl)
+  if (!body) {
     return { message: `❌ ${t.playlist.notFound}`, shouldUpdate: false }
   }
 
-  const container = buildPlaylistPage(data, t)
   await interaction.editOrReply({
     content: null,
     embeds: [],
-    components: [container],
-    flags: PLAYLIST_VIEW_FLAGS
+    ...(body.files.length || bannerUrl ? {} : { attachments: [] }),
+    ...body
   })
 
   return { message: '', shouldUpdate: false }
@@ -218,9 +227,7 @@ const playPlaylist = async (
     }
   }
 
-  const docs = getPlaylistTracks(playlist._id, {
-    fields: ['uri', 'source', 'identifier', 'title', 'author', 'isrc']
-  })
+  const docs = playbackTracks(playlist._id)
   const state = getQueueLoadState(player)
   const accepted = registerPendingPlaylistLoads(
     player,
@@ -281,6 +288,13 @@ async function runPlaylistControl(
   }
 
   switch (control.action) {
+    case 'browse':
+      return displayPlaylistPage(
+        interaction,
+        t,
+        { _id: control.playlistId, userId, avatarUrl: client.me?.avatarURL() },
+        control.page
+      )
     case 'view':
       return displayPlaylistPage(interaction, t, {
         _id: control.playlistId,
@@ -348,12 +362,12 @@ export default createEvent({
 
         return
       }
-      // Page turns edit the detail card in place so flipping through a
-      // playlist never spams new messages; everything else keeps a reply.
-      const isPageTurn =
-        classified.kind === 'playlist' &&
-        (classified.action === 'previous' || classified.action === 'next')
-      if (isPageTurn) {
+      const update =
+        classified.kind === 'playlist-select' ||
+        classified.action === 'browse' ||
+        classified.action === 'previous' ||
+        classified.action === 'next'
+      if (update) {
         try {
           await interaction.deferUpdate()
         } catch (error) {
@@ -375,14 +389,19 @@ export default createEvent({
           t
         )
         if (result.message) {
-          await safeReply(interaction, result.message, 'followup')
+          await safeReply(interaction, result.message, 'followup', update)
         }
       } catch (err) {
         if (isInteractionExpired(err)) {
           return
         }
         console.error('Playlist button error:', err)
-        await safeReply(interaction, `❌ ${t.errors.general}`)
+        await safeReply(
+          interaction,
+          `❌ ${t.errors.general}`,
+          update ? 'followup' : 'editOrReply',
+          update
+        )
       }
 
       return

@@ -1,6 +1,13 @@
 export type PlaylistInteraction =
   | {
       kind: 'playlist'
+      action: 'browse'
+      playlistId: string
+      page: number
+      userId: string
+    }
+  | {
+      kind: 'playlist'
       action: 'play' | 'shuffle'
       playlistName: string
       userId: string
@@ -42,6 +49,24 @@ export function classifyInteractionId(customId: string): PlaylistInteraction {
   }
 
   const idParts = customId.split(':')
+  const [prefix, action, owner, playlistId, page] = idParts
+  if (
+    prefix === 'playlist' &&
+    action === 'browse' &&
+    idParts.length === 5 &&
+    owner &&
+    playlistId !== undefined &&
+    page &&
+    /^\d+$/.test(page)
+  ) {
+    return {
+      kind: 'playlist',
+      action,
+      userId: owner,
+      playlistId,
+      page: Number(page)
+    }
+  }
   if (
     idParts.length === 4 &&
     idParts[0] === 'playlist' &&
