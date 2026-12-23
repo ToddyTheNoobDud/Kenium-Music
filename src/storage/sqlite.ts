@@ -49,6 +49,7 @@ export class Database {
     if ('query' in this.connection) {
       return this.connection.query(sql) as unknown as Statement<T, P>
     }
+
     return this.prepare<T, P>(sql)
   }
 
@@ -59,8 +60,10 @@ export class Database {
   transaction(callback: () => void): void {
     if ('transaction' in this.connection) {
       this.connection.transaction(callback)()
+
       return
     }
+
     // SQLite resolves repeated savepoint names to the innermost match.
     const nested = this.connection.isTransaction
     this.exec(nested ? 'SAVEPOINT nested_write' : 'BEGIN')
@@ -74,6 +77,7 @@ export class Database {
           nested ? 'ROLLBACK TO nested_write; RELEASE nested_write' : 'ROLLBACK'
         )
       }
+
       throw error
     }
   }

@@ -9,11 +9,9 @@ import {
 import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
-import {
-  createEmbed,
-  handlePlaylistAutocomplete,
-  invalidatePlaylistNameCache
-} from '../../shared/utils.ts'
+import { suggestPlaylists } from '../../playlists/autocomplete.ts'
+import { playlistNamesByUser } from '../../playlists/nameCache.ts'
+import { createEmbed } from '../../playlists/embed.ts'
 import {
   getDatabase,
   getPlaylistsCollection,
@@ -25,9 +23,7 @@ const options = {
     description: English.options.playlist,
     locales: { description: 'options.playlist' },
     required: true,
-    autocomplete: async (interaction) => {
-      return handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
-    }
+    autocomplete: suggestPlaylists
   })
 }
 
@@ -63,12 +59,13 @@ class DeleteCommandBase extends SubCommand {
 
     getDatabase().transaction(() => {
       const playlistId = playlist._id
+
       if (playlistId) {
         getTracksCollection().delete({ playlistId })
         getPlaylistsCollection().delete({ _id: playlistId })
       }
     })
-    invalidatePlaylistNameCache(userId)
+    playlistNamesByUser.invalidate(userId)
 
     const embed = createEmbed(
       'success',

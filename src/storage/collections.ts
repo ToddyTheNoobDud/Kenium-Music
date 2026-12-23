@@ -1,4 +1,7 @@
+import { lru } from 'tiny-lru'
+import { playlistNamesByUser } from '../playlists/nameCache.ts'
 import type { Playlist, Track } from '../playlists/types.ts'
+import type { GuildSettings } from './guildSettings.ts'
 import { SCHEMA_VERSION, SimpleDB } from './simpleDB.ts'
 
 export interface GuildSettingsRow extends Record<string, unknown> {
@@ -45,6 +48,7 @@ const SETTINGS_COLUMNS = {
 } as const
 
 let dbInstance: SimpleDB | null = null
+export const settingsCache = lru<GuildSettings>(5000, 600_000, true)
 
 export function getDatabase(): SimpleDB {
   if (!dbInstance) {
@@ -57,6 +61,8 @@ export function getDatabase(): SimpleDB {
 export function closeDatabase(): void {
   const db = dbInstance
   dbInstance = null
+  settingsCache.clear()
+  playlistNamesByUser.clear()
   db?.close()
 }
 
@@ -79,6 +85,7 @@ export function initializeDatabase(dbPath?: string): void {
           ON col_guildSettings(voiceChannelId, textChannelId)
           WHERE twentyFourSevenEnabled = 1 AND voiceChannelId IS NOT NULL;
       `)
+
       if (db.userVersion === 0) {
         db.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
       }

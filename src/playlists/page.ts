@@ -9,22 +9,18 @@ import {
   Spacing,
   ThumbnailSize
 } from 'seyfert'
-import bannerPath from '../../assets/playlist.png' with { type: 'file' }
+import { readAsset } from '../shared/assets.ts'
 import { LIMITS } from '../shared/constants.ts'
 import type { Translations } from '../shared/i18n.ts'
-import { formatDuration } from '../shared/utils.ts'
+import { formatDuration } from '../shared/format.ts'
 import { getPlaylistsCollection, getPlaylistTracks } from '../storage/db.ts'
 import { playlistCover } from './cover.ts'
 import type { Playlist, Track } from './types.ts'
 
 const PAGE_SIZE = 5
-const banner = Bun.file(bannerPath)
-  .arrayBuffer()
-  .then((bytes) =>
-    new AttachmentBuilder()
-      .setFile('buffer', Buffer.from(bytes))
-      .setName('playlist.png')
-  )
+const banner = readAsset('playlist').then((bytes) =>
+  new AttachmentBuilder().setFile('buffer', bytes).setName('playlist.png')
+)
 
 const text = (content: string) =>
   ({ type: ComponentType.TextDisplay, content }) as const
@@ -36,6 +32,7 @@ const divider = {
 
 function clean(value: string, max = 60) {
   const line = value.replace(/\s+/g, ' ').trim()
+
   return (line.length > max ? `${line.slice(0, max - 1)}…` : line).replace(
     /[\\`*_~|[\]<>]/g,
     '\\$&'
@@ -46,6 +43,7 @@ function section(content: string, url?: string): RESTAPIContainerComponents {
   if (!url) {
     return text(content)
   }
+
   return {
     type: ComponentType.Section,
     components: [text(content)],
@@ -83,6 +81,7 @@ function topArtists(tracks: Track[]) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3)
     .map(([artist]) => artist)
+
   return names.length
     ? clean(names.join(', ') + (artists.size > 3 ? '…' : ''), 70)
     : ''
@@ -90,6 +89,7 @@ function topArtists(tracks: Track[]) {
 
 function modified(playlist: Playlist, t: Translations) {
   const time = Date.parse(playlist.lastModified || playlist.createdAt)
+
   return Number.isFinite(time)
     ? `${t.playlist.modified} <t:${Math.floor(time / 1000)}:R>`
     : ''
@@ -106,6 +106,7 @@ function trackLine(track: Track, index: number) {
   const heading = `\`${String(index + 1).padStart(2, '0')}\`  **${label}**`
   const duration = track.isStream ? '🔴' : formatDuration(track.duration)
   const author = clean(track.author || '')
+
   return text(`${heading}\n-# ${author} · ${duration}`)
 }
 
@@ -144,6 +145,7 @@ function library(userId: string, t: Translations, avatarUrl?: string) {
         `## ${view.noPlaylists}\n${view.noPlaylistsDesc}\n-# ${view.gettingStartedDesc}`
       )
     )
+
     return message(components, [])
   }
 
@@ -174,16 +176,19 @@ function library(userId: string, t: Translations, avatarUrl?: string) {
       }
     ]
   })
+
   return message(components, [])
 }
 
 function playlistHeader(playlist: Playlist, tracks: Track[], t: Translations) {
   const lines = [`## ${clean(playlist.name)}`]
+
   if (playlist.description) {
     lines.push(clean(playlist.description, 140))
   }
 
   const artists = topArtists(tracks)
+
   if (artists) {
     lines.push(`-# ${artists}`)
   }
@@ -192,11 +197,13 @@ function playlistHeader(playlist: Playlist, tracks: Track[], t: Translations) {
   lines.push(
     `-# ${details} · ${t.playlist.view.plays}: ${playlist.playCount || 0}`
   )
+
   return text(lines.join('\n'))
 }
 
 function playbackControls({ name, userId }: Playlist, t: Translations) {
   const view = t.playlist.view
+
   return {
     type: ComponentType.ActionRow as const,
     components: [
@@ -226,6 +233,7 @@ function navigation(
   const browse = (id: string, target: number) =>
     `playlist:browse:${userId}:${id}:${target}`
   const nav = []
+
   if (pages > 1) {
     nav.push(
       button(browse(id, current - 1), '‹', current === 1),
@@ -233,7 +241,9 @@ function navigation(
       button(browse(id, current + 1), '›', current === pages)
     )
   }
+
   nav.push(button(browse('', 1), t.playlist.view.yourPlaylists))
+
   return { type: ComponentType.ActionRow as const, components: nav }
 }
 
@@ -251,6 +261,7 @@ export async function playlistView(
   bannerUrl?: string
 ) {
   const { userId, name, _id } = query
+
   if (!_id && !name) {
     return library(userId, t, query.avatarUrl)
   }
@@ -258,6 +269,7 @@ export async function playlistView(
   const selected = getPlaylistsCollection().findOne(
     _id ? { userId, _id } : { userId, name }
   )
+
   if (!selected) {
     return
   }
@@ -293,6 +305,7 @@ export async function playlistView(
     text(`-# ${modified(selected, t)}`),
     navigation(selected, current, pages, t)
   )
+
   return message(components, bannerUrl ? [] : [await banner])
 }
 

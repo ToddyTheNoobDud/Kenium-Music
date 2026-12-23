@@ -1,3 +1,4 @@
+import { tokenOverlap } from './matching.ts'
 import type { LyricsSearchHints } from './query.ts'
 
 type TrackInfoLike = {
@@ -39,6 +40,7 @@ const safeNumber = (value: unknown) => {
 
   if (typeof value === 'string' && value.trim() !== '') {
     const parsed = Number(value)
+
     if (Number.isFinite(parsed)) {
       return parsed
     }
@@ -74,15 +76,8 @@ const similarity = (left: string | undefined, right: string | undefined) => {
 
   const aTokens = new Set(a.split(' ').filter(Boolean))
   const bTokens = new Set(b.split(' ').filter(Boolean))
-  let common = 0
 
-  for (const token of aTokens) {
-    if (bTokens.has(token)) {
-      common++
-    }
-  }
-
-  return (2 * common) / (aTokens.size + bTokens.size)
+  return tokenOverlap(aTokens, bTokens)
 }
 
 const sanitizeTrackTitle = (
@@ -97,6 +92,7 @@ const sanitizeTrackTitle = (
   }
 
   const parts = cleanTitle.split(/\s[-–—]\s/u).filter(Boolean)
+
   if (parts.length >= 2) {
     const first = stripTrackIndexPrefix(parts[0])
     const last = stripTrackIndexPrefix(parts[parts.length - 1])
@@ -170,6 +166,7 @@ export const pickLyricsArtwork = (
   track: MatchedLyricsTrack | undefined
 ): string | undefined => {
   const hintedArt = hints?.albumArt
+
   if (!hintedArt) {
     return track?.albumArt
   }

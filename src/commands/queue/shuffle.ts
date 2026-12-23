@@ -18,6 +18,7 @@ class shuffleCmds extends Command {
       const { client } = ctx
 
       const player = client.aqua.players.get(ctx.guildId as string)
+
       if (!player) {
         return
       }

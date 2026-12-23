@@ -6,18 +6,11 @@ import {
   Declare,
   LocalesT
 } from 'seyfert'
-import { lru } from 'tiny-lru'
 import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
-
-const SOURCE_CACHE = lru<{
-  fingerprint: string
-  sources: string[]
-  version: string
-}>(100, 3 * 24 * 60 * 60 * 1000)
 
 const COMPONENTS_V2_FLAG = 64 | 32768
 const SOURCE_GROUPS = Object.freeze([
@@ -55,6 +48,7 @@ type DividerComponent = { type: 14; divider: true; spacing: 1 | 2 }
 
 const formatSourceName = (source: string): string => {
   const normalized = source.trim().toLowerCase()
+
   if (!normalized) {
     return 'Unknown'
   }
@@ -95,20 +89,6 @@ async function getNodeSources(
     }
   }
 
-  const fingerprint = [
-    info?.version?.semver ?? 'unknown-version',
-    info?.buildTime ?? 'unknown-build'
-  ].join(':')
-
-  const cached = SOURCE_CACHE.get(nodeName)
-  if (cached && cached.fingerprint === fingerprint) {
-    return {
-      nodeName,
-      version: cached.version,
-      sources: cached.sources
-    }
-  }
-
   const rawSources = Array.isArray(info?.sourceManagers)
     ? (info.sourceManagers as unknown[]).map((source) => String(source))
     : []
@@ -118,12 +98,6 @@ async function getNodeSources(
     .map(formatSourceName)
 
   const version = String(info?.version?.semver || 'Unknown')
-
-  SOURCE_CACHE.set(nodeName, {
-    fingerprint,
-    version,
-    sources
-  })
 
   return {
     nodeName,

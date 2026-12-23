@@ -11,6 +11,7 @@ export class RejoinBackoff {
 
   getDelay(guildId: string): number {
     const entry = this.failures.get(guildId)
+
     if (!entry) {
       return REJOIN_DELAY
     }

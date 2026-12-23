@@ -226,6 +226,7 @@ class HelpCommand extends Command {
     const name = command.name
     const description = t.commands[name]
     const id = commandMap.get(name)
+
     return `**${id ? `</${name}:${id}>` : `/${name}`}**\n-# ${description}`
   }
 
@@ -309,6 +310,7 @@ class HelpCommand extends Command {
                 content: this._formatCommandEntry(command, commandMap, t)
               }
             ]
+
             if (index < chunk.length - 1) {
               rows.push({ type: 14, divider: true, spacing: 1 })
             }

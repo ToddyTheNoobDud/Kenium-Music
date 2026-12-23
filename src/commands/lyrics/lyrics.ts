@@ -184,6 +184,7 @@ async function fetchLyrics(query: string | undefined, currentTrack: unknown) {
 
   try {
     const result = await findLyrics(searchQuery, hints)
+
     if (!result?.text && !result?.lines) {
       return null
     }
@@ -222,6 +223,7 @@ class LyricsCommand extends Command {
   ): Promise<void> {
     const lang = getContextLanguage(ctx)
     const translations = ctx.t.get(lang)
+
     if (!(await safeDefer(ctx))) {
       return
     }

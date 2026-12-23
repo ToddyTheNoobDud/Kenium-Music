@@ -69,8 +69,10 @@ export async function fetchImportFile(
   }
 
   const contentLength = response.headers.get('content-length')
+
   if (contentLength !== null) {
     const declaredSize = Number(contentLength)
+
     if (Number.isFinite(declaredSize) && declaredSize >= 0) {
       validateImportFileSize(declaredSize, maxBytes)
     }
@@ -87,9 +89,11 @@ export async function fetchImportFile(
   try {
     while (true) {
       const { done, value } = await reader.read()
+
       if (done) {
         break
       }
+
       totalBytes += value.byteLength
 
       try {

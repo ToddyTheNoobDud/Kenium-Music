@@ -42,6 +42,7 @@ class LoopCommand extends Command {
             setLoop(v: number): void
           })
         | undefined
+
       if (!player) {
         return
       }

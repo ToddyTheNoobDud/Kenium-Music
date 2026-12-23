@@ -26,27 +26,33 @@ class TwentyFourSevenCommand extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const guildId = ctx.guildId
+
       if (!guildId) {
         return
       }
 
       const lang = getContextLanguage(ctx)
       const t = ctx.t.get(lang)
+
       if (!(await safeDefer(ctx, true))) {
         return
       }
 
       const channelId = (await getMemberVoiceState(ctx))?.channelId
       const player = ctx.client.aqua.players.get(guildId)
+
       if (!channelId || !authorizeVoiceChannel(guildId, channelId, player).ok) {
         await ctx.editOrReply({
           content: channelId ? t.errors.sameVoice : t.player.noVoiceChannel,
           flags: 64
         })
+
         return
       }
+
       const newEnabled = !getGuildSettings(guildId).twentyFourSevenEnabled
       const voiceChannelId = newEnabled ? channelId : null
+
       if (newEnabled && !player) {
         await createPlayerConnection(ctx.client, {
           guildId,
@@ -60,6 +66,7 @@ class TwentyFourSevenCommand extends Command {
         voiceChannelId,
         textChannelId: newEnabled ? ctx.channelId : null
       })
+
       if (newEnabled) {
         resetRejoinBreaker(guildId)
       }
@@ -85,6 +92,7 @@ class TwentyFourSevenCommand extends Command {
       if (isExpiredInteraction(err)) {
         return
       }
+
       console.error('247 command error:', err)
     }
   }

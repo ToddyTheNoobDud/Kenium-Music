@@ -54,6 +54,7 @@ export const checkVoice = createMiddleware<void>(
       memberVoice?.channelId,
       player
     )
+
     if (!authorization.ok) {
       try {
         await context.editOrReply({

@@ -39,7 +39,9 @@ export function setupLogging() {
         tint(muted, inspect(args[0], { breakLength: Infinity }))
       ]
     }
+
     return [prefix, ...args]
   })
+
   return aqua
 }

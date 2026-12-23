@@ -1,4 +1,11 @@
-export type PlaylistInteraction =
+export interface PlaylistPlaybackControl {
+  kind: 'playlist'
+  action: 'play' | 'shuffle'
+  playlistName: string
+  userId: string
+}
+
+export type PlaylistControl =
   | {
       kind: 'playlist'
       action: 'browse'
@@ -6,12 +13,7 @@ export type PlaylistInteraction =
       page: number
       userId: string
     }
-  | {
-      kind: 'playlist'
-      action: 'play' | 'shuffle'
-      playlistName: string
-      userId: string
-    }
+  | PlaylistPlaybackControl
   | {
       kind: 'playlist'
       action: 'previous' | 'next'
@@ -26,6 +28,9 @@ export type PlaylistInteraction =
       userId: string
     }
   | { kind: 'playlist-select'; userId: string }
+
+type Control =
+  | PlaylistControl
   | { kind: 'player' }
   | { kind: 'ignore' }
   | { kind: 'unknown' }
@@ -39,7 +44,7 @@ const PLAYER_ACTIONS = new Set([
   'skip'
 ])
 
-export function classifyInteractionId(customId: string): PlaylistInteraction {
+export function classifyInteractionId(customId: string): Control {
   if (customId.startsWith('ignore_')) {
     return { kind: 'ignore' }
   }
@@ -50,6 +55,7 @@ export function classifyInteractionId(customId: string): PlaylistInteraction {
 
   const idParts = customId.split(':')
   const [prefix, action, owner, playlistId, page] = idParts
+
   if (
     prefix === 'playlist' &&
     action === 'browse' &&
@@ -67,6 +73,7 @@ export function classifyInteractionId(customId: string): PlaylistInteraction {
       page: Number(page)
     }
   }
+
   if (
     idParts.length === 4 &&
     idParts[0] === 'playlist' &&
@@ -93,6 +100,7 @@ export function classifyInteractionId(customId: string): PlaylistInteraction {
 
   const parts = customId.split('_')
   const userId = parts.at(-1)
+
   if (!userId) {
     return { kind: 'unknown' }
   }
@@ -116,6 +124,7 @@ export function classifyInteractionId(customId: string): PlaylistInteraction {
     (parts[1] === 'prev' || parts[1] === 'next')
   ) {
     const page = Number(parts[2])
+
     if (!Number.isFinite(page)) {
       return { kind: 'unknown' }
     }

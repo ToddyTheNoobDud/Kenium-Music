@@ -20,11 +20,13 @@ class clearcmds extends Command {
       const t = ctx.t.get(lang)
 
       const guildId = ctx.guildId
+
       if (!guildId) {
         return
       }
 
       const player = client.aqua.players.get(guildId)
+
       if (!player) {
         return
       }

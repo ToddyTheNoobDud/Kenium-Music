@@ -1,4 +1,4 @@
-import { formatDuration } from '../shared/utils.ts'
+import { formatDuration } from '../shared/format.ts'
 import type { LyricsLine } from './query.ts'
 
 const MAX_EMBED_LENGTH = 1800
@@ -9,6 +9,7 @@ function formatSyncedLyrics(lines: LyricsLine[]) {
       const lyric = String(line.line || '')
         .replace(/\s+/g, ' ')
         .trim()
+
       if (!lyric) {
         return null
       }
@@ -50,6 +51,7 @@ function chunkTextContent(content: string, maxLength = MAX_EMBED_LENGTH) {
 
   const pushChunk = (value: string) => {
     const trimmed = value.trim()
+
     if (trimmed) {
       chunks.push(trimmed)
     }
@@ -57,6 +59,7 @@ function chunkTextContent(content: string, maxLength = MAX_EMBED_LENGTH) {
 
   for (const line of content.split('\n')) {
     const next = current ? `${current}\n${line}` : line
+
     if (next.length <= maxLength) {
       current = next
       continue
@@ -65,6 +68,7 @@ function chunkTextContent(content: string, maxLength = MAX_EMBED_LENGTH) {
     if (current) {
       pushChunk(current)
     }
+
     current = ''
 
     if (line.length <= maxLength) {
@@ -101,6 +105,7 @@ export function syncedPages(lyrics: LyricsLine[]) {
       pages.push(page.join('\n'))
       page = []
     }
+
     page.push(line)
   }
   pages.push(page.join('\n'))

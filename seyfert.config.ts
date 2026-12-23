@@ -1,5 +1,5 @@
 import { config } from 'seyfert'
-import 'dotenv/config'
+import './src/shared/env.ts'
 
 const env = process.env as NodeJS.ProcessEnv & {
   token?: string

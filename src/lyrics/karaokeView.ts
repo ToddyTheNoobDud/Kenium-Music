@@ -65,6 +65,7 @@ function viewport(t: Translations, lines: LyricLine[], lineIndex: number) {
   }
 
   const currentLine = lines[lineIndex]
+
   if (!currentLine) {
     return null
   }
@@ -73,10 +74,13 @@ function viewport(t: Translations, lines: LyricLine[], lineIndex: number) {
   const next = lines[lineIndex + 1]
 
   const parts: string[] = []
+
   if (past) {
     parts.push(viewportLine(past, 'past'), '')
   }
+
   parts.push(viewportLine(currentLine, 'current'))
+
   if (next) {
     parts.push('', `-# ${t.common.next}`, viewportLine(next, 'next'))
   } else if (lineIndex === lines.length - 1) {
@@ -86,14 +90,16 @@ function viewport(t: Translations, lines: LyricLine[], lineIndex: number) {
   return parts.join('\n')
 }
 
+export type KaraokeDetails = {
+  t: Translations
+  artist: string
+  artworkUrl?: string
+  title: string
+  uri?: string
+}
+
 export const karaokeContainer = (
-  details: {
-    t: Translations
-    artist: string
-    artworkUrl?: string
-    title: string
-    uri?: string
-  },
+  details: KaraokeDetails,
   lines: LyricLine[],
   lineIndex: number
 ) => {
@@ -124,6 +130,7 @@ export const karaokeContainer = (
   }
 
   const content = viewport(t, lines, lineIndex)
+
   if (content === null) {
     return new Container()
       .setColor(ACCENT_COLOR)

@@ -18,6 +18,7 @@ class skipCmds extends Command {
       const t = ctx.t.get(getContextLanguage(ctx))
 
       const player = client.aqua.players.get(ctx.guildId as string)
+
       if (!player || player.queue.size === 0) {
         await ctx.editOrReply({
           embeds: [

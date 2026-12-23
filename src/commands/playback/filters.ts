@@ -60,11 +60,13 @@ class FiltersCommand extends Command {
       }
 
       const guildId = ctx.guildId
+
       if (!guildId) {
         return
       }
 
       const player = client.aqua.players.get(guildId)
+
       if (!player) {
         await ctx.editOrReply({
           content: t.player.noPlayer,
@@ -155,6 +157,7 @@ class FiltersCommand extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       console.error('filters command error:', error)
     }
   }

@@ -5,14 +5,20 @@ import {
   getQueueLoadState,
   maybeStartPlayback
 } from '../playback/playback.ts'
+import { getOrCreatePlayer } from '../playback/player.ts'
 import { artwork } from '../playback/preview.ts'
 import type {
+  AquaClientLike,
   PlayerLike,
   ResolveResultLike,
   TrackLike,
   UserLike
 } from '../shared/helperTypes.ts'
-import { getPlaylistTracks, getTracksCollection } from '../storage/db.ts'
+import {
+  getPlaylistsCollection,
+  getPlaylistTracks,
+  getTracksCollection
+} from '../storage/db.ts'
 import { playlistCover } from './cover.ts'
 import type { PlaylistFileTrack } from './format.ts'
 import { buildTrackResolveQueries } from './format.ts'
@@ -63,12 +69,18 @@ export function playbackTracks(playlistId: string): PlaylistTrackDoc[] {
       'artworkUrl'
     ]
   })
-  if (playlistCover(tracks)) return tracks
+
+  if (playlistCover(tracks)) {
+    return tracks
+  }
 
   // Imported playlists need only one URL, even when tracks resolve concurrently.
   let saved = false
   function saveCover(id: string, artworkUrl: string) {
-    if (saved) return
+    if (saved) {
+      return
+    }
+
     saved = true
     try {
       getTracksCollection().update({ _id: id, playlistId }, { artworkUrl })
@@ -78,7 +90,10 @@ export function playbackTracks(playlistId: string): PlaylistTrackDoc[] {
   }
 
   const docs: PlaylistTrackDoc[] = tracks
-  for (const doc of docs) doc.saveCover = saveCover
+  for (const doc of docs) {
+    doc.saveCover = saveCover
+  }
+
   return docs
 }
 
@@ -125,11 +140,13 @@ export const resolveTrack = async (
       const res = await aqua.resolve(options)
 
       const loadType = String(res?.loadType || '').toUpperCase()
+
       if (!res || loadType === 'LOAD_FAILED' || loadType === 'NO_MATCHES') {
         continue
       }
 
       const firstTrack = res.tracks?.[0]
+
       if (firstTrack) {
         if (
           track.saveCover &&
@@ -138,8 +155,12 @@ export const resolveTrack = async (
           track.uri === (firstTrack.uri ?? firstTrack.info?.uri)
         ) {
           const url = artwork(firstTrack)
-          if (url) track.saveCover(track._id, url)
+
+          if (url) {
+            track.saveCover(track._id, url)
+          }
         }
+
         return firstTrack
       }
     }
@@ -156,6 +177,7 @@ export const resolveTracksConcurrently = async <TItem, TResult>(
   fn: (item: TItem, index: number) => Promise<TResult | null>
 ): Promise<TResult[]> => {
   const itemCount = items.length
+
   if (!itemCount) {
     return []
   }
@@ -169,6 +191,7 @@ export const resolveTracksConcurrently = async <TItem, TResult>(
 
       try {
         const item = items[itemIndex]
+
         if (item !== undefined) {
           results[itemIndex] = await fn(item, itemIndex)
         }
@@ -191,6 +214,90 @@ type PendingPlaylistLoad = {
 const pendingPlaylistLoads = new WeakMap<PlayerLike, PendingPlaylistLoad>()
 const topUpInflight = new WeakMap<PlayerLike, Promise<number>>()
 
+function shuffledTracks(tracks: PlaylistTrackDoc[]) {
+  const shuffled = [...tracks]
+
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const target = Math.floor(Math.random() * (i + 1))
+    const current = shuffled[i] as PlaylistTrackDoc
+    shuffled[i] = shuffled[target] as PlaylistTrackDoc
+    shuffled[target] = current
+  }
+
+  return shuffled
+}
+
+interface PlaylistPlaybackRequest {
+  guildId: string
+  voiceChannel: string
+  textChannel?: string | null
+  playlistId: string
+  tracks?: PlaylistTrackDoc[]
+  requester: UserLike
+  shuffle: boolean
+}
+
+export async function startPlaylistPlayback(
+  client: AquaClientLike,
+  request: PlaylistPlaybackRequest
+) {
+  const { guildId, voiceChannel, textChannel, playlistId, requester } = request
+  const existing = client.aqua.players.get(guildId)
+  const decision = decidePlaylistPlayer(existing, voiceChannel)
+
+  if (decision.action === 'reject') {
+    return { status: 'wrong-channel' } as const
+  }
+
+  const player =
+    decision.action === 'reuse'
+      ? existing
+      : await getOrCreatePlayer(client, { guildId, voiceChannel, textChannel })
+
+  if (!player) {
+    return { status: 'join-failed' } as const
+  }
+
+  const tracks = request.tracks ?? playbackTracks(playlistId)
+  const state = getQueueLoadState(player)
+  const ordered = request.shuffle ? shuffledTracks(tracks) : tracks
+  const accepted = registerPendingPlaylistLoads(player, ordered, requester)
+
+  if (!accepted) {
+    return { status: 'full' } as const
+  }
+
+  const loaded = await topUpPlaylistBuffer(client.aqua, player, 10)
+
+  if (state.cancelled) {
+    return { status: 'cancelled' } as const
+  }
+
+  if (!loaded && !state.pending) {
+    return { status: 'failed' } as const
+  }
+
+  // Playback has already started. A stats failure must not prompt a second enqueue.
+  try {
+    getPlaylistsCollection().updateAtomic(
+      { _id: playlistId },
+      {
+        $inc: { playCount: 1 },
+        $set: { lastPlayedAt: new Date().toISOString() }
+      }
+    )
+  } catch (error) {
+    console.error('Database error updating playlist stats:', error)
+  }
+
+  return {
+    status: 'queued',
+    accepted,
+    queueSize: player.queue?.size ?? loaded,
+    pending: state.pending
+  } as const
+}
+
 export const registerPendingPlaylistLoads = (
   player: PlayerLike,
   docs: PlaylistTrackDoc[],
@@ -201,15 +308,18 @@ export const registerPendingPlaylistLoads = (
   }
 
   const accepted = docs.slice(0, getQueueCapacity(player))
+
   if (!accepted.length) {
     return 0
   }
 
   let entry = pendingPlaylistLoads.get(player)
+
   if (!entry) {
     entry = { docs: [] }
     pendingPlaylistLoads.set(player, entry)
   }
+
   entry.docs.push(...accepted.map((track) => ({ track, requester })))
   getQueueLoadState(player).pending += accepted.length
 
@@ -219,9 +329,11 @@ export const registerPendingPlaylistLoads = (
 export const dropPendingPlaylistLoads = (player: PlayerLike): void => {
   cancelQueueLoads(player)
   const entry = pendingPlaylistLoads.get(player)
+
   if (entry) {
     entry.docs.length = 0
   }
+
   pendingPlaylistLoads.delete(player)
   topUpInflight.delete(player)
 }
@@ -236,6 +348,7 @@ export const topUpPlaylistBuffer = async (
   }
 
   const running = topUpInflight.get(player)
+
   if (running) {
     await running
 
@@ -243,6 +356,7 @@ export const topUpPlaylistBuffer = async (
   }
 
   const entry = pendingPlaylistLoads.get(player)
+
   if (!entry) {
     return 0
   }
@@ -263,6 +377,7 @@ export const topUpPlaylistBuffer = async (
         MAX_RESOLVE_CONCURRENCY,
         ({ track, requester }) => resolveTrack(aqua, track, requester, state)
       )
+
       if (
         state.cancelled ||
         player.destroyed ||
@@ -270,6 +385,7 @@ export const topUpPlaylistBuffer = async (
       ) {
         return loaded
       }
+
       entry.docs.splice(0, chunk.length)
       state.pending -= chunk.length
 

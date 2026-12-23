@@ -52,6 +52,7 @@ export class SimpleDB {
             "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*' LIMIT 1"
           )
           .get()
+
       if (version !== SCHEMA_VERSION && !fresh) {
         throw new Error(
           `Unsupported Kenium database schema v${version}; expected v${SCHEMA_VERSION} or an empty database`
@@ -92,6 +93,7 @@ export class SimpleDB {
         const startedAt = performance.now()
         this.db.prepare('PRAGMA optimize').run()
         const durationMs = performance.now() - startedAt
+
         if (durationMs >= SimpleDB.SLOW_MAINTENANCE_MS) {
           console.warn('[SimpleDB] Slow optimize', { durationMs })
         }
@@ -106,6 +108,7 @@ export class SimpleDB {
     options?: CollectionOptions
   ): SQLiteCollection<DocumentType> {
     const existing = this.collections.get(name)
+
     if (existing) {
       return existing as SQLiteCollection<DocumentType>
     }
@@ -134,6 +137,7 @@ export class SimpleDB {
       const vacuumStartedAt = performance.now()
       this.db.prepare('PRAGMA incremental_vacuum(64)').all()
       const vacuumDurationMs = performance.now() - vacuumStartedAt
+
       if (vacuumDurationMs >= SimpleDB.SLOW_MAINTENANCE_MS) {
         console.warn('[SimpleDB] Slow incremental vacuum', {
           durationMs: vacuumDurationMs
@@ -143,6 +147,7 @@ export class SimpleDB {
       const checkpointStartedAt = performance.now()
       const [result] = this.checkpointStatement.all()
       const durationMs = performance.now() - checkpointStartedAt
+
       if (
         result &&
         (result.busy ||
@@ -164,6 +169,7 @@ export class SimpleDB {
       const [result] = this.db
         .query<CheckpointResult, []>('PRAGMA wal_checkpoint(TRUNCATE)')
         .all()
+
       if (result?.busy) {
         console.warn('[SimpleDB] Incomplete truncate checkpoint', result)
       }

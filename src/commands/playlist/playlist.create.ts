@@ -8,16 +8,13 @@ import {
   SubCommand
 } from 'seyfert'
 import English from '../../languages/en.ts'
+import { createButtons, createEmbed, writeError } from '../../playlists/embed.ts'
 import { validatePlaylistCreation } from '../../playlists/mutations.ts'
 import type { Playlist } from '../../playlists/types.ts'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
-import {
-  createButtons,
-  createEmbed,
-  invalidatePlaylistNameCache
-} from '../../shared/utils.ts'
+import { playlistNamesByUser } from '../../playlists/nameCache.ts'
 import { getPlaylistsCollection } from '../../storage/db.ts'
 import { generateId } from '../../storage/simpleDB.ts'
 
@@ -37,21 +34,11 @@ class CreateCommandBase extends SubCommand {
     const t = lang.playlist.create
 
     if (validatePlaylistCreation(name, 0) === 'name-too-long') {
-      return ctx.write({
-        embeds: [
-          createEmbed(
-            'error',
-            t.invalidName,
-            t.nameTooLong.replace(
-              '{maxLength}',
-              String(LIMITS.MAX_NAME_LENGTH)
-            ),
-            [],
-            ctx.client.me?.avatarURL()
-          )
-        ],
-        flags: 64
-      })
+      return writeError(
+        ctx,
+        t.invalidName,
+        t.nameTooLong.replace('{maxLength}', String(LIMITS.MAX_NAME_LENGTH))
+      )
     }
 
     const existing = getPlaylistsCollection().findOne(
@@ -66,33 +53,15 @@ class CreateCommandBase extends SubCommand {
         )
 
     if (creation === 'exists') {
-      return ctx.write({
-        embeds: [
-          createEmbed(
-            'error',
-            t.exists,
-            t.alreadyExists.replace('{name}', name),
-            [],
-            ctx.client.me?.avatarURL()
-          )
-        ],
-        flags: 64
-      })
+      return writeError(ctx, t.exists, t.alreadyExists.replace('{name}', name))
     }
 
     if (creation === 'playlist-limit') {
-      return ctx.write({
-        embeds: [
-          createEmbed(
-            'error',
-            t.limitReached,
-            t.maxPlaylists.replace('{max}', String(LIMITS.MAX_PLAYLISTS)),
-            [],
-            ctx.client.me?.avatarURL()
-          )
-        ],
-        flags: 64
-      })
+      return writeError(
+        ctx,
+        t.limitReached,
+        t.maxPlaylists.replace('{max}', String(LIMITS.MAX_PLAYLISTS))
+      )
     }
 
     const timestamp = new Date().toISOString()
@@ -108,7 +77,7 @@ class CreateCommandBase extends SubCommand {
     }
     getPlaylistsCollection().insert(playlist)
 
-    invalidatePlaylistNameCache(userId)
+    playlistNamesByUser.invalidate(userId)
 
     const embed = createEmbed(
       'success',

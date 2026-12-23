@@ -59,10 +59,14 @@ function bench(
   fn: (i: number) => void
 ): BenchResult {
   const warmup = Math.min(100, Math.max(10, Math.floor(iterations / 20)))
-  for (let i = 0; i < warmup; i++) fn(i)
+  for (let i = 0; i < warmup; i++) {
+    fn(i)
+  }
 
   const start = performance.now()
-  for (let i = 0; i < iterations; i++) fn(i)
+  for (let i = 0; i < iterations; i++) {
+    fn(i)
+  }
   const totalMs = performance.now() - start
   return {
     name,
@@ -269,7 +273,9 @@ results.push({
     const rows = coldDocJson.all(samplePlaylist._id, sampleTrackLimit) as {
       doc: string
     }[]
-    for (const row of rows) JSON.parse(row.doc)
+    for (const row of rows) {
+      JSON.parse(row.doc)
+    }
   }),
   jsonb: bench(
     'jsonb cold parse via json(doc)',
@@ -279,7 +285,9 @@ results.push({
         samplePlaylist._id,
         sampleTrackLimit
       ) as { doc: string }[]
-      for (const row of rows) JSON.parse(row.doc)
+      for (const row of rows) {
+        JSON.parse(row.doc)
+      }
     }
   )
 })
@@ -370,4 +378,6 @@ jsonbDb.close()
 jsonWriteDb.close()
 jsonbWriteDb.close()
 
-if (!keep) rmSync(benchDir, { recursive: true, force: true })
+if (!keep) {
+  rmSync(benchDir, { recursive: true, force: true })
+}

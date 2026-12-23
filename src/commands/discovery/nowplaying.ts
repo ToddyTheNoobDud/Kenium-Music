@@ -18,16 +18,19 @@ class NowPlaying extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const { client, guildId } = ctx
+
       if (!guildId) {
         return
       }
 
       const player = client.aqua.players.get(guildId)
+
       if (!player) {
         return
       }
 
       const track = player.current
+
       if (!track) {
         await ctx.editOrReply({
           content: ctx.t.get(getContextLanguage(ctx)).player.noTrack,
@@ -40,6 +43,7 @@ class NowPlaying extends Command {
       if (!(await safeDefer(ctx, true))) {
         return
       }
+
       await ctx.editOrReply(await startCard(player, track, client, false))
     } catch (error: unknown) {
       if (isExpiredInteraction(error)) {

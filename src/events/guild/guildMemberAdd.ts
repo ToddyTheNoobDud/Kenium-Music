@@ -1,9 +1,9 @@
 import { createEvent } from 'seyfert'
-import { presenceState } from '../gateway/botReady.ts'
+import { adjustPresenceCounts } from '../../shared/presence.ts'
 
 export default createEvent({
   data: { name: 'guildMemberAdd' },
   run: () => {
-    presenceState.cachedUserCount++
+    adjustPresenceCounts({ users: 1 })
   }
 })

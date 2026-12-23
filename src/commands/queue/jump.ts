@@ -35,6 +35,7 @@ async function suggestTracks(
 
     for (const [index, item] of getQueueItems(player).entries()) {
       const title = getTrackTitle(item)
+
       if (!title) {
         continue
       }
@@ -51,6 +52,7 @@ async function suggestTracks(
           ? { name: `${position}. ${label}`, value: position }
           : { name: label, value: title }
       )
+
       if (results.length === 25) {
         break
       }

@@ -47,6 +47,7 @@ const options = {
       const player = interaction.client.aqua.players.get(
         interaction.guildId || ''
       )
+
       if (getQueueSize(player) === 0) {
         return interaction.respond([])
       }
@@ -85,6 +86,7 @@ class removecmds extends Command {
       const { client } = ctx
 
       const player = client.aqua.players.get(ctx.guildId as string)
+
       if (!player) {
         return
       }
@@ -93,6 +95,7 @@ class removecmds extends Command {
 
       const tracks = getQueueItems<Track>(player)
       const target = tracks[position - 1]
+
       if (!target) {
         await ctx.editOrReply({
           embeds: [

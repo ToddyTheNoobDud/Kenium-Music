@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
-// Resolve the project directory before dotenv and storage initialize.
+// Resolve the project directory before loading .env and opening storage.
 const cwd = process.cwd()
 const root = dirname(cwd)
 if (

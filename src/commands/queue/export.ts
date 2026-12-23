@@ -23,11 +23,13 @@ class exportcmds extends Command {
       const t = ctx.t.get(lang)
 
       const guildId = ctx.guildId
+
       if (!guildId) {
         return
       }
 
       const player = client.aqua.players.get(guildId)
+
       if (!player) {
         return
       }
@@ -57,6 +59,7 @@ class exportcmds extends Command {
 
       for (let i = 0; i < queueTracks.length; i++) {
         const song = queueTracks[i]
+
         if (!song) {
           continue
         }
@@ -85,6 +88,7 @@ class exportcmds extends Command {
           platforms.add('web')
         } else {
           const colonIndex = uri.indexOf(':')
+
           if (colonIndex > 0) {
             platforms.add(uri.substring(0, colonIndex))
           }

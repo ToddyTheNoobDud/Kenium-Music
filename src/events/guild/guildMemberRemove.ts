@@ -1,12 +1,9 @@
 import { createEvent } from 'seyfert'
-import { presenceState } from '../gateway/botReady.ts'
+import { adjustPresenceCounts } from '../../shared/presence.ts'
 
 export default createEvent({
   data: { name: 'guildMemberRemove' },
   run: () => {
-    presenceState.cachedUserCount = Math.max(
-      0,
-      presenceState.cachedUserCount - 1
-    )
+    adjustPresenceCounts({ users: -1 })
   }
 })

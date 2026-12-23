@@ -39,6 +39,7 @@ class PlayFile extends Command {
       }
 
       const player = await ensurePlayerForVoice(ctx, ctx.channelId)
+
       if (!player) {
         await ctx.editOrReply({
           embeds: [
@@ -62,6 +63,7 @@ class PlayFile extends Command {
           requester: ctx.interaction.user
         })
         const track = added[0]
+
         if (!track) {
           await ctx.editOrReply({
             embeds: [

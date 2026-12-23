@@ -17,6 +17,7 @@ class skipCmds extends Command {
       const { client } = ctx
       const t = ctx.t.get(getContextLanguage(ctx))
       const player = client.aqua.players.get(ctx.guildId as string)
+
       if (!player) {
         return
       }

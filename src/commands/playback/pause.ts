@@ -19,6 +19,7 @@ class pauseCmds extends Command {
       const t = ctx.t.get(lang)
 
       const player = client.aqua.players.get(String(ctx.guildId))
+
       if (!player) {
         return
       }

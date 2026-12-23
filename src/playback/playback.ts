@@ -26,6 +26,7 @@ const queueLoadStates = new WeakMap<PlayerLike, QueueLoadState>()
 
 export const getQueueLoadState = (player: PlayerLike): QueueLoadState => {
   let state = queueLoadStates.get(player)
+
   if (!state) {
     state = { cancelled: false, pending: 0 }
     queueLoadStates.set(player, state)
@@ -36,10 +37,12 @@ export const getQueueLoadState = (player: PlayerLike): QueueLoadState => {
 
 export const cancelQueueLoads = (player: PlayerLike): void => {
   const state = queueLoadStates.get(player)
+
   if (state) {
     state.cancelled = true
     state.pending = 0
   }
+
   queueLoadStates.delete(player)
 }
 
@@ -57,7 +60,9 @@ export const enqueueTrack = (
   if (state.cancelled || player.destroyed || !getQueueCapacity(player)) {
     return false
   }
+
   player.queue.add(track)
+
   if (
     player.queue.size === 1 &&
     player.current &&
@@ -103,26 +108,35 @@ export function authorizeVoiceChannel(
 
 export async function deferPlayerControl(ctx: CommandContext, t: Translations) {
   const guildId = ctx.guildId
+
   if (!guildId) {
     return
   }
+
   const player = ctx.client.aqua.players.get(guildId)
+
   if (!(await safeDefer(ctx, true))) {
     return
   }
+
   const voice = await getMemberVoiceState(ctx)
+
   if (
     !player ||
     player.destroyed ||
     ctx.client.aqua.players.get(guildId) !== player
   ) {
     await ctx.editOrReply({ content: t.player.noPlayer, flags: 64 })
+
     return
   }
+
   if (!authorizeVoiceChannel(guildId, voice?.channelId, player).ok) {
     await ctx.editOrReply({ content: t.errors.sameVoice, flags: 64 })
+
     return
   }
+
   return player
 }
 
@@ -131,6 +145,7 @@ export const ensurePlayerForVoice = async (
   textChannel = ctx.channelId || null
 ): Promise<PlayerLike | null> => {
   const guildId = ctx.guildId
+
   if (!guildId) {
     return null
   }
@@ -138,6 +153,7 @@ export const ensurePlayerForVoice = async (
   const voiceState = await getMemberVoiceState(ctx)
   const voiceChannelId = voiceState?.channelId
   const player = ctx.client.aqua.players.get(guildId)
+
   if (
     !voiceChannelId ||
     !authorizeVoiceChannel(guildId, voiceChannelId, player).ok
@@ -160,6 +176,7 @@ export const maybeStartPlayback = async (
   if (player.destroyed || player.paused || player.queue.size === 0) {
     return false
   }
+
   // Genuinely streaming: leave the queue alone. yeah.
   if (player.playing && player.connected) {
     return false
@@ -171,6 +188,7 @@ export const maybeStartPlayback = async (
       // connected (playing=true, nothing audible). Nudge the voice
       // connection so the deferred track flushes on connect.
       const voiceChannel = getPlayerVoiceChannelId(player)
+
       if (voiceChannel && player.guildId) {
         await player.connect({ guildId: player.guildId, voiceChannel })
       }
@@ -183,9 +201,11 @@ export const maybeStartPlayback = async (
     return true
   } catch (error) {
     const code = getErrorCode(error)
+
     if (code === 10065 || code === 10008) {
       return false
     }
+
     console.error('[playback] Failed to start playback:', error)
 
     return false
@@ -210,6 +230,7 @@ export const resolveAndQueue = async ({
     ...(source ? { source } : {})
   })
   const tracks = result?.tracks ?? []
+
   if (!tracks.length) {
     return { result, added: [], loadType: String(result?.loadType || '') }
   }
@@ -231,19 +252,23 @@ export const playPreviousTrack = async (
   player: PlayerLike
 ): Promise<boolean> => {
   const previous = player.previous
+
   if (!previous) {
     return false
   }
 
   const current = player.current
+
   // Park the interrupted track at the front so skip() returns to it.
   if (current && current !== previous) {
     const queue = player.queue
+
     if (!enqueueTrack(player, current)) {
       return false
     }
 
     const queueSize = queue.size
+
     if (queueSize > 1) {
       moveToFront(queue, queueSize - 1)
     }
@@ -272,14 +297,12 @@ export const ensureMemberCanControlPlayer = async (
     memberId: interaction.user.id,
     requesterId: requesterId ?? null
   })
+
   if (!authorization.ok) {
-    return {
-      ok: false,
-      reason: authorization.reason
-    }
+    return authorization
   }
 
-  return { ok: true, memberVoiceChannelId, playerVoiceChannelId }
+  return { ok: true, memberVoiceChannelId, playerVoiceChannelId } as const
 }
 
 export async function canUsePlayerControl(
@@ -296,6 +319,7 @@ export async function canUsePlayerControl(
     requirePlayer: true,
     playerDestroyed: player?.destroyed === true
   })
+
   if (!authorization.ok) {
     await interaction.followup({
       content: interaction.client.t(getContextLanguage(interaction)).get()

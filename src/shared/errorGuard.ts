@@ -24,6 +24,7 @@ export const extractDiscordApiCode = (error: unknown): number | null => {
 
   for (const candidate of candidates) {
     const value = Number(candidate)
+
     if (Number.isFinite(value)) {
       return value
     }
@@ -31,11 +32,13 @@ export const extractDiscordApiCode = (error: unknown): number | null => {
 
   const text = String(err?.metadata?.detail || err?.message || err?.code || '')
   const directMatch = text.match(/\b(10003|10004|50001|50013)\b/)
+
   if (directMatch?.[1]) {
     return Number(directMatch[1])
   }
 
   const suffixMatch = String(err?.code || '').match(/_(\d{5})$/)
+
   if (suffixMatch?.[1]) {
     return Number(suffixMatch[1])
   }

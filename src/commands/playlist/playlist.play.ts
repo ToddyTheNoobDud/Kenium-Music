@@ -10,57 +10,30 @@ import {
   SubCommand
 } from 'seyfert'
 import English from '../../languages/en.ts'
-import { getQueueLoadState } from '../../playback/playback.ts'
-import { getOrCreatePlayer } from '../../playback/player.ts'
+import { suggestPlaylists } from '../../playlists/autocomplete.ts'
+import { createEmbed, editError, writeError } from '../../playlists/embed.ts'
 import {
-  decidePlaylistPlayer,
   playbackTracks,
-  registerPendingPlaylistLoads,
-  topUpPlaylistBuffer
+  startPlaylistPlayback
 } from '../../playlists/playback.ts'
 import { ICONS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import { getMemberVoiceState, safeDefer } from '../../shared/interactions.ts'
-import {
-  createEmbed,
-  formatDuration,
-  handlePlaylistAutocomplete,
-  shuffleArray
-} from '../../shared/utils.ts'
+import { formatDuration } from '../../shared/format.ts'
 import { getPlaylistsCollection } from '../../storage/db.ts'
-
-const FIRST_CHUNK_TRACKS = 10
 
 const options = {
   playlist: createStringOption({
     description: English.options.playlist,
     locales: { description: 'options.playlist' },
     required: true,
-    autocomplete: async (interaction) =>
-      handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
+    autocomplete: suggestPlaylists
   }),
   shuffle: createBooleanOption({
     description: English.playlist.view.shuffle,
     locales: { description: 'playlist.view.shuffle' },
     required: false
-  })
-}
-
-function writeError(ctx: CommandContext, title: string, description: string) {
-  return ctx.write({
-    embeds: [
-      createEmbed('error', title, description, [], ctx.client.me?.avatarURL())
-    ],
-    flags: 64
-  })
-}
-
-function editError(ctx: CommandContext, title: string, description: string) {
-  return ctx.editOrReply({
-    embeds: [
-      createEmbed('error', title, description, [], ctx.client.me?.avatarURL())
-    ]
   })
 }
 
@@ -90,6 +63,7 @@ class PlayCommandBase extends SubCommand {
     }
 
     const dbTracks = playbackTracks(playlistDb._id)
+
     if (dbTracks.length === 0) {
       return writeError(ctx, translations.empty, translations.emptyDesc)
     }
@@ -99,6 +73,7 @@ class PlayCommandBase extends SubCommand {
     }
 
     const voiceState = await getMemberVoiceState(ctx)
+
     if (!voiceState?.channelId) {
       return editError(
         ctx,
@@ -108,47 +83,37 @@ class PlayCommandBase extends SubCommand {
     }
 
     try {
-      const guildId = ctx.guildId as string
-      const existingPlayer = ctx.client.aqua.players.get(guildId)
-      const playerDecision = decidePlaylistPlayer(
-        existingPlayer,
-        voiceState.channelId
-      )
-      if (playerDecision.action === 'reject') {
+      const result = await startPlaylistPlayback(ctx.client, {
+        guildId: ctx.guildId as string,
+        voiceChannel: voiceState.channelId,
+        textChannel: ctx.channelId,
+        playlistId: playlistDb._id,
+        tracks: dbTracks,
+        requester: ctx.interaction.user,
+        shuffle
+      })
+
+      if (result.status === 'wrong-channel') {
         return editError(ctx, translations.playFailed, lang.errors.sameVoice)
       }
 
-      const player =
-        existingPlayer && !existingPlayer.destroyed
-          ? existingPlayer
-          : await getOrCreatePlayer(ctx.client, {
-              guildId,
-              voiceChannel: voiceState.channelId,
-              textChannel: ctx.channelId
-            })
+      if (result.status === 'join-failed') {
+        return editError(
+          ctx,
+          translations.playFailed,
+          lang.search.failedToJoinVoice
+        )
+      }
 
-      const total = dbTracks.length
-      const ordered = shuffle ? shuffleArray(dbTracks) : dbTracks
-      const state = getQueueLoadState(player)
-      const accepted = registerPendingPlaylistLoads(
-        player,
-        ordered,
-        ctx.interaction.user
-      )
-      if (!accepted) {
+      if (result.status === 'full') {
         return editError(ctx, lang.queue.title, lang.errors.limit)
       }
 
-      const loadedCount = await topUpPlaylistBuffer(
-        ctx.client.aqua,
-        player,
-        FIRST_CHUNK_TRACKS
-      )
-      if (state.cancelled) {
+      if (result.status === 'cancelled') {
         return editError(ctx, translations.playlist, lang.errors.cancelled)
       }
 
-      if (!loadedCount && !state.pending) {
+      if (result.status === 'failed') {
         return editError(
           ctx,
           translations.loadFailed,
@@ -156,20 +121,11 @@ class PlayCommandBase extends SubCommand {
         )
       }
 
-      try {
-        getPlaylistsCollection().updateAtomic(
-          { _id: playlistDb._id },
-          {
-            $inc: { playCount: 1 },
-            $set: { lastPlayedAt: new Date().toISOString() }
-          }
-        )
-      } catch (dbError) {
-        console.error('Database error updating playlist stats:', dbError)
-      }
-
+      const { accepted, queueSize, pending } = result
+      const total = dbTracks.length
       const notes: string[] = []
-      if (state.pending > 0) {
+
+      if (pending > 0) {
         notes.push(lang.playlist.more)
       }
 
@@ -217,7 +173,7 @@ class PlayCommandBase extends SubCommand {
               },
               {
                 name: `${ICONS.tracks} ${lang.player.queueSize}`,
-                value: `${player.queue?.size ?? loadedCount}`,
+                value: String(queueSize),
                 inline: true
               }
             ],

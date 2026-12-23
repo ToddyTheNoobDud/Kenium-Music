@@ -1,6 +1,4 @@
-import type { Track } from 'aqualink'
 import {
-  type AutocompleteInteraction,
   Command,
   type CommandContext,
   createStringOption,
@@ -10,8 +8,11 @@ import {
   Middlewares,
   Options
 } from 'seyfert'
-import { LRU } from 'tiny-lru'
 import English from '../../languages/en.ts'
+import {
+  addRecentTrack,
+  handleAutocomplete
+} from '../../playback/autocomplete.ts'
 import {
   enqueueTrack,
   ensurePlayerForVoice,
@@ -21,241 +22,12 @@ import {
 } from '../../playback/playback.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
-import type { PlayerLike } from '../../shared/helperTypes.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
 import { isInteractionExpired, safeDefer } from '../../shared/interactions.ts'
-import { truncate } from '../../shared/utils.ts'
+import { truncate } from '../../shared/format.ts'
 
-const RECENT_CACHE_SIZE = 8
-const USER_CACHE_LIMIT = 150
-const SEARCH_CACHE_SIZE = 96
-const MAX_AUTOCOMPLETE_RESULTS = 4
-const THROTTLE_INTERVAL_MS = 250
-const THROTTLE_CLEANUP_EVERY = 200
-const THROTTLE_RETENTION_MS = 45_000
-const SEARCH_TTL_MS = 25_000
 const EMBED_COLOR = 0x100e09
-const MAX_DEBOUNCE_ENTRIES = 500
-const MIN_QUERY_LENGTH = 2
 const MAX_TITLE_LENGTH = 70
-const MAX_AUTHOR_LENGTH = 18
-const MAX_CHOICE_LENGTH = 98
-const MAX_URI_LENGTH = 98
-const AUTOCOMPLETE_DEBOUNCE_MS = 200
-
-type TrackInfo = { title: string; uri: string }
-
-type AutocompleteTrack = { title: string; author: string; uri: string }
-
-async function respondToAutocomplete(
-  interaction: AutocompleteInteraction,
-  choices: Array<{ name: string; value: string }>
-): Promise<unknown> {
-  try {
-    return await interaction.respond(choices)
-  } catch (error) {
-    if (isInteractionExpired(error)) {
-      return undefined
-    }
-
-    throw error
-  }
-}
-
-function addRecentTrack(userId: string, track: Track): void {
-  if (track.uri && track.title) {
-    recentTracks.add(userId, track.title, track.uri)
-  }
-}
-
-async function processAutocomplete(
-  interaction: AutocompleteInteraction,
-  userId: string,
-  query: string
-): Promise<unknown> {
-  if (query.length < MIN_QUERY_LENGTH) {
-    const recent = recentTracks.getRecent(userId, MAX_AUTOCOMPLETE_RESULTS)
-
-    return respondToAutocomplete(
-      interaction,
-      recent.map((track, index) => ({
-        name: `🕘 Recent ${index + 1}: ${truncate(track.title, MAX_TITLE_LENGTH)}`,
-        value: track.uri.slice(0, MAX_URI_LENGTH)
-      }))
-    )
-  }
-
-  if (/^https?:\/\//i.test(query)) {
-    return respondToAutocomplete(interaction, [])
-  }
-
-  const key = query.toLowerCase()
-  let results = searchCache.get(key)
-  if (!results) {
-    const response = await interaction.client.aqua.resolve({
-      query,
-      requester: interaction.user
-    })
-    results = response.tracks
-      .filter((track) => track.uri)
-      .slice(0, MAX_AUTOCOMPLETE_RESULTS)
-      .map((track) => ({
-        title: track.title || 'Unknown',
-        author: track.author || '',
-        uri: track.uri || ''
-      }))
-    if (results.length) {
-      searchCache.set(key, results)
-    }
-  }
-
-  const choices = results.map((track) => {
-    const title = truncate(track.title, MAX_TITLE_LENGTH)
-    const author = track.author
-      ? ` - ${truncate(track.author, MAX_AUTHOR_LENGTH)}`
-      : ''
-
-    return {
-      name: truncate(title + author, MAX_CHOICE_LENGTH),
-      value: track.uri.slice(0, MAX_URI_LENGTH)
-    }
-  })
-
-  return respondToAutocomplete(interaction, choices)
-}
-
-class RecentTracks {
-  private userCaches = new Map<string, LRU<TrackInfo>>()
-
-  add(userId: string, title: string, uri: string): void {
-    if (!uri) {
-      return
-    }
-
-    let userCache = this.userCaches.get(userId)
-    if (!userCache) {
-      if (this.userCaches.size >= USER_CACHE_LIMIT) {
-        const firstKey = this.userCaches.keys().next().value
-        if (firstKey) {
-          this.userCaches.delete(firstKey)
-        }
-      }
-      userCache = new LRU<TrackInfo>(RECENT_CACHE_SIZE)
-      this.userCaches.set(userId, userCache)
-    }
-
-    userCache.set(uri, { title, uri })
-  }
-
-  getRecent(userId: string, limit: number): TrackInfo[] {
-    const userCache = this.userCaches.get(userId)
-    if (!userCache) {
-      return []
-    }
-
-    const max = Math.max(0, Math.min(limit, userCache.size))
-    const tracks: TrackInfo[] = []
-
-    for (const [, track] of [...userCache.entries()].reverse().slice(0, max)) {
-      if (track) {
-        tracks.push(track)
-      }
-    }
-
-    return tracks
-  }
-}
-
-class ThrottleMap {
-  private timestamps = new Map<string, number>()
-  private cleanupCounter = 0
-
-  shouldThrottle(userId: string, intervalMs = THROTTLE_INTERVAL_MS): boolean {
-    const now = Date.now()
-    const last = this.timestamps.get(userId) ?? 0
-    if (now - last < intervalMs) {
-      return true
-    }
-
-    this.timestamps.set(userId, now)
-    if (++this.cleanupCounter >= THROTTLE_CLEANUP_EVERY) {
-      this.cleanupCounter = 0
-      const threshold = now - THROTTLE_RETENTION_MS
-
-      for (const [key, ts] of this.timestamps) {
-        if (ts < threshold) {
-          this.timestamps.delete(key)
-        }
-      }
-    }
-
-    return false
-  }
-}
-
-const searchCache = new LRU<AutocompleteTrack[]>(
-  SEARCH_CACHE_SIZE,
-  SEARCH_TTL_MS
-)
-const recentTracks = new RecentTracks()
-const throttleMap = new ThrottleMap()
-const debounceTimers = new Map<
-  string,
-  { timer: NodeJS.Timeout; resolve: (value?: unknown) => void }
->()
-
-const cleanupAutocomplete = (): void => {
-  for (const entry of debounceTimers.values()) {
-    clearTimeout(entry.timer)
-  }
-  debounceTimers.clear()
-  searchCache.clear()
-}
-process.once('exit', cleanupAutocomplete)
-process.once('SIGINT', cleanupAutocomplete)
-process.once('SIGTERM', cleanupAutocomplete)
-
-const handleAutocomplete = async (
-  interaction: AutocompleteInteraction
-): Promise<unknown> => {
-  const userId = interaction.user.id
-  const query = String(interaction.getInput() ?? '').trim()
-
-  const prev = debounceTimers.get(userId)
-  if (prev) {
-    clearTimeout(prev.timer)
-    prev.resolve()
-    debounceTimers.delete(userId)
-  }
-
-  if (throttleMap.shouldThrottle(userId)) {
-    return respondToAutocomplete(interaction, [])
-  }
-
-  return new Promise<unknown>((resolve) => {
-    const timer = setTimeout(() => {
-      debounceTimers.delete(userId)
-      processAutocomplete(interaction, userId, query)
-        .then(resolve)
-        .catch(() => resolve(respondToAutocomplete(interaction, [])))
-    }, AUTOCOMPLETE_DEBOUNCE_MS)
-
-    timer.unref()
-
-    if (debounceTimers.size >= MAX_DEBOUNCE_ENTRIES) {
-      const firstKey = debounceTimers.keys().next().value
-      if (firstKey) {
-        const evicted = debounceTimers.get(firstKey)
-        if (evicted) {
-          clearTimeout(evicted.timer)
-          evicted.resolve()
-        }
-        debounceTimers.delete(firstKey)
-      }
-    }
-    debounceTimers.set(userId, { timer, resolve })
-  })
-}
 
 const options = {
   query: createStringOption({
@@ -271,21 +43,17 @@ class Play extends Command {
     ctx: CommandContext<typeof options>
   ): Promise<void> {
     const { query } = ctx.options
-    const lang = getContextLanguage(ctx)
-    const t = ctx.t.get(lang)
-
-    let player: PlayerLike | null = null
+    const t = ctx.t.get(getContextLanguage(ctx))
 
     try {
       if (!(await safeDefer(ctx, true))) {
         return
       }
 
-      player = await ensurePlayerForVoice(ctx, ctx.channelId)
+      const player = await ensurePlayerForVoice(ctx, ctx.channelId)
+
       if (!player) {
-        await ctx.editResponse({
-          content: t.player.noVoiceChannel
-        })
+        await ctx.editResponse({ content: t.player.noVoiceChannel })
 
         return
       }
@@ -301,68 +69,53 @@ class Play extends Command {
         query,
         requester: ctx.interaction.user
       })
+
       if (state.cancelled || player.destroyed) {
         await ctx.editResponse({ content: t.errors.cancelled })
 
         return
       }
 
-      const tracks = result.tracks
-      if (!tracks.length) {
-        await ctx.editResponse({
-          content: t.player.noTracksFound
-        })
+      const { tracks, playlistInfo } = result
+      const first = tracks[0]
+
+      if (!first) {
+        await ctx.editResponse({ content: t.player.noTracksFound })
 
         return
       }
 
       const loadType = String(result.loadType || '').toLowerCase()
-      const playlistInfo = result.playlistInfo
       const embed = new Embed().setColor(EMBED_COLOR).setTimestamp()
       const userId = ctx.interaction.user.id
 
       if (loadType === 'track' || loadType === 'search') {
-        const track = tracks[0]
-        if (!track) {
-          await ctx.editResponse({
-            content: t.player.noTracksFound
-          })
+        if (!enqueueTrack(player, first, state)) {
+          await ctx.editResponse({ content: t.errors.limit })
 
           return
         }
 
-        if (!enqueueTrack(player, track, state)) {
-          await ctx.editResponse({
-            content: t.errors.limit
-          })
-
-          return
-        }
-        addRecentTrack(userId, track)
-
-        const info = track?.info
+        addRecentTrack(userId, first)
         const title = truncate(
-          String(info?.title || t.player.track),
+          String(first.info?.title || t.player.track),
           MAX_TITLE_LENGTH
         )
         embed.setDescription(
           t.player.trackAdded
             .replace('{title}', title)
-            .replace('{uri}', info?.uri || '#')
+            .replace('{uri}', first.info?.uri || '#')
         )
       } else if (loadType === 'playlist' && playlistInfo?.name) {
-        const added: Track[] = []
-
+        let added = 0
         for (const track of tracks) {
           if (enqueueTrack(player, track, state)) {
-            added.push(track)
+            added++
           }
         }
 
-        if (!added.length) {
-          await ctx.editResponse({
-            content: t.errors.limit
-          })
+        if (!added) {
+          await ctx.editResponse({ content: t.errors.limit })
 
           return
         }
@@ -370,25 +123,22 @@ class Play extends Command {
         for (const track of tracks.slice(0, 3)) {
           addRecentTrack(userId, track)
         }
-
         const playlistName = truncate(
           String(playlistInfo.name),
           MAX_TITLE_LENGTH
         )
-        const firstUri = tracks[0]?.info?.uri || '#'
         embed.setDescription(
           t.player.playlistAdded
             .replace('{name}', playlistName)
-            .replace('{count}', String(added.length))
-            .replace('{uri}', firstUri)
+            .replace('{count}', String(added))
+            .replace('{uri}', first.info?.uri || '#')
         )
+
         if (playlistInfo.thumbnail) {
           embed.setThumbnail(playlistInfo.thumbnail)
         }
       } else {
-        await ctx.editResponse({
-          content: t.errors.unsupportedContentType
-        })
+        await ctx.editResponse({ content: t.errors.unsupportedContentType })
 
         return
       }
@@ -399,17 +149,15 @@ class Play extends Command {
       if (isExpiredInteraction(err)) {
         return
       }
+
       console.error(err)
 
       try {
-        await ctx.editOrReply({
-          content: t.errors.general
-        })
+        await ctx.editOrReply({ content: t.errors.general })
       } catch (err) {
-        if (isInteractionExpired(err)) {
-          return
+        if (!isInteractionExpired(err)) {
+          console.error(err)
         }
-        console.error(err)
       }
     }
   }

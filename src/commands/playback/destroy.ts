@@ -20,6 +20,7 @@ class destroycmd extends Command {
       const t = ctx.t.get(lang)
 
       const player = await deferPlayerControl(ctx, t)
+
       if (!player) {
         return
       }
@@ -32,6 +33,7 @@ class destroycmd extends Command {
           content: player.destroyed ? t.player.cleanupFailed : t.errors.general,
           flags: 64
         })
+
         return
       }
 

@@ -8,15 +8,13 @@ import {
   SubCommand
 } from 'seyfert'
 import English from '../../languages/en.ts'
+import { suggestPlaylists, suggestTrackPositions } from '../../playlists/autocomplete.ts'
+import { createEmbed, writeError } from '../../playlists/embed.ts'
+import { playlistNamesByUser } from '../../playlists/nameCache.ts'
 import { ICONS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
-import {
-  createEmbed,
-  extractYouTubeId,
-  handlePlaylistAutocomplete,
-  handleTrackIndexAutocomplete
-} from '../../shared/utils.ts'
+import { extractYouTubeId } from '../../playlists/trackSource.ts'
 import {
   getDatabase,
   getPlaylistAggregate,
@@ -30,18 +28,14 @@ const options = {
     description: English.options.playlist,
     locales: { description: 'options.playlist' },
     required: true,
-    autocomplete: async (interaction) => {
-      return handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
-    }
+    autocomplete: suggestPlaylists
   }),
   index: createIntegerOption({
     description: English.options.number,
     locales: { description: 'options.number' },
     required: true,
     min_value: 1,
-    autocomplete: async (interaction) => {
-      return handleTrackIndexAutocomplete(interaction, getPlaylistsCollection())
-    }
+    autocomplete: suggestTrackPositions
   })
 }
 
@@ -63,18 +57,11 @@ class RemoveCommandBase extends SubCommand {
     )
 
     if (!playlist) {
-      return ctx.write({
-        embeds: [
-          createEmbed(
-            'error',
-            lang.playlist.notFound,
-            lang.playlist.notFoundDesc.replace('{name}', playlistName),
-            [],
-            ctx.client.me?.avatarURL()
-          )
-        ],
-        flags: 64
-      })
+      return writeError(
+        ctx,
+        lang.playlist.notFound,
+        lang.playlist.notFoundDesc.replace('{name}', playlistName)
+      )
     }
 
     let totalTracks = 0
@@ -90,24 +77,19 @@ class RemoveCommandBase extends SubCommand {
               fields: ['title', 'author', 'source', 'uri', 'duration']
             })[0]
           : undefined
+
       if (index < 1 || index > totalTracks || !removedTrack) {
-        return ctx.write({
-          embeds: [
-            createEmbed(
-              'error',
-              t.invalidIndex,
-              t.invalidIndexDesc.replace('{max}', String(totalTracks)),
-              [],
-              ctx.client.me?.avatarURL()
-            )
-          ],
-          flags: 64
-        })
+        return writeError(
+          ctx,
+          t.invalidIndex,
+          t.invalidIndexDesc.replace('{max}', String(totalTracks))
+        )
       }
 
       const trackId = removedTrack._id
       getDatabase().transaction(() => {
         const deleted = getTracksCollection().delete({ _id: trackId })
+
         if (deleted !== 1) {
           throw new Error('Track was not deleted; playlist metadata unchanged')
         }
@@ -120,26 +102,18 @@ class RemoveCommandBase extends SubCommand {
             ...aggregate
           }
         )
+
         if (updated !== 1) {
           throw new Error('Playlist metadata was not updated')
         }
+
         totalTracks = aggregate.trackCount
       })
+      playlistNamesByUser.invalidate(userId)
     } catch (dbError) {
       console.error('Failed to update playlist after track removal:', dbError)
 
-      return ctx.write({
-        embeds: [
-          createEmbed(
-            'error',
-            lang.errors.general,
-            lang.errors.databaseError,
-            [],
-            ctx.client.me?.avatarURL()
-          )
-        ],
-        flags: 64
-      })
+      return writeError(ctx, lang.errors.general, lang.errors.databaseError)
     }
 
     const embed = createEmbed(
@@ -172,6 +146,7 @@ class RemoveCommandBase extends SubCommand {
     )
 
     const videoId = extractYouTubeId(removedTrack.uri)
+
     if (videoId) {
       embed.setThumbnail(
         `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`

@@ -52,11 +52,13 @@ class importcmds extends Command {
       const lang = getContextLanguage(ctx)
       const t = ctx.t.get(lang)
       const { file } = ctx.options
+
       if (!ctx.guildId) {
         return
       }
 
       const player = client.aqua.players.get(ctx.guildId)
+
       if (!player) {
         return
       }
@@ -69,6 +71,7 @@ class importcmds extends Command {
 
       const state = getQueueLoadState(player)
       const fileContent = await fetchImportFile(file)
+
       if (state.cancelled || player.destroyed) {
         await ctx.editOrReply({ content: t.errors.cancelled })
 
@@ -128,6 +131,7 @@ class importcmds extends Command {
           (track) =>
             resolveTrack(client.aqua, track, ctx.interaction.user, state)
         )
+
         if (state.cancelled || player.destroyed) {
           await ctx.editOrReply({ content: t.errors.cancelled })
 

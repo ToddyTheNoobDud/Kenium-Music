@@ -20,11 +20,13 @@ class previoiusCmds extends Command {
       const { client } = ctx
 
       const guildId = ctx.guildId
+
       if (!guildId) {
         return
       }
 
       const player = client.aqua.players.get(guildId)
+
       if (!player) {
         return
       }

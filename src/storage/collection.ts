@@ -1,23 +1,17 @@
 import * as crypto from 'node:crypto'
 import type { SQLInputValue } from 'node:sqlite'
+import {
+  buildSelect,
+  buildWhere,
+  type FindOptions,
+  type JsonPrimitive,
+  jsonPath,
+  type Query,
+  quoteIdentifier
+} from './collectionQuery.ts'
 import type { Database, Statement } from './sqlite.ts'
 
-type JsonPrimitive = string | number | boolean | null
 type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue }
-
-type QueryOps = Partial<{
-  $ne: JsonPrimitive
-  $in: JsonPrimitive[]
-}>
-type QueryValue = JsonPrimitive | undefined | QueryOps
-type Query = Record<string, QueryValue>
-
-interface FindOptions {
-  limit?: number
-  skip?: number
-  sort?: Record<string, 1 | -1>
-  fields?: string[]
-}
 
 type Document = {
   _id: string
@@ -38,7 +32,6 @@ export interface CollectionOptions {
 }
 
 const VALID_NAME = /^[A-Za-z0-9_]+$/
-const VALID_PATH = /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$/
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -53,16 +46,6 @@ function parseDocument(raw: string): Document | null {
     return null
   }
 }
-
-function jsonPath(field: string): string {
-  if (!VALID_PATH.test(field)) {
-    throw new Error(`Invalid field path: ${field}`)
-  }
-
-  return `$.${field}`
-}
-
-const quoteIdentifier = (name: string) => `"${name.replace(/"/g, '""')}"`
 
 function columnSqlValue(value: unknown, columnType: ColumnType): SQLValue {
   if (value === null || value === undefined) {
@@ -87,9 +70,6 @@ function columnSqlValue(value: unknown, columnType: ColumnType): SQLValue {
 
   return Number.isFinite(number) ? number : 0
 }
-
-const sqlValue = (value: JsonPrimitive | undefined): SQLValue =>
-  typeof value === 'boolean' ? Number(value) : (value ?? null)
 
 const toJsonArgument = (value: unknown): string =>
   JSON.stringify(value) ?? 'null'
@@ -144,60 +124,16 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
       .run()
   }
 
-  private isHotColumn(field: string): boolean {
-    return this.hotColumns.has(field)
-  }
-
   private isNumericHotColumn(field: string): boolean {
     const columnType = this.hotColumns.get(field)
 
     return columnType === 'INTEGER' || columnType === 'REAL'
   }
 
-  private getColumnSqlValue(
-    doc: Record<string, unknown>,
-    field: string
-  ): SQLValue {
-    const columnType = this.hotColumns.get(field)
-
-    return columnType ? columnSqlValue(doc[field], columnType) : null
-  }
-
   private getColumnValues(doc: Record<string, unknown>) {
     return Array.from(this.hotColumns, ([field, type]) =>
       columnSqlValue(doc[field], type)
     )
-  }
-
-  private getFieldSelect(field: string): string {
-    return `${this.fieldExpression(field)} AS ${quoteIdentifier(field)}`
-  }
-
-  private buildSelect(fields?: string[]): {
-    selectSql: string
-    usesDoc: boolean
-  } {
-    if (!fields?.length) {
-      return { selectSql: 'doc', usesDoc: true }
-    }
-
-    const seen = new Set<string>(['_id'])
-    const orderedFields = ['_id']
-
-    for (const field of fields) {
-      if (seen.has(field)) {
-        continue
-      }
-      seen.add(field)
-      orderedFields.push(field)
-    }
-
-    return {
-      selectSql: orderedFields
-        .map((field) => this.getFieldSelect(field))
-        .join(', '),
-      usesDoc: false
-    }
   }
 
   private get insertQuery(): Statement<unknown, SQLInputValue[]> {
@@ -284,58 +220,6 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     return this.countStatement
   }
 
-  private fieldExpression(field: string): string {
-    if (
-      field === '_id' ||
-      field === 'createdAt' ||
-      field === 'updatedAt' ||
-      this.isHotColumn(field)
-    ) {
-      return quoteIdentifier(field)
-    }
-
-    return `json_extract(doc, '${jsonPath(field)}')`
-  }
-
-  private buildWhere(query: Query): {
-    sql: string
-    params: SQLInputValue[]
-  } {
-    const conditions: string[] = []
-    const params: SQLInputValue[] = []
-
-    for (const [field, value] of Object.entries(query)) {
-      const expression = this.fieldExpression(field)
-      if (value === null || value === undefined) {
-        conditions.push(`${expression} IS NULL`)
-      } else if (typeof value === 'object') {
-        const operators = value
-        if (Object.hasOwn(operators, '$ne')) {
-          if (operators.$ne === null) {
-            conditions.push(`${expression} IS NOT NULL`)
-          } else {
-            conditions.push(`${expression} != ?`)
-            params.push(sqlValue(operators.$ne))
-          }
-        }
-
-        if (operators.$in) {
-          conditions.push(
-            operators.$in.length
-              ? `${expression} IN (${operators.$in.map(() => '?').join(', ')})`
-              : '0=1'
-          )
-          params.push(...operators.$in.map(sqlValue))
-        }
-      } else {
-        conditions.push(`${expression} = ?`)
-        params.push(sqlValue(value))
-      }
-    }
-
-    return { sql: conditions.length ? conditions.join(' AND ') : '1=1', params }
-  }
-
   insert(document: DocumentType): DocumentType & Document
   insert(documents: DocumentType[]): (DocumentType & Document)[]
   insert(
@@ -388,40 +272,14 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     query: Query = {},
     options: FindOptions = {}
   ): (DocumentType & Document)[] {
-    const { sql, params } = this.buildWhere(query)
-    const { selectSql, usesDoc } = this.buildSelect(options.fields)
-    let querySql = `SELECT ${selectSql} FROM ${this.quotedTableName} WHERE ${sql}`
-
-    if (options.sort) {
-      const clauses = Object.entries(options.sort).map(
-        ([field, direction]) =>
-          `${this.fieldExpression(field)} ${direction === 1 ? 'ASC' : 'DESC'}`
-      )
-      if (clauses.length) {
-        querySql += ` ORDER BY ${clauses.join(', ')}`
-      }
-    }
-
-    if (options.limit !== undefined) {
-      if (options.limit < 0) {
-        throw new Error('limit must be >= 0')
-      }
-      querySql += ` LIMIT ${options.limit}`
-    }
-
-    if (options.skip !== undefined) {
-      if (options.skip < 0) {
-        throw new Error('skip must be >= 0')
-      }
-
-      if (options.limit === undefined) {
-        querySql += ' LIMIT -1'
-      }
-      querySql += ` OFFSET ${options.skip}`
-    }
-
+    const { sql, params, usesDoc } = buildSelect(
+      this.quotedTableName,
+      this.hotColumns,
+      query,
+      options
+    )
     const rows = this.db
-      .query<Record<string, unknown>, SQLInputValue[]>(querySql)
+      .query<Record<string, unknown>, SQLInputValue[]>(sql)
       .all(...params)
 
     const documents: (DocumentType & Document)[] = []
@@ -429,9 +287,11 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     for (const row of rows) {
       if (usesDoc) {
         const doc = parseDocument(row.doc as string)
+
         if (!doc) {
           continue
         }
+
         documents.push(doc as DocumentType & Document)
         continue
       }
@@ -470,21 +330,12 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     query: Query,
     mutateDocument: (doc: DocumentType & Document) => DocumentType & Document
   ): number {
-    if (!query || !Object.keys(query).length) {
-      throw new Error('Update query cannot be empty')
-    }
-
-    const { sql, params } = this.buildWhere(query)
+    const { sql, params } = buildWhere(query, this.hotColumns)
     const selectSql = `SELECT _id, doc FROM ${this.quotedTableName} WHERE ${sql}`
     const rows = this.db
-      .query<
-        {
-          _id: string
-          doc: string
-        },
-        SQLInputValue[]
-      >(selectSql)
+      .query<{ _id: string; doc: string }, SQLInputValue[]>(selectSql)
       .all(...params)
+
     if (!rows.length) {
       return 0
     }
@@ -495,6 +346,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     this.db.transaction(() => {
       for (const row of rows) {
         const doc = parseDocument(row.doc)
+
         if (!doc) {
           continue
         }
@@ -502,14 +354,15 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
         const next = mutateDocument({
           ...doc,
           _id: row._id,
-          ...(doc.createdAt ? { createdAt: doc.createdAt } : {}),
           updatedAt: now
         } as DocumentType & Document)
 
         next._id = row._id
+
         if (doc.createdAt && !next.createdAt) {
           next.createdAt = doc.createdAt
         }
+
         next.updatedAt = now
 
         this.updateQuery.run(
@@ -531,7 +384,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     setEntries: [string, unknown][],
     incEntries: [string, number][] = []
   ) {
-    const { sql, params } = this.buildWhere(query)
+    const { sql, params } = buildWhere(query, this.hotColumns)
     const now = new Date().toISOString()
     const assignments = ['updatedAt = ?']
     const statementParams: SQLInputValue[] = [now]
@@ -539,10 +392,13 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     const jsonParams: SQLInputValue[] = [toJsonArgument(now)]
 
     for (const [field, value] of setEntries) {
-      if (this.isHotColumn(field)) {
+      const columnType = this.hotColumns.get(field)
+
+      if (columnType) {
         assignments.push(`${quoteIdentifier(field)} = ?`)
-        statementParams.push(this.getColumnSqlValue({ [field]: value }, field))
+        statementParams.push(columnSqlValue(value, columnType))
       }
+
       jsonArgs.push(`'${jsonPath(field)}'`, 'json(?)')
       jsonParams.push(toJsonArgument(value))
     }
@@ -581,7 +437,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
       return 0
     }
 
-    if (setEntries.some(([field]) => !this.isHotColumn(field))) {
+    if (setEntries.some(([field]) => !this.hotColumns.has(field))) {
       return null
     }
 
@@ -590,6 +446,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     }
 
     const overlap = new Set(setEntries.map(([field]) => field))
+
     if (incEntries.some(([field]) => overlap.has(field))) {
       return null
     }
@@ -605,12 +462,14 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     const entries = Object.entries(updates).filter(
       ([, value]) => value !== undefined
     )
+
     if (!entries.length) {
       return 0
     }
 
     // Mixed updates need the full document to preserve the existing merge semantics.
-    const indexed = entries.filter(([field]) => this.isHotColumn(field)).length
+    const indexed = entries.filter(([field]) => this.hotColumns.has(field)).length
+
     if (indexed === 0 || indexed === entries.length) {
       return this.writeFields(query, entries)
     }
@@ -621,15 +480,11 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
         ...updates
       }
 
-      if (doc._id) {
-        next._id = doc._id
-      }
-
       if (doc.createdAt) {
         next.createdAt = doc.createdAt
       }
 
-      return next as DocumentType & Document
+      return next
     })
   }
 
@@ -639,6 +494,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
     }
 
     const updatedCount = this.updateAtomicHotColumns(query, operations)
+
     if (updatedCount !== null) {
       return updatedCount
     }
@@ -660,7 +516,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
         }
       }
 
-      return next as DocumentType & Document
+      return next
     })
   }
 
@@ -669,7 +525,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
       throw new Error('Delete query cannot be empty')
     }
 
-    const { sql, params } = this.buildWhere(query)
+    const { sql, params } = buildWhere(query, this.hotColumns)
     const delSql = `DELETE FROM ${this.quotedTableName} WHERE ${sql}`
     const result = this.db.query(delSql).run(...params)
 
@@ -681,7 +537,7 @@ export class SQLiteCollection<DocumentType extends Record<string, unknown>> {
       return this.countQuery.get()?.count ?? 0
     }
 
-    const { sql, params } = this.buildWhere(query)
+    const { sql, params } = buildWhere(query, this.hotColumns)
     const countSql = `SELECT COUNT(*) AS count FROM ${this.quotedTableName} WHERE ${sql}`
 
     return (

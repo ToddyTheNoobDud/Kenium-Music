@@ -24,9 +24,11 @@ export const uniqueBy = <T>(items: T[], mapper: (item: T) => string) => {
 
   for (const item of items) {
     const key = mapper(item)
+
     if (seen.has(key)) {
       continue
     }
+
     seen.add(key)
     output.push(item)
   }
@@ -48,7 +50,10 @@ export const normalizeComparable = (value: string) =>
 const tokensOf = (normalized: string) =>
   normalized.split(' ').filter((token) => token.length > 1)
 
-const tokenOverlap = (leftTokens: Set<string>, rightTokens: Set<string>) => {
+export const tokenOverlap = (
+  leftTokens: Set<string>,
+  rightTokens: Set<string>
+) => {
   if (!leftTokens.size || !rightTokens.size) {
     return 0
   }
@@ -91,6 +96,7 @@ const bigramDice = (a: string, b: string) => {
     const gram = previous * 65536 + code
     previous = code
     const count = counts.get(gram)
+
     if (count) {
       intersection++
       counts.set(gram, count - 1)
@@ -134,6 +140,7 @@ export const durationScore = (
   }
 
   const diff = Math.abs(targetDurationMs - candidateDurationMs)
+
   if (diff <= 1500) {
     return 1
   }
@@ -167,11 +174,13 @@ export const stripTrailingParensJunk = (value: string): string => {
 
   while (output.endsWith(')')) {
     const openIndex = output.lastIndexOf('(')
+
     if (openIndex === -1) {
       break
     }
 
     const inside = output.slice(openIndex + 1, -1).toLowerCase()
+
     if (
       !/(official|lyrics?|video|audio|mv|visualizer|karaoke|hd|4k)/.test(inside)
     ) {

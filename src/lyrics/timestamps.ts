@@ -25,6 +25,7 @@ export function parseLrc(content: string) {
 
   for (const row of content.split(/\r?\n/)) {
     const stamps = [...row.matchAll(LRC_LINE_TIMESTAMP)]
+
     if (!stamps.length) {
       continue
     }
@@ -32,6 +33,7 @@ export function parseLrc(content: string) {
     const line = safeText(
       row.replace(LRC_LINE_TIMESTAMP, ' ').replace(LRC_WORD_TIMESTAMP, ' ')
     )
+
     if (!line) {
       continue
     }

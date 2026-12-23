@@ -11,16 +11,14 @@ import { playlistView } from '../../playlists/page.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
-import { handlePlaylistAutocomplete } from '../../shared/utils.ts'
-import { getPlaylistsCollection } from '../../storage/db.ts'
+import { suggestPlaylists } from '../../playlists/autocomplete.ts'
 
 const options = {
   playlist: createStringOption({
     description: English.options.playlist,
     locales: { description: 'options.playlist' },
     required: false,
-    autocomplete: (interaction) =>
-      handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
+    autocomplete: suggestPlaylists
   })
 }
 
@@ -29,12 +27,14 @@ class ViewCommandBase extends SubCommand {
     if (!(await safeDefer(ctx, true))) {
       return
     }
+
     const t = getContextTranslations(ctx)
     const name = ctx.options.playlist
     const body = await playlistView(
       { userId: ctx.author.id, name, avatarUrl: ctx.client.me?.avatarURL() },
       t
     )
+
     return ctx.editOrReply(
       body ?? {
         content: t.playlist.notFoundDesc.replace('{name}', name ?? ''),

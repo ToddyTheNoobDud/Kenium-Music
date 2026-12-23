@@ -1,8 +1,32 @@
+import type { ButtonInteraction, StringSelectMenuInteraction } from 'seyfert'
 import type {
   DeferReplyOptionsLike,
   MemberLike,
   VoiceStateLike
 } from './helperTypes.ts'
+
+export type ControlInteraction = ButtonInteraction | StringSelectMenuInteraction
+
+export async function replyToControl(
+  interaction: ControlInteraction,
+  content: string,
+  mode: 'edit' | 'followup' | 'privateFollowup' = 'edit'
+) {
+  try {
+    if (mode === 'edit') {
+      await interaction.editOrReply({ content })
+    } else {
+      await interaction.followup({
+        content,
+        ...(mode === 'privateFollowup' ? { flags: 64 } : {})
+      })
+    }
+  } catch (error) {
+    if (!isInteractionExpired(error)) {
+      throw error
+    }
+  }
+}
 
 type DeferableContext = {
   deferReply:
@@ -48,6 +72,7 @@ export const getErrorCode = (error: unknown) => interactionError(error).code
 function interactionStatus(error: unknown) {
   const { code, metadata, message } = interactionError(error)
   const detail = String(metadata?.detail || message || '')
+
   if (
     code === 40060 ||
     code === 'INTERACTION_ALREADY_REPLIED' ||
@@ -110,6 +135,7 @@ export const safeDefer = async (
     return true
   } catch (error) {
     const status = interactionStatus(error)
+
     if (status === 'unknown') {
       throw error
     }

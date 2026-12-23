@@ -126,6 +126,7 @@ async function fetchCommits(): Promise<GithubCommit[]> {
     return (await response.json()) as GithubCommit[]
   } catch (error: unknown) {
     clearTimeout(timeoutId)
+
     if (isAbortError(error)) {
       throw new Error('Request timeout')
     }

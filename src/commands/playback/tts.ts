@@ -40,6 +40,7 @@ class TTSCommand extends Command {
       }
 
       const player = await ensurePlayerForVoice(ctx, ctx.channelId)
+
       if (!player) {
         await ctx.editOrReply({
           embeds: [
@@ -79,6 +80,7 @@ class TTSCommand extends Command {
       if (isExpiredInteraction(error)) {
         return
       }
+
       console.error(error)
 
       try {

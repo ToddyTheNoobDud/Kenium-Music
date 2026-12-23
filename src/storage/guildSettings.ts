@@ -1,7 +1,8 @@
-import { lru } from 'tiny-lru'
+import { isValidLang } from '../shared/languages.ts'
 import {
   type GuildSettingsRow,
-  getSettingsCollection as getSettingsDbCollection
+  getSettingsCollection as getSettingsDbCollection,
+  settingsCache
 } from './collections.ts'
 
 const toBool = (value: unknown): boolean =>
@@ -40,24 +41,7 @@ class ValidationError extends Error {
   }
 }
 
-const CACHE_MAX = 5000
-const CACHE_TTL_MS = 600000
-
 const GUILD_ID_RE = /^\d{17,20}$/
-const SUPPORTED_LANGS = new Set([
-  'en',
-  'br',
-  'es',
-  'hi',
-  'fr',
-  'ar',
-  'bn',
-  'ru',
-  'ja',
-  'tr',
-  'th'
-])
-
 const SETTINGS_FIELDS = [
   'guildId',
   'twentyFourSevenEnabled',
@@ -70,7 +54,6 @@ const SETTINGS_FIELDS = [
 ] as const
 
 const isValidGuildId = (guildId: string) => GUILD_ID_RE.test(guildId)
-const isValidLang = (lang: string) => SUPPORTED_LANGS.has(lang)
 
 const createDefaultSettings = (guildId: string): GuildSettings => ({
   _id: guildId,
@@ -96,14 +79,13 @@ function settingsFromRow(
   }
 }
 
-const settingsCache = lru<GuildSettings>(CACHE_MAX, CACHE_TTL_MS, true)
-
 export const getGuildSettings = (guildId: string) => {
   if (!isValidGuildId(guildId)) {
     throw new ValidationError('Invalid guild ID format', 'guildId', guildId)
   }
 
   const cached = settingsCache.get(guildId)
+
   if (cached) {
     return { ...cached }
   }

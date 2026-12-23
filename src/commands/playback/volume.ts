@@ -32,6 +32,7 @@ class Volume extends Command {
       const t = ctx.t.get(lang)
 
       const player = ctx.client.aqua.players.get(ctx.guildId as string)
+
       if (!player) {
         return
       }

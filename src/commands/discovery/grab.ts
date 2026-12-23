@@ -20,6 +20,7 @@ class Grab extends Command {
       const t = ctx.t.get(lang)
 
       const guildId = ctx.guildId
+
       if (!guildId) {
         return
       }
@@ -72,6 +73,7 @@ class Grab extends Command {
       }
     } catch (error: unknown) {
       console.error('Grab Command Error:', error)
+
       if (isExpiredInteraction(error)) {
         return
       }

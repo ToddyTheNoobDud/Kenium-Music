@@ -12,7 +12,7 @@ import { playlistEmbed } from '../../playlists/embed.ts'
 import { playlistTracksToKeniumText } from '../../playlists/format.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
-import { handlePlaylistAutocomplete } from '../../shared/utils.ts'
+import { suggestPlaylists } from '../../playlists/autocomplete.ts'
 import {
   getPlaylistsCollection,
   getTracksCollection
@@ -23,8 +23,7 @@ const options = {
     description: English.options.playlist,
     locales: { description: 'options.playlist' },
     required: true,
-    autocomplete: async (interaction) =>
-      handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
+    autocomplete: suggestPlaylists
   })
 }
 

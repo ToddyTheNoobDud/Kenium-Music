@@ -12,17 +12,13 @@ import {
   appendPlaylistTracks,
   resolvePlaylistTracks
 } from '../../playlists/add.ts'
+import { suggestPlaylists, suggestTracks } from '../../playlists/autocomplete.ts'
+import { createButtons, createEmbed, editError, writeError } from '../../playlists/embed.ts'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
-import {
-  createButtons,
-  createEmbed,
-  formatDuration,
-  handlePlaylistAutocomplete,
-  handleTrackAutocomplete
-} from '../../shared/utils.ts'
+import { formatDuration } from '../../shared/format.ts'
 import { getPlaylistsCollection } from '../../storage/db.ts'
 
 const options = {
@@ -30,14 +26,13 @@ const options = {
     description: English.options.playlist,
     locales: { description: 'options.playlist' },
     required: true,
-    autocomplete: async (interaction) =>
-      handlePlaylistAutocomplete(interaction, getPlaylistsCollection())
+    autocomplete: suggestPlaylists
   }),
   tracks: createStringOption({
     description: English.options.tracks,
     locales: { description: 'options.tracks' },
     required: true,
-    autocomplete: async (interaction) => handleTrackAutocomplete(interaction)
+    autocomplete: suggestTracks
   })
 }
 
@@ -58,19 +53,10 @@ class AddCommandBase extends SubCommand {
       }
     )
 
+    const missing = lang.playlist.notFoundDesc.replace('{name}', playlistName)
+
     if (!playlistDb) {
-      return ctx.write({
-        embeds: [
-          createEmbed(
-            'error',
-            lang.playlist.notFound,
-            lang.playlist.notFoundDesc.replace('{name}', playlistName),
-            [],
-            ctx.client.me?.avatarURL()
-          )
-        ],
-        flags: 64
-      })
+      return writeError(ctx, lang.playlist.notFound, missing)
     }
 
     if (!(await safeDefer(ctx, true))) {
@@ -78,61 +64,34 @@ class AddCommandBase extends SubCommand {
     }
 
     const timestamp = new Date().toISOString()
+    const nothingAdded = () =>
+      editError(
+        ctx,
+        translations.nothingAdded,
+        translations.nothingAddedDesc,
+        'warning'
+      )
 
     try {
       const toAdd = await resolvePlaylistTracks(ctx, playlistDb._id, rawQuery)
+
       if (!toAdd.length) {
-        return ctx.editOrReply({
-          embeds: [
-            createEmbed(
-              'warning',
-              translations.nothingAdded,
-              translations.nothingAddedDesc,
-              [],
-              ctx.client.me?.avatarURL()
-            )
-          ]
-        })
+        return nothingAdded()
       }
 
-      let result: ReturnType<typeof appendPlaylistTracks>
+      const result = appendPlaylistTracks(
+        userId,
+        playlistName,
+        toAdd,
+        timestamp
+      )
 
-      try {
-        result = appendPlaylistTracks(userId, playlistName, toAdd, timestamp)
-        if (result.status !== 'added') {
-          return ctx.editOrReply({
-            embeds: [
-              createEmbed(
-                'warning',
-                result.status === 'not-found'
-                  ? lang.playlist.notFound
-                  : translations.nothingAdded,
-                result.status === 'not-found'
-                  ? lang.playlist.notFoundDesc.replace('{name}', playlistName)
-                  : translations.nothingAddedDesc,
-                [],
-                ctx.client.me?.avatarURL()
-              )
-            ]
-          })
-        }
-      } catch (dbError) {
-        console.error('Failed to update playlist:', dbError)
+      if (result.status === 'not-found') {
+        return editError(ctx, lang.playlist.notFound, missing, 'warning')
+      }
 
-        return ctx.editOrReply({
-          embeds: [
-            createEmbed(
-              'error',
-              translations.addFailed,
-              translations.addFailedDesc.replace(
-                '{error}',
-                dbError instanceof Error ? dbError.message : lang.common.unknown
-              ),
-              [],
-              ctx.client.me?.avatarURL()
-            )
-          ]
-        })
+      if (result.status !== 'added') {
+        return nothingAdded()
       }
 
       const { primary, aggregate, count } = result
@@ -190,20 +149,16 @@ class AddCommandBase extends SubCommand {
 
       return ctx.editOrReply({ embeds: [embed], components: [buttons] })
     } catch (err) {
-      return ctx.editOrReply({
-        embeds: [
-          createEmbed(
-            'error',
-            translations.addFailed,
-            translations.addFailedDesc.replace(
-              '{error}',
-              err instanceof Error ? err.message : lang.common.unknown
-            ),
-            [],
-            ctx.client.me?.avatarURL()
-          )
-        ]
-      })
+      console.error('Failed to add playlist tracks:', err)
+
+      return editError(
+        ctx,
+        translations.addFailed,
+        translations.addFailedDesc.replace(
+          '{error}',
+          err instanceof Error ? err.message : lang.common.unknown
+        )
+      )
     }
   }
 }

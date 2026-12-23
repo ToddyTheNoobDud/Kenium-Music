@@ -1,4 +1,3 @@
-import { cpus, loadavg } from 'node:os'
 import { Cooldown } from '@slipher/cooldown'
 import {
   Command,
@@ -8,18 +7,11 @@ import {
   LocalesT,
   Middlewares
 } from 'seyfert'
-import { presenceState as state } from '../../events/gateway/botReady.ts'
 import English from '../../languages/en.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
-
-const CPU_CACHE = {
-  model: cpus()[0]?.model.replace(/®|™/g, '').trim().split('@') || [],
-  cores: cpus().length,
-  lastCheck: 0,
-  loadAvg: [0, 0, 0]
-}
+import { getUserCount } from '../../shared/presence.ts'
 
 const BANNER_CACHE = {
   url: null as string | null,
@@ -37,6 +29,7 @@ function formatDates(seconds: number, lang: string) {
           ? 'minute'
           : 'second'
   const divisor = { day: 86400, hour: 3600, minute: 60, second: 1 }[unit]
+
   return new Intl.NumberFormat(lang === 'br' ? 'pt-BR' : lang, {
     style: 'unit',
     unit,
@@ -83,6 +76,7 @@ async function getBannerURL(
     return bannerURL
   } catch (error) {
     console.error('Failed to fetch banner:', error)
+
     // Return cached URL if fetch fails, or null if no cache
     return BANNER_CACHE.url
   }
@@ -91,17 +85,13 @@ async function getBannerURL(
 class statusCmds extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     const { client } = ctx
+
     if (!(await safeDefer(ctx))) {
       return
     }
 
     const lang = getContextLanguage(ctx)
     const t = ctx.t.get(lang)
-    const now = Date.now()
-    if (now - CPU_CACHE.lastCheck > 5000) {
-      CPU_CACHE.loadAvg = loadavg()
-      CPU_CACHE.lastCheck = now
-    }
 
     const nodes = [...client.aqua.nodeMap.values()]
 
@@ -118,14 +108,7 @@ class statusCmds extends Command {
     const { players: totalPlayers = 0, playingPlayers = 0 } = stats
 
     const guildCount = client.cache.guilds?.count() ?? 0
-    let userCount = state.cachedUserCount
-    if (!userCount) {
-      const allGuilds = client.cache.guilds?.values() ?? []
-      userCount = (allGuilds as Array<{ memberCount?: number }>).reduce(
-        (sum, guild) => sum + (guild.memberCount ?? 0),
-        0
-      )
-    }
+    const userCount = getUserCount(client)
 
     const memory = process.memoryUsage()
     const gatewayLatency = client.gateway.latency

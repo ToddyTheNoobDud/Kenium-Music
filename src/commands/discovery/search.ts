@@ -28,7 +28,7 @@ import type { PlayerLike } from '../../shared/helperTypes.ts'
 import type { Translations } from '../../shared/i18n.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
-import { formatDuration, truncate } from '../../shared/utils.ts'
+import { formatDuration, truncate } from '../../shared/format.ts'
 
 const CONFIG = Object.freeze({
   INTERACTION_TIMEOUT: 45000,
@@ -113,6 +113,7 @@ class SearchCommand extends Command {
 
     // Validate and sanitize query
     const cleanQuery = sanitizeQuery(query)
+
     if (cleanQuery.length < CONFIG.MIN_QUERY_LENGTH) {
       await ctx.editOrReply({
         content: translations.search.invalidQuery,
@@ -128,6 +129,7 @@ class SearchCommand extends Command {
       }
 
       const player = await this.getOrCreatePlayer(ctx, translations)
+
       if (!player) {
         return
       }
@@ -172,6 +174,7 @@ class SearchCommand extends Command {
       )
     } catch (error: unknown) {
       console.error('Search command error:', error)
+
       if (isExpiredInteraction(error)) {
         return
       }
@@ -189,6 +192,7 @@ class SearchCommand extends Command {
   ): Promise<PlayerLike | null> {
     try {
       const player = await ensurePlayerForVoice(ctx, ctx.channelId)
+
       if (!player) {
         await ctx.editOrReply({
           content: translations.search.noVoiceChannel,
@@ -298,6 +302,7 @@ class SearchCommand extends Command {
         const rows: Array<SectionComponent | DividerComponent> = [
           this.createTrackSection(track, index, platform, translations)
         ]
+
         if (index < tracks.length - 1) {
           rows.push({ type: 14, divider: true, spacing: 1 })
         }
@@ -389,6 +394,7 @@ class SearchCommand extends Command {
   ): Promise<void> {
     const guildId = i.guildId ?? ctx.guildId
     const player = guildId ? ctx.client.aqua.players.get(guildId) : undefined
+
     if (!(await canUsePlayerControl(i, guildId, player)) || !player) {
       return
     }
@@ -415,6 +421,7 @@ class SearchCommand extends Command {
       requester: i.user
     })
     const freshTrack = result.tracks?.[0]
+
     if (!freshTrack || !enqueueTrack(player, freshTrack, state)) {
       await i.followup({
         content: state.cancelled
@@ -444,6 +451,7 @@ class SearchCommand extends Command {
   ): Promise<void> {
     const platformKey = i.customId.split('_')[2] as keyof typeof MUSIC_PLATFORMS
     const newPlatform = MUSIC_PLATFORMS[platformKey]
+
     if (!newPlatform) {
       return
     }

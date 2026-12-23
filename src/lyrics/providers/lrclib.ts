@@ -1,5 +1,5 @@
+import { lru } from 'tiny-lru'
 import { APP_VERSION } from '../../shared/constants.ts'
-import { LyricsCache } from '../cache.ts'
 import {
   durationScore,
   norm,
@@ -71,6 +71,7 @@ const parseRetryAfter = (value: string | null): number => {
   }
 
   const seconds = Number(value.trim())
+
   if (!Number.isFinite(seconds) || seconds <= 0) {
     return 0
   }
@@ -90,6 +91,7 @@ const toDurationSeconds = (durationMs: number | undefined) => {
   }
 
   const seconds = Math.round(durationMs / 1000)
+
   if (seconds < MIN_DURATION_SECONDS || seconds > MAX_DURATION_SECONDS) {
     return undefined
   }
@@ -136,7 +138,7 @@ const buildArtistVariants = (artist: string): string[] => {
 export class Lrclib {
   private queue: Promise<unknown> = Promise.resolve()
   private lastRequestAt = 0
-  private readonly cache = new LyricsCache()
+  private readonly cache = lru<LyricsResult | null>(100, 300_000, true)
 
   async findLyrics(
     query: string,
@@ -144,44 +146,43 @@ export class Lrclib {
     opts: LyricsFindOptions = {}
   ): Promise<LyricsResult | null> {
     const target = buildSearchTarget(query, hints)
+
     if (!target) {
       return null
     }
 
-    const cacheKey = `${target.normalizedArtist ?? ''}|${target.normalizedTitle}`
-    const cached = this.getCached(cacheKey)
+    const cacheKey = JSON.stringify([
+      target.normalizedArtist,
+      target.normalizedTitle,
+      target.durationMs,
+      opts.requireSynced ?? false
+    ])
+    const cached = this.cache.get(cacheKey)
+
     if (cached !== undefined) {
       return cached
     }
 
-    // Independent attempts: an exact hit survives a search outage and
-    // vice versa.
-    const exactBest = await this.tryExactGet(target, opts).catch(() => null)
-    const searchBest = await this.searchBestMatch(target, opts).catch(
-      () => null
+    // Only two confirmed misses (null) justify caching a missing song.
+    const exact = await this.tryExactGet(target, opts).catch(() => undefined)
+    const search = await this.searchBestMatch(target, opts).catch(
+      () => undefined
     )
+    const best =
+      search && (!exact || search.score > exact.score) ? search : exact
 
-    let best: ScoredRecord | null = null
-    if (exactBest) {
-      best = exactBest
+    if (!best) {
+      if (exact === null && search === null) {
+        this.cache.set(cacheKey, null)
+      }
+
+      return null
     }
 
-    if (searchBest && (!best || searchBest.score > best.score)) {
-      best = searchBest
-    }
-
-    const result = best ? this.formatRecord(best.record) : null
-    this.setCached(cacheKey, result)
+    const result = this.formatRecord(best.record)
+    this.cache.set(cacheKey, result)
 
     return result
-  }
-
-  getCached(key: string) {
-    return this.cache.get(key)
-  }
-
-  setCached(key: string, value: LyricsResult | null) {
-    this.cache.set(key, value)
   }
 
   async request<T>(
@@ -257,6 +258,7 @@ export class Lrclib {
   private async waitForSlot(): Promise<void> {
     const elapsed = Date.now() - this.lastRequestAt
     const remaining = REQUEST_MIN_INTERVAL_MS - elapsed
+
     if (remaining > 0) {
       await sleep(remaining)
     }
@@ -290,6 +292,7 @@ export class Lrclib {
 
     if (target.artist) {
       score += artistScore * 28
+
       if (artistScore < 0.25) {
         score -= 12
       }
@@ -313,6 +316,7 @@ export class Lrclib {
         target.durationMs,
         seconds !== undefined ? Math.round(seconds * 1000) : undefined
       ) * 10
+
     if (hasText(record.syncedLyrics)) {
       score += 8
     }
@@ -374,6 +378,7 @@ export class Lrclib {
         }
 
         const score = this.scoreRecord(record, target)
+
         if (score < minimum) {
           continue
         }
@@ -420,6 +425,7 @@ export class Lrclib {
 
     for (const params of this.buildSearchParams(target)) {
       const records = await this.request<LrclibRecord[]>('/search', params)
+
       if (!Array.isArray(records)) {
         continue
       }
@@ -430,6 +436,7 @@ export class Lrclib {
         }
 
         const score = this.scoreRecord(record, target)
+
         if (!best || score > best.score) {
           best = { record, score }
         }

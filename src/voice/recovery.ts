@@ -1,6 +1,5 @@
-import type { Player } from 'aqualink'
+import type { Node, Player } from 'aqualink'
 import type { UsingClient } from 'seyfert'
-import { extractDiscordApiCode } from '../shared/errorGuard.ts'
 import {
   get247ChannelIds,
   getAll247Settings,
@@ -8,21 +7,15 @@ import {
   updateGuildSettingsSync
 } from '../storage/guildSettings.ts'
 import { MAX_REJOIN_FAILURES, REJOIN_DELAY, RejoinBackoff } from './backoff.ts'
-import {
-  fetchGuild,
-  getVoiceChannel,
-  update247Nickname,
-  usableTextChannel,
-  type VoiceGuild
-} from './channels.ts'
+import { update247Nickname } from './channels.ts'
 import { disconnectIdlePlayer } from './idle.ts'
 import {
-  connectSavedPlayer,
   isPlayerConnectedToChannel,
   isPlayerRecovering,
   playersRestoring,
   type RejoinOutcome
 } from './lifecycle.ts'
+import { rejoinSavedChannel } from './rejoin.ts'
 
 const NO_SONG_TIMEOUT = 600000
 
@@ -92,9 +85,11 @@ class VoiceManager {
 
   cancelRecovery(guildId: string) {
     const job = this.recoveryJobs.get(guildId)
+
     if (!job) {
       return
     }
+
     clearTimeout(job.timer)
     this.recoveryJobs.delete(guildId)
   }
@@ -120,64 +115,26 @@ class VoiceManager {
   register(client: UsingClient) {
     const aqua = client.aqua
 
-    aqua.on('nodeDisconnect', (node) => {
-      if (!aqua.leastUsedNodes.length) {
-        this.cancelAllRecovery()
-      }
-
-      for (const player of node.players) {
-        if (player.guildId) {
-          this.cancelRecovery(player.guildId)
-        }
-        if (node.autoResume) {
-          playersRestoring.add(player)
-        }
-      }
-    })
-    aqua.on('nodeReady', (node, payload) => {
-      for (const player of node.players) {
-        if (node.autoResume && !payload.resumed) {
-          playersRestoring.add(player)
-        } else {
-          playersRestoring.delete(player)
-        }
-      }
-      requestTwentyFourSevenRecovery(client, 'nodeReady')
-    })
-    const finishRestoration = (player: Player) => {
-      playersRestoring.delete(player)
-      const { guildId } = player
-      if (
-        guildId &&
-        !player.destroyed &&
-        aqua.players.get(guildId) === player
-      ) {
-        return guildId
-      }
-    }
-    aqua.on('playerReconnected', (player) => {
-      const guildId = finishRestoration(player)
-      if (!guildId) {
-        return
-      }
-      this.cancelRecovery(guildId)
-      this.retryBackoff.reset(guildId)
-    })
-    aqua.on('reconnectionFailed', (player) => {
-      const guildId = finishRestoration(player)
-      if (!guildId) {
-        return
-      }
-      player.connected = false
-      if (isTwentyFourSevenEnabled(guildId)) {
-        this.scheduleRejoin(client, guildId, 'nodeReady')
-      }
-    })
+    aqua.on('nodeDisconnect', (node) => this.onNodeDisconnect(client, node))
+    aqua.on('nodeReady', (node, payload) =>
+      this.onNodeReady(client, node, payload.resumed)
+    )
+    aqua.on('playerReconnected', (player) =>
+      this.finishRestoration(client, player, 'connected')
+    )
+    aqua.on('reconnectionFailed', (player) =>
+      this.finishRestoration(client, player, 'failed')
+    )
+    aqua.on('playerDestroy', (player) => this.onPlayerDestroy(client, player))
+    aqua.on('socketClosed', (player, payload) =>
+      this.onSocketClosed(client, player, payload?.code)
+    )
 
     aqua.on('trackStart', ({ guildId }) => {
       if (!guildId) {
         return
       }
+
       this.cancelIdle(guildId)
       this.cancelRecovery(guildId)
     })
@@ -186,35 +143,96 @@ class VoiceManager {
         this.scheduleDestroy(client, guildId)
       }
     })
-    aqua.on('playerDestroy', (player) => {
-      const { guildId } = player
-      if (!guildId) {
-        return
+  }
+
+  private onNodeDisconnect(client: UsingClient, node: Node) {
+    if (!client.aqua.leastUsedNodes.length) {
+      this.cancelAllRecovery()
+    }
+
+    for (const player of node.players) {
+      if (player.guildId) {
+        this.cancelRecovery(player.guildId)
       }
-      playersRestoring.delete(player)
-      this.cancelIdle(guildId)
-      if (isTwentyFourSevenEnabled(guildId)) {
-        this.scheduleRejoin(client, guildId, 'playerDestroy')
+
+      if (node.autoResume) {
+        playersRestoring.add(player)
       }
-    })
-    aqua.on('socketClosed', (player, payload) => {
-      // 4014 can accompany a channel move. Wait for the Gateway update.
-      const code = payload?.code
-      if (
-        code === undefined ||
-        ![1001, 1006, 4015, 4022, 5001].includes(code)
-      ) {
-        return
+    }
+  }
+
+  private onNodeReady(client: UsingClient, node: Node, resumed = false) {
+    // Aqualink restores players itself when the previous session could not resume.
+    for (const player of node.players) {
+      if (node.autoResume && !resumed) {
+        playersRestoring.add(player)
+      } else {
+        playersRestoring.delete(player)
       }
-      const { guildId } = player
-      if (
-        guildId &&
-        isTwentyFourSevenEnabled(guildId) &&
-        !isPlayerRecovering(player)
-      ) {
-        this.scheduleRejoin(client, guildId, 'socketClosed')
-      }
-    })
+    }
+    requestTwentyFourSevenRecovery(client, 'nodeReady')
+  }
+
+  private finishRestoration(
+    client: UsingClient,
+    player: Player,
+    result: 'connected' | 'failed'
+  ) {
+    playersRestoring.delete(player)
+    const { guildId } = player
+
+    if (
+      !guildId ||
+      player.destroyed ||
+      client.aqua.players.get(guildId) !== player
+    ) {
+      return
+    }
+
+    if (result === 'connected') {
+      this.cancelRecovery(guildId)
+      this.retryBackoff.reset(guildId)
+
+      return
+    }
+
+    player.connected = false
+
+    if (isTwentyFourSevenEnabled(guildId)) {
+      this.scheduleRejoin(client, guildId, 'nodeReady')
+    }
+  }
+
+  private onPlayerDestroy(client: UsingClient, player: Player) {
+    const { guildId } = player
+
+    if (!guildId) {
+      return
+    }
+
+    playersRestoring.delete(player)
+    this.cancelIdle(guildId)
+
+    if (isTwentyFourSevenEnabled(guildId)) {
+      this.scheduleRejoin(client, guildId, 'playerDestroy')
+    }
+  }
+
+  private onSocketClosed(client: UsingClient, player: Player, code?: number) {
+    // 4014 can accompany a channel move. Wait for the Gateway update.
+    if (code === undefined || ![1001, 1006, 4015, 4022, 5001].includes(code)) {
+      return
+    }
+
+    const { guildId } = player
+
+    if (
+      guildId &&
+      isTwentyFourSevenEnabled(guildId) &&
+      !isPlayerRecovering(player)
+    ) {
+      this.scheduleRejoin(client, guildId, 'socketClosed')
+    }
   }
 
   scheduleRejoin(
@@ -232,8 +250,10 @@ class VoiceManager {
     }
 
     const blockedChannelId = this.blockedVoiceChannels.get(guildId)
+
     if (blockedChannelId) {
       const voiceChannelId = get247ChannelIds(guildId)?.voiceChannelId
+
       if (voiceChannelId === blockedChannelId) {
         return
       }
@@ -256,9 +276,11 @@ class VoiceManager {
     if (existingJob) {
       existingJob.client = client
       existingJob.source = source
+
       if (existingJob.dueAt <= dueAt) {
         return
       }
+
       clearTimeout(existingJob.timer)
     }
 
@@ -270,11 +292,13 @@ class VoiceManager {
 
   private async runRecovery(guildId: string, timer: TimerLike) {
     const job = this.recoveryJobs.get(guildId)
+
     if (!job || job.timer !== timer) {
       return
     }
 
     this.recoveryJobs.delete(guildId)
+
     if (!gatewayHealthy) {
       return
     }
@@ -286,6 +310,7 @@ class VoiceManager {
     }
 
     const remainingDelay = this.nextRejoinStartAt - Date.now()
+
     if (remainingDelay > 0) {
       this.scheduleRejoin(job.client, guildId, job.source, remainingDelay)
 
@@ -311,6 +336,7 @@ class VoiceManager {
     }
 
     const attempt = this.retryBackoff.count(guildId) + 1
+
     if (outcome === 'retry' || attempt > 1) {
       job.client.logger.info(
         `[VoiceManager] rejoin ${job.source} ${guildId}: ${outcome} (attempt ${attempt})`
@@ -322,6 +348,7 @@ class VoiceManager {
     } else if (outcome === 'retry') {
       this.cancelRecovery(guildId)
       this.retryBackoff.recordFailure(guildId)
+
       if (this.retryBackoff.count(guildId) === MAX_REJOIN_FAILURES) {
         job.client.logger.warn(
           `[VoiceManager] Stopped automatic recovery for ${guildId} after ${MAX_REJOIN_FAILURES} failures. Toggle /247 off and on to retry. Saved settings are unchanged.`
@@ -332,129 +359,40 @@ class VoiceManager {
     }
   }
 
-  private blockChannel(guildId: string, channelId: string) {
-    this.blockedVoiceChannels.set(guildId, channelId)
-    this.cancelRecovery(guildId)
-  }
-
-  private async checkVoiceChannel(
-    client: UsingClient,
-    guild: VoiceGuild,
-    guildId: string,
-    channelId: string
-  ): Promise<'retry' | 'noop' | null> {
-    try {
-      if (await getVoiceChannel(guild, channelId, true)) {
-        return null
-      }
-    } catch (error) {
-      const code = extractDiscordApiCode(error)
-      if (code === 10003) {
-        await disableTwentyFourSevenForUnknownChannel(
-          client,
-          guildId,
-          channelId
-        )
-
-        return get247ChannelIds(guildId) ? 'retry' : 'noop'
-      }
-
-      const outcome = code === 50001 || code === 50013 ? 'noop' : 'retry'
-      if (outcome === 'noop') {
-        this.blockChannel(guildId, channelId)
-      }
-
-      const reason =
-        code === null
-          ? String(error instanceof Error ? error.message : error)
-          : `Discord ${code}`
-      const action =
-        outcome === 'retry'
-          ? 'Will retry.'
-          : 'Automatic retries stopped; check the saved channel and bot permissions, then toggle /247 off and on to save a valid channel.'
-      client.logger.warn(
-        `[VoiceManager] Failed to fetch voice channel ${channelId} for ${guildId}: ${reason}. ${action} Keeping 24/7 settings.`
-      )
-
-      return outcome
-    }
-
-    this.blockChannel(guildId, channelId)
-    client.logger.warn(
-      `[VoiceManager] Voice channel ${channelId} for ${guildId} has an unsupported type. Automatic retries stopped; toggle /247 off and on in a voice channel. Keeping 24/7 settings.`
-    )
-
-    return 'noop'
-  }
-
   async rejoinChannel(
     client: UsingClient,
     guildId: string
   ): Promise<RejoinOutcome> {
-    const pair = get247ChannelIds(guildId)
-    if (!pair || !client.aqua.leastUsedNodes.length) {
+    const channels = get247ChannelIds(guildId)
+
+    if (!channels || !client.aqua.leastUsedNodes.length) {
       return 'noop'
     }
 
-    const players = client.aqua.players
-    const existing = players.get(guildId)
+    const outcome = await rejoinSavedChannel(client, guildId, channels)
 
-    if (isPlayerConnectedToChannel(existing, pair.voiceChannelId)) {
-      return 'connected'
-    }
-
-    if (isPlayerRecovering(existing)) {
-      client.logger.warn(
-        `[VoiceManager] recovery blocked ${guildId}: Aqualink recovering`
-      )
-
-      return 'retry'
-    }
-
-    const guild = await fetchGuild(client, guildId)
-    if (!guild) {
-      if (!isTwentyFourSevenEnabled(guildId)) {
+    switch (outcome) {
+      case 'disabled':
         this.cancelRecovery(guildId)
         this.retryBackoff.reset(guildId)
 
         return 'noop'
-      }
-      client.logger.warn(
-        `[VoiceManager] recovery blocked ${guildId}: guild lookup failed`
-      )
+      case 'blocked':
+        this.blockedVoiceChannels.set(guildId, channels.voiceChannelId)
+        this.cancelRecovery(guildId)
 
-      return 'retry'
+        return 'noop'
+      case 'unknown-channel':
+        await disableTwentyFourSevenForUnknownChannel(
+          client,
+          guildId,
+          channels.voiceChannelId
+        )
+
+        return get247ChannelIds(guildId) ? 'retry' : 'noop'
+      default:
+        return outcome
     }
-
-    const { voiceChannelId } = pair
-    const blocked = await this.checkVoiceChannel(
-      client,
-      guild,
-      guildId,
-      voiceChannelId
-    )
-    if (blocked) {
-      return blocked
-    }
-
-    const textChannelId = await usableTextChannel(
-      client,
-      guild,
-      guildId,
-      pair.textChannelId
-    )
-
-    // Channel lookups yield; another task may have restored or replaced the player.
-    const savedChannels = get247ChannelIds(guildId)
-    if (!savedChannels) {
-      return 'noop'
-    }
-
-    if (savedChannels.voiceChannelId !== pair.voiceChannelId) {
-      return 'retry'
-    }
-
-    return connectSavedPlayer(client, guildId, voiceChannelId, textChannelId)
   }
 
   scheduleDestroy(client: UsingClient, guildId: string) {
@@ -479,14 +417,19 @@ class VoiceManager {
   async checkActivity(client: UsingClient, guildId: string) {
     const player = client.aqua.players.get(guildId)
     const voiceId = player?.voiceChannel
+
     if (!player || !voiceId) {
       return
     }
+
     const channel = await client.channels.fetch(voiceId).catch(() => null)
+
     if (!channel || !(channel.isVoice() || channel.isStage())) {
       return
     }
+
     const members = await channel.members().catch(() => null)
+
     if (
       !members ||
       client.aqua.players.get(guildId) !== player ||
@@ -494,6 +437,7 @@ class VoiceManager {
     ) {
       return
     }
+
     if (members.some((member) => !member.user.bot)) {
       this.cancelIdle(guildId)
     } else {
@@ -519,6 +463,7 @@ class VoiceManager {
     }
 
     const now = Date.now()
+
     if (now - this.lastBulkRecoveryAt < BULK_REJOIN_DEDUPE_WINDOW) {
       return
     }
@@ -526,6 +471,7 @@ class VoiceManager {
     this.lastBulkRecoveryAt = now
 
     const settingsList = getAll247Settings()
+
     if (!settingsList.length) {
       return
     }
@@ -541,9 +487,11 @@ class VoiceManager {
       if (isPlayerConnectedToChannel(player, settings.voiceChannelId)) {
         this.cancelRecovery(settings.guildId)
         this.retryBackoff.reset(settings.guildId)
+
         if (source === 'startup') {
           void update247Nickname(client, settings.guildId)
         }
+
         alreadyConnected++
         continue
       }
@@ -591,6 +539,7 @@ let startupRecoveryPending = true
 
 export const setVoiceGatewayHealthy = (healthy: boolean) => {
   gatewayHealthy = healthy
+
   if (!healthy) {
     manager.cancelAllRecovery()
   }
@@ -598,6 +547,7 @@ export const setVoiceGatewayHealthy = (healthy: boolean) => {
 
 export const setStartupRecoveryPending = (running: boolean) => {
   startupRecoveryPending = running
+
   // Keep queued joins from racing saved-player restoration.
   if (running) {
     manager.cancelAllRecovery()
@@ -618,6 +568,7 @@ export const disableTwentyFourSevenForUnknownChannel = async (
   if (get247ChannelIds(guildId)?.voiceChannelId !== voiceChannelId) {
     return
   }
+
   updateGuildSettingsSync(guildId, {
     twentyFourSevenEnabled: false,
     voiceChannelId: null,
@@ -639,6 +590,7 @@ export const requestTwentyFourSevenRecovery = (
   source: RecoverySweepSource
 ) => {
   const gateway = client.gateway
+
   if (
     gateway.size === 0 ||
     gateway.size !== gateway.shardEnd - gateway.shardStart

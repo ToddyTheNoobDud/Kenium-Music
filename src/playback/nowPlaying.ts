@@ -54,6 +54,7 @@ export const truncateText = (
   }
 
   const processed = String(text).replace(TITLE_SANITIZE_RE, '').trim()
+
   if (processed.length <= maxLength) {
     return processed
   }
@@ -74,20 +75,25 @@ function button(
 }
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+const wideCharacter =
+  /[MWmw\p{Emoji_Presentation}\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff01-\uff60\uffe0-\uffe6\ufe0f]/u
 
 // Approximate Discord's heading width, leaving a margin inside the 480 px cover.
 function titleWidth(letter: string) {
-  if (/^[MWmw]$/.test(letter) || Bun.stringWidth(letter) > 1) {
+  if (wideCharacter.test(letter)) {
     return 20
   }
+
   if (/^[ ilI.,'!:|]$/.test(letter)) {
     return 6
   }
+
   return /^\p{Lu}/u.test(letter) ? 14 : 11
 }
 
 function displayTitle(title = 'Unknown') {
   const limit = 460
+
   if (title.length * 20 <= limit) {
     return title
   }
@@ -96,13 +102,16 @@ function displayTitle(title = 'Unknown') {
   let end = 0
   for (const { segment, index } of graphemes.segment(title)) {
     width += titleWidth(segment)
+
     if (width > limit) {
       return `${title.slice(0, end).trimEnd()}...`
     }
+
     if (width <= limit - 18) {
       end = index + segment.length
     }
   }
+
   return title
 }
 
@@ -115,6 +124,7 @@ export const createNowPlayingEmbed = (
 ) => {
   const requester = getTrackRequester(track.requester)
   const t = client.t?.(getContextLanguage(player)).get() ?? English
+
   return createNowPlayingContainer({
     requestedBy: t.player.requestedBy,
     queueLabel: t.queue.title,
@@ -136,26 +146,32 @@ export const createNowPlayingEmbed = (
 
 function existingBanner(player: CardOwner, track: TrackLike) {
   const message = player.nowPlayingMessage as NowPlayingMessage
+
   if (!message) {
     return
   }
+
   const filename = `${bannerName(track)}.jpg`
   const attachment = message.attachments?.find(
     (file) => file.filename === filename
   )
+
   if (attachment?.url) {
     return attachment.url
   }
 
   // Discord can return the image only in the V2 gallery.
   const container = message.components?.[0]?.toJSON()
+
   if (container?.type !== ComponentType.Container) {
     return
   }
+
   const gallery = container.components.find(
     (item) => item.type === ComponentType.MediaGallery
   )
   const url = gallery?.items[0]?.media.url
+
   if (url && URL.parse(url)?.pathname.endsWith(`/${filename}`)) {
     return url
   }
@@ -177,6 +193,7 @@ export async function startCard(
     flags: controls ? NOW_PLAYING_FLAGS : MessageFlags.IsComponentsV2,
     allowed_mentions: { parse: [] }
   }
+
   return file ? { ...body, files: [file] } : body
 }
 
@@ -205,12 +222,14 @@ export async function publishCard(
       startCard(player, track, client),
       publication.writing
     ])
+
     if (!current()) {
       return false
     }
 
     const previous = player.nowPlayingMessage as NowPlayingMessage
     let message: NowPlayingMessage
+
     if (previous) {
       // Only a track change can clear the previous cover.
       const replace = !('files' in body) && !existingBanner(player, track)
@@ -219,6 +238,7 @@ export async function publishCard(
         .catch(() => null)
       message = await publication.writing
     }
+
     if (!current()) {
       return false
     }
@@ -228,13 +248,16 @@ export async function publishCard(
         .write(channel, body)
         .catch(() => null)
       message = await publication.writing
+
       if (!current()) {
         await message?.delete().catch(() => {})
+
         return false
       }
     }
 
     player.nowPlayingMessage = message
+
     return !!message
   } finally {
     if (publications.get(player) === publication) {
@@ -249,17 +272,22 @@ export const updateNowPlayingEmbed = async (
 ) => {
   const message = player.nowPlayingMessage as NowPlayingMessage
   const track = player.current
+
   if (!message || !track) {
     player.nowPlayingMessage = null
+
     return
   }
 
   try {
     const body = await startCard(player, track, client)
+
     if (player.current !== track || player.nowPlayingMessage !== message) {
       return
     }
+
     const edited = await message.edit(body)
+
     if (player.current === track && player.nowPlayingMessage === message) {
       player.nowPlayingMessage = edited
     }
@@ -274,6 +302,7 @@ export const deleteNowPlayingMessage = async (
   player: CardOwner | null | undefined
 ): Promise<void> => {
   const message = player?.nowPlayingMessage as NowPlayingMessage
+
   if (player) {
     publications.delete(player)
     cancelBanners(player)
@@ -307,19 +336,23 @@ type NowPlayingUIOptions = {
 
 function formatTime(ms: number) {
   const seconds = Math.floor(ms / 1000)
+
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
 function playbackProgress(options: NowPlayingUIOptions) {
   const { position = 0, length = 0 } = options
   const elapsed = Math.max(0, position)
+
   if (length <= 0 || !Number.isFinite(length)) {
     return `\`${formatTime(elapsed)}\``
   }
+
   const played = Math.min(elapsed, length)
   const steps = 46
   const filled = Math.round((steps * played) / length)
   const bar = `${'━'.repeat(filled)}●${'─'.repeat(steps - filled)}`
+
   return `\`${formatTime(played)}\` ${bar} \`${formatTime(length)}\``
 }
 
@@ -327,10 +360,13 @@ function platformLink(uri?: string | null) {
   if (!uri || !URL.canParse(uri)) {
     return ''
   }
+
   const { hostname, protocol } = new URL(uri)
+
   if (protocol !== 'http:' && protocol !== 'https:') {
     return ''
   }
+
   const platform = (
     ['youtube', 'soundcloud', 'spotify', 'deezer'] as const
   ).find(
@@ -341,6 +377,7 @@ function platformLink(uri?: string | null) {
     : hostname === 'youtu.be'
       ? 'YouTube'
       : hostname
+
   return `[${name}](${uri})`
 }
 
@@ -355,18 +392,22 @@ function playbackDetails(options: NowPlayingUIOptions) {
   } = options
   const speaker = volume === 0 ? '🔇' : volume < 50 ? '🔈' : '🔊'
   const details = [platformLink(options.uri), `${speaker} ${volume}%`]
+
   if (queueLength) {
     details.push(`${options.queueLabel ?? English.queue.title}: ${queueLength}`)
   }
+
   if (endsLabel && Number.isFinite(length) && length > Math.max(0, position)) {
     const end = Math.floor((Date.now() + length - Math.max(0, position)) / 1000)
     details.push(`${endsLabel} <t:${end}:R>`)
   }
+
   if (loop === 'track' || loop === 1) {
     details.push(PLAYBACK_E.loop_one)
   } else if (loop === 'queue' || loop === 2) {
     details.push(PLAYBACK_E.loop)
   }
+
   return details.filter(Boolean).join('  ·  ')
 }
 
@@ -397,12 +438,14 @@ export function createNowPlayingContainer(options: NowPlayingUIOptions) {
       items: [{ media: { url: artworkUrl } }]
     })
   }
+
   components.push(
     heading,
     divider,
     text(playbackProgress(options)),
     text(playbackDetails(options))
   )
+
   if (controls) {
     components.push({
       type: ComponentType.ActionRow,
@@ -417,6 +460,8 @@ export function createNowPlayingContainer(options: NowPlayingUIOptions) {
       ]
     })
   }
+
   components.push(divider, text(`-# ${requestedBy} **${requesterName}**`))
+
   return new Container({ components })
 }

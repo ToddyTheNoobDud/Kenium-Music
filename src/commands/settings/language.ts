@@ -48,6 +48,7 @@ class LanguageCommand extends Command {
       const currentTranslations = ctx.t.get(currentLang)
 
       const displayName = getLanguageDisplayName(language)
+
       if (currentLang === language) {
         await ctx.editOrReply({
           content: currentTranslations.success.settingAlreadySet.replace(

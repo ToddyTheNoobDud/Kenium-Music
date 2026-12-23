@@ -18,6 +18,7 @@ class restartStuff extends Command {
       const { client } = ctx
 
       const player = client.aqua.players.get(String(ctx.guildId))
+
       if (!player) {
         return
       }

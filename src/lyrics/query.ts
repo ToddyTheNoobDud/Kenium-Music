@@ -79,6 +79,7 @@ export const parseQuery = (
 
   const splitBy = (separator: string) => {
     const index = cleaned.indexOf(separator)
+
     if (index <= 0 || index >= cleaned.length - separator.length) {
       return null
     }
@@ -94,6 +95,7 @@ export const parseQuery = (
   if (!parts) {
     const lower = cleaned.toLowerCase()
     const byIndex = lower.lastIndexOf(' by ')
+
     if (byIndex > 0 && byIndex < cleaned.length - 4) {
       parts = {
         title: cleaned.slice(0, byIndex).trim(),
@@ -143,17 +145,20 @@ export const buildSearchTarget = (
   if (hintTitle && hintArtist && parsed.artist) {
     const reversedTitleScore = similarity(parsed.artist, hintTitle)
     const reversedArtistScore = similarity(parsed.title, hintArtist)
+
     if (reversedTitleScore >= 0.86 && reversedArtistScore >= 0.72) {
       parsed = { title: parsed.artist, artist: parsed.title }
     }
   }
 
   const title = parsed.title || hintTitle
+
   if (!title) {
     return null
   }
 
   let artist = parsed.artist
+
   if (
     !artist &&
     hintArtist &&

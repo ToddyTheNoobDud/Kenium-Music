@@ -40,6 +40,7 @@ function validatePlaylistTracks(
   for (const [index, track] of tracks.entries()) {
     for (const [field, value] of Object.entries(track)) {
       const limit = field === 'uri' || field === 'identifier' ? 4096 : 1024
+
       if (typeof value === 'string' && value.length > limit) {
         throw new ImportFileError(
           `Track ${index + 1}: ${field} exceeds ${limit} characters.`
@@ -64,10 +65,12 @@ function validatePlaylistTracks(
         ) {
           continue
         }
+
         url = new URL(`https://${reference}`)
       }
 
       let videoId: string | null | undefined
+
       if (url.hostname === 'youtu.be') {
         videoId = url.pathname.split('/')[1] ?? ''
       } else if (
@@ -114,6 +117,7 @@ const normalizeIsrc = (value: unknown): string | null => {
 const readColumn = (row: CsvRow, names: string[]): string => {
   for (const name of names) {
     const value = row[name.toLowerCase()]
+
     if (value) {
       return value.trim()
     }
@@ -125,6 +129,7 @@ const readColumn = (row: CsvRow, names: string[]): string => {
 const readServiceId = (row: CsvRow): { source: string; id: string } | null => {
   for (const [key, value] of Object.entries(row)) {
     const match = key.match(/^(.+?)\s*-\s*id$/i)
+
     if (match?.[1] && value.trim()) {
       return {
         source: match[1].trim().toLowerCase(),
@@ -154,6 +159,7 @@ const parseCsv = (content: string): CsvRow[] | null => {
   const headerLine = content
     .split(/\r?\n/)
     .find((line) => line.trim() && !line.trimStart().startsWith('#'))
+
   if (
     !headerLine?.includes(',') ||
     !/(?:^|,)\s*"?(?:track name|title|name|track url|url|uri|kenium uri)"?\s*(?:,|$)/i.test(
@@ -194,6 +200,7 @@ const parseCsv = (content: string): CsvRow[] | null => {
           'Invalid CSV: unexpected quote inside a field.'
         )
       }
+
       quoted = !quoted
       closedQuote = !quoted
     } else if (character === ',' && !quoted) {
@@ -202,9 +209,11 @@ const parseCsv = (content: string): CsvRow[] | null => {
       closedQuote = false
     } else if (character === '\n' && !quoted) {
       values.push(value.trim())
+
       if (values.some(Boolean)) {
         rows.push(values)
       }
+
       values = []
       value = ''
       closedQuote = false
@@ -214,6 +223,7 @@ const parseCsv = (content: string): CsvRow[] | null => {
           'Invalid CSV: unexpected text after a closing quote.'
         )
       }
+
       value += character
     }
   }
@@ -291,6 +301,7 @@ function parseJsonPlaylist(trimmed: string, fallbackName: string) {
 
   const tracks = payload.tracks.map(parseJsonTrack)
   const description = safeText(payload.description) || undefined
+
   if (description && description.length > 4096) {
     throw new ImportFileError('Playlist description exceeds 4096 characters.')
   }
@@ -339,6 +350,7 @@ function parseCsvTrack(row: CsvRow) {
 
 function parseTextTrack(line: string) {
   const parts = line.split(/\s*\|\s*/)
+
   if (parts.length === 1) {
     return { title: '', author: '', uri: line }
   }
@@ -363,6 +375,7 @@ export function parsePlaylistFile(
   tracks: PlaylistFileTrack[]
 } | null {
   const trimmed = content.trim()
+
   if (!trimmed) {
     return null
   }
@@ -385,6 +398,7 @@ export function parsePlaylistFile(
 
 export function buildTrackResolveQueries(track: PlaylistFileTrack): string[] {
   const queries = new Set<string>()
+
   if (track.isrc) {
     queries.add(`isrc:${track.isrc}`)
   }

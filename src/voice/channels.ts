@@ -42,13 +42,17 @@ export async function update247Nickname(
 ) {
   try {
     const member = await client.members.fetch(guildId, client.botId, !enabled)
+
     if (!enabled) {
       if (member.nick?.includes('[24/7]')) {
         await member.edit({ nick: member.nick.replace(/ ?\[24\/7\]/, '') })
       }
+
       return
     }
+
     const nickname = member.nick || member.user.username
+
     if (!nickname.includes(' [24/7]')) {
       await member.edit({ nick: `${nickname} [24/7]` })
     }
@@ -107,9 +111,11 @@ export async function usableTextChannel(
 
   try {
     const channel = await guild.channels.fetch(textChannelId)
+
     if ([0, 5, 10, 11, 12].includes(channel.type)) {
       return textChannelId
     }
+
     clearInvalidTextChannel(client, guildId, textChannelId)
   } catch (error) {
     if (extractDiscordApiCode(error) === 10003) {

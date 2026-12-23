@@ -6,9 +6,11 @@ export async function disconnectIdlePlayer(
   guildId: string
 ) {
   const current = client.aqua.players.get(guildId)
+
   if (!current) {
     return
   }
+
   const stillIdle = () =>
     client.aqua.players.get(guildId) === current &&
     !current.destroyed &&
@@ -32,6 +34,7 @@ export async function disconnectIdlePlayer(
       const msg = await client.messages.write(current.textChannel, {
         embeds: [embed]
       })
+
       if (msg?.id) {
         setTimeout(() => msg.delete().catch(() => {}), 10000).unref()
       }

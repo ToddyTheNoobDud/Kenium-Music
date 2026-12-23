@@ -1,5 +1,5 @@
 import process from 'node:process'
-import 'dotenv/config'
+import './src/shared/env.ts'
 import { cooldown } from '@slipher/cooldown'
 import type { Player, Track } from 'aqualink'
 import {
@@ -11,22 +11,22 @@ import {
   type ParseLocales
 } from 'seyfert'
 import { lru } from 'tiny-lru'
+import type English from './src/languages/en.ts'
 import {
   cleanupAllKaraokeSessions,
   cleanupKaraokeSession,
   hasKaraokeSession,
   resyncKaraokeSession,
   syncKaraokeSessionTrack
-} from './src/commands/lyrics/karaoke.ts'
-import { presenceState } from './src/events/gateway/botReady.ts'
-import type English from './src/languages/en.ts'
+} from './src/lyrics/karaokeSession.ts'
 import { middlewares } from './src/middlewares/middlewares.ts'
+import { cancelAutocomplete } from './src/playback/autocomplete.ts'
 import {
   deleteNowPlayingMessage,
   publishCard,
   truncateText
 } from './src/playback/nowPlaying.ts'
-import { RecoveryAqua } from './src/playback/player.ts'
+import { AquaManager } from './src/playback/player.ts'
 import { getBanner } from './src/playback/preview.ts'
 import {
   dropPendingPlaylistLoads,
@@ -36,6 +36,7 @@ import { databasePlugin } from './src/plugins/database.ts'
 import { APP_VERSION } from './src/shared/constants.ts'
 import { getContextLanguage, languageConfig } from './src/shared/i18n.ts'
 import { setupLogging } from './src/shared/logger.ts'
+import { stopPresence } from './src/shared/presence.ts'
 import { isTwentyFourSevenEnabled } from './src/storage/guildSettings.ts'
 import {
   setVoiceGatewayHealthy,
@@ -71,7 +72,7 @@ const client = new Client({
   }
 })
 
-const aqua = new RecoveryAqua(
+const aqua = new AquaManager(
   client,
   [
     {
@@ -100,9 +101,10 @@ const aqua = new RecoveryAqua(
 const musicClient = Object.assign(client, { aqua })
 
 const state = {
-  voiceStatusUpdates: lru<number>(500, 3_600_000), // 500 guilds; 1-hour TTL, lazy expiry
+  // The previous update still counts at exactly 5,000 ms.
+  voiceStatusUpdates: lru<true>(500, VOICE_STATUS_THROTTLE + 1),
   nowPlayingLastStart: new WeakMap<Player, { track: Track; at: number }>(),
-  socketCloseLogs: lru<number>(1000, SOCKET_CLOSE_LOG_WINDOW_MS)
+  socketCloseLogs: lru<true>(1000, SOCKET_CLOSE_LOG_WINDOW_MS)
 }
 
 const getPlayerTextChannelId = (player: Player) =>
@@ -112,12 +114,12 @@ const getPlayerTextChannelId = (player: Player) =>
 
 const shouldLogSocketClose = (guildId: string, code: unknown) => {
   const key = `${guildId}:${String(code ?? 'unknown')}`
-  const now = Date.now()
-  const lastLog = state.socketCloseLogs.get(key) ?? 0
-  if (now - lastLog < SOCKET_CLOSE_LOG_WINDOW_MS) {
+
+  if (state.socketCloseLogs.get(key)) {
     return false
   }
-  state.socketCloseLogs.set(key, now)
+
+  state.socketCloseLogs.set(key, true)
 
   return true
 }
@@ -127,13 +129,17 @@ const cleanupPlayer = (
   reason?: 'queueEnd' | 'playerDestroy'
 ) => {
   const guildId = player.guildId
+
   if (!guildId) {
     return
   }
+
   state.nowPlayingLastStart.delete(player)
+
   if (hasKaraokeSession(guildId)) {
     cleanupKaraokeSession(guildId)
   }
+
   void deleteNowPlayingMessage(player)
 
   // An idle 24/7 player keeps its voice status and last track.
@@ -144,6 +150,7 @@ const cleanupPlayer = (
   if (player.voiceChannel) {
     client.channels.setVoiceStatus(player.voiceChannel, null).catch(() => {})
   }
+
   state.voiceStatusUpdates.delete(guildId)
 }
 
@@ -152,12 +159,11 @@ const shutdown = async () => {
   if (shuttingDown) {
     return
   }
+
   shuttingDown = true
   voiceManager.cleanup()
-  if (presenceState.presenceInterval) {
-    clearInterval(presenceState.presenceInterval)
-    presenceState.presenceInterval = null
-  }
+  cancelAutocomplete()
+  stopPresence()
 
   await aqua.savePlayer().catch((error) => console.error(error))
   await Promise.all(
@@ -185,7 +191,6 @@ client.setServices({
       overwrites: true
     },
     adapter: new LimitedMemoryAdapter({
-      message: { expire: 300_000, limit: 10 },
       // Quiet listeners may stay connected for hours without another update.
       voice_state: { limit: 5000 },
       member: { expire: 900_000, limit: 10000 },
@@ -197,14 +202,13 @@ client.setServices({
 })
 
 function updateVoiceStatus(player: Player, track: Track) {
-  const now = Date.now()
-  const last = state.voiceStatusUpdates.get(player.guildId) ?? 0
-  if (now - last <= VOICE_STATUS_THROTTLE) {
+  if (state.voiceStatusUpdates.get(player.guildId)) {
     return
   }
 
-  state.voiceStatusUpdates.set(player.guildId, now)
+  state.voiceStatusUpdates.set(player.guildId, true)
   const title = track.info?.title || track.title
+
   if (!title || !player.voiceChannel) {
     return
   }
@@ -215,11 +219,13 @@ function updateVoiceStatus(player: Player, track: Track) {
 
 aqua.on('trackStart', async (player: Player, track: Track | null) => {
   const guildId = player.guildId
+
   if (!guildId) {
     return
   }
 
   const activeTrack = player.current || track
+
   if (!activeTrack) {
     return
   }
@@ -227,6 +233,7 @@ aqua.on('trackStart', async (player: Player, track: Track | null) => {
   // Consecutive requests can have identical metadata and different requesters.
   const last = state.nowPlayingLastStart.get(player)
   const now = Date.now()
+
   if (
     last?.track === activeTrack &&
     now - last.at < NOW_PLAYING_DEDUPE_WINDOW_MS
@@ -238,14 +245,17 @@ aqua.on('trackStart', async (player: Player, track: Track | null) => {
   await syncKaraokeSessionTrack(guildId, activeTrack)
 
   const channel = getPlayerTextChannelId(player)
+
   if (!channel || player.destroyed || player.current !== activeTrack) {
     return
   }
 
   updateVoiceStatus(player, activeTrack)
   const sent = await publishCard(player, activeTrack, client, channel)
+
   if (sent && player.loop !== 1 && player.hasQueue) {
     const next = player.queue.at(0)
+
     if (next) {
       void getBanner(next, player)
     }
@@ -255,6 +265,7 @@ aqua.on('trackStart', async (player: Player, track: Track | null) => {
 aqua.on('trackError', async (player, track, error) => {
   const payload = error as { exception?: { message?: string } }
   const textChannelId = getPlayerTextChannelId(player)
+
   if (!textChannelId) {
     return
   }
@@ -280,6 +291,7 @@ aqua.on('error', (sourceOrError: unknown, maybeError?: unknown) => {
   const message =
     error?.message ??
     String(maybeError || sourceOrError || 'Unknown Aqualink error')
+
   // A message can be deleted while its now-playing edit is in flight.
   if (message.includes('10008')) {
     return
@@ -320,6 +332,7 @@ aqua.on('socketClosed', (player, payload) => {
   }
 
   const code = payload?.code ?? 'unknown'
+
   if (!shouldLogSocketClose(player.guildId, code)) {
     return
   }

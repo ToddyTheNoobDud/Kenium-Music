@@ -18,10 +18,13 @@ class roulettecmds extends Command {
       const t = ctx.t.get(lang)
 
       const player = await deferPlayerControl(ctx, t)
+
       if (!player) {
         return
       }
+
       const queue = player.queue
+
       if (queue.size === 0) {
         return ctx.editOrReply({
           embeds: [
@@ -35,6 +38,7 @@ class roulettecmds extends Command {
 
       const randomIndex = Math.floor(Math.random() * queue.size)
       const randomTrack = queue.at(randomIndex)
+
       if (!randomTrack) {
         return
       }

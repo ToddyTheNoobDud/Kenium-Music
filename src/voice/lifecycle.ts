@@ -38,6 +38,7 @@ export async function connectSavedPlayer(
   textChannelId: string | null
 ): Promise<RejoinOutcome> {
   const existing = client.aqua.players.get(guildId)
+
   if (isPlayerConnectedToChannel(existing, voiceChannelId)) {
     return 'connected'
   }
@@ -54,9 +55,11 @@ export async function connectSavedPlayer(
         deaf: existing.deaf,
         mute: existing.mute
       })
+
       if (isPlayerRecovering(existing)) {
         return 'retry'
       }
+
       // Unchanged Gateway data can be deduplicated before reaching the node.
       if (
         !existing.connected &&
@@ -70,6 +73,7 @@ export async function connectSavedPlayer(
         voiceChannel: voiceChannelId,
         textChannel: textChannelId
       })
+
       if (connection.destroyed) {
         client.logger.warn(
           `[VoiceManager] Created player was destroyed before voice confirmation for ${guildId} in ${voiceChannelId}. Will retry.`
@@ -91,6 +95,7 @@ export async function connectSavedPlayer(
     guildId,
     voiceChannelId
   )
+
   if (!confirmed) {
     client.logger.warn(
       `[VoiceManager] Voice connection not confirmed for ${guildId} in ${voiceChannelId}. Will retry.`
@@ -117,6 +122,7 @@ export async function confirmVoiceConnection(
 
   for (let attempt = 0; attempt < CONFIRM_ATTEMPTS; attempt++) {
     const current = players.get(guildId)
+
     if (isPlayerConnectedToChannel(current, voiceChannelId)) {
       return true
     }

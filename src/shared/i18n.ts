@@ -1,19 +1,6 @@
 import type { Client, CommandContext } from 'seyfert'
 import { getGuildLang } from '../storage/guildSettings.ts'
-
-const AVAILABLE_LANGUAGES: Record<string, string> = Object.freeze({
-  en: 'English',
-  br: 'Portugu\u00EAs (Brasil)',
-  es: 'Espa\u00F1ol (ES)',
-  hi: 'Hindi (IN)',
-  fr: 'French (FR)',
-  ar: 'Arabic (AR)',
-  bn: 'Bengali (BD)',
-  ru: 'Russian (RU)',
-  ja: 'Japanese (JP)',
-  tr: 'Turkish (TR)',
-  th: 'Thai (TH)'
-})
+import { AVAILABLE_LANGUAGES, isValidLang } from './languages.ts'
 
 export type Translations = ReturnType<CommandContext['t']['get']>
 
@@ -26,13 +13,8 @@ export const languageConfig = {
   }
 } satisfies Parameters<Client['setServices']>[0]['langs']
 
-export const getContextLanguage = (ctx: {
-  guildId?: string | null
-}): string => {
-  const language = ctx.guildId ? getGuildLang(ctx.guildId) : 'en'
-
-  return Object.hasOwn(AVAILABLE_LANGUAGES, language) ? language : 'en'
-}
+export const getContextLanguage = (ctx: { guildId?: string | null }): string =>
+  ctx.guildId ? getGuildLang(ctx.guildId) : 'en'
 
 export const getContextTranslations = (ctx: CommandContext): Translations => {
   const lang = getContextLanguage(ctx)
@@ -45,9 +27,7 @@ export const getContextTranslations = (ctx: CommandContext): Translations => {
 }
 
 export const getLanguageDisplayName = (lang: string): string =>
-  Object.hasOwn(AVAILABLE_LANGUAGES, lang)
-    ? (AVAILABLE_LANGUAGES[lang] as string)
-    : lang
+  isValidLang(lang) ? AVAILABLE_LANGUAGES[lang] : lang
 
 export const getLanguageChoices = () =>
   Object.entries(AVAILABLE_LANGUAGES).map(([value, name]) => ({ name, value }))
