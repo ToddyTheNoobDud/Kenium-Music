@@ -1,7 +1,7 @@
 import { type APIContainerComponent, Container } from 'seyfert'
+import { formatDuration, truncate } from '../shared/format.ts'
 import type { PlayerLike, TrackLike } from '../shared/helperTypes.ts'
 import type { Translations } from '../shared/i18n.ts'
-import { formatDuration, truncate } from '../shared/format.ts'
 import { getTrackRequester } from './trackRequester.ts'
 
 const TRACKS_PER_PAGE = 5

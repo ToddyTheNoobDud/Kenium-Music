@@ -14,10 +14,10 @@ import { PLAYLIST_TRACK_MAX_BYTES } from '../../playlists/mutations.ts'
 import { LIMITS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
+import { formatDuration } from '../../shared/format.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import { fetchImportFile, ImportFileError } from '../../shared/importFile.ts'
 import { safeDefer } from '../../shared/interactions.ts'
-import { formatDuration } from '../../shared/format.ts'
 
 const options = {
   file: createAttachmentOption({

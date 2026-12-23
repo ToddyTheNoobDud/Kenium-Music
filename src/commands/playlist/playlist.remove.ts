@@ -8,19 +8,22 @@ import {
   SubCommand
 } from 'seyfert'
 import English from '../../languages/en.ts'
-import { suggestPlaylists, suggestTrackPositions } from '../../playlists/autocomplete.ts'
+import {
+  suggestPlaylists,
+  suggestTrackPositions
+} from '../../playlists/autocomplete.ts'
 import { createEmbed, writeError } from '../../playlists/embed.ts'
 import { playlistNamesByUser } from '../../playlists/nameCache.ts'
+import { extractYouTubeId } from '../../playlists/trackSource.ts'
 import { ICONS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
-import { extractYouTubeId } from '../../playlists/trackSource.ts'
 import {
+  deleteTrack,
+  findPlaylist,
   getDatabase,
-  getPlaylistAggregate,
-  getPlaylistsCollection,
   getPlaylistTracks,
-  getTracksCollection
+  refreshPlaylistTotals
 } from '../../storage/db.ts'
 
 const options = {
@@ -46,15 +49,7 @@ class RemoveCommandBase extends SubCommand {
     const lang = getContextTranslations(ctx)
     const t = lang.playlist.remove
 
-    const playlist = getPlaylistsCollection().findOne(
-      {
-        userId,
-        name: playlistName
-      },
-      {
-        fields: ['_id', 'trackCount', 'totalDuration']
-      }
-    )
+    const playlist = findPlaylist(userId, playlistName)
 
     if (!playlist) {
       return writeError(
@@ -68,14 +63,10 @@ class RemoveCommandBase extends SubCommand {
     let removedTrack: ReturnType<typeof getPlaylistTracks>[number] | undefined
 
     try {
-      totalTracks = getTracksCollection().count({ playlistId: playlist._id })
+      totalTracks = playlist.trackCount
       removedTrack =
         index >= 1 && index <= totalTracks
-          ? getPlaylistTracks(playlist._id, {
-              limit: 1,
-              skip: index - 1,
-              fields: ['title', 'author', 'source', 'uri', 'duration']
-            })[0]
+          ? getPlaylistTracks(playlist.id, 1, index - 1)[0]
           : undefined
 
       if (index < 1 || index > totalTracks || !removedTrack) {
@@ -86,28 +77,15 @@ class RemoveCommandBase extends SubCommand {
         )
       }
 
-      const trackId = removedTrack._id
+      const trackId = removedTrack.id
       getDatabase().transaction(() => {
-        const deleted = getTracksCollection().delete({ _id: trackId })
+        const deleted = deleteTrack(playlist.id, trackId)
 
         if (deleted !== 1) {
           throw new Error('Track was not deleted; playlist metadata unchanged')
         }
 
-        const aggregate = getPlaylistAggregate(playlist._id)
-        const updated = getPlaylistsCollection().update(
-          { _id: playlist._id },
-          {
-            lastModified: new Date().toISOString(),
-            ...aggregate
-          }
-        )
-
-        if (updated !== 1) {
-          throw new Error('Playlist metadata was not updated')
-        }
-
-        totalTracks = aggregate.trackCount
+        totalTracks = refreshPlaylistTotals(playlist.id, Date.now()).trackCount
       })
       playlistNamesByUser.invalidate(userId)
     } catch (dbError) {

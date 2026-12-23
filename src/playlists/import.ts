@@ -1,10 +1,10 @@
-import { playlistNamesByUser } from './nameCache.ts'
-import { determineSource } from './trackSource.ts'
 import {
+  countPlaylists,
+  findPlaylist,
   getDatabase,
-  getPlaylistAggregate,
-  getPlaylistsCollection,
-  getTracksCollection
+  insertPlaylist,
+  insertTracks,
+  refreshPlaylistTotals
 } from '../storage/db.ts'
 import { generateId } from '../storage/simpleDB.ts'
 import { type PlaylistFileTrack, parsePlaylistFile } from './format.ts'
@@ -13,6 +13,8 @@ import {
   limitImportedTracks,
   validatePlaylistCreation
 } from './mutations.ts'
+import { playlistNamesByUser } from './nameCache.ts'
+import { determineSource } from './trackSource.ts'
 import type { Playlist, Track } from './types.ts'
 
 function importedTrack(
@@ -23,15 +25,14 @@ function importedTrack(
   const query = `${track.title} ${track.author}`
 
   return {
-    _id: generateId(),
-    playlistId: playlist._id,
+    id: generateId(),
+    playlistId: playlist.id,
     title: track.title,
     uri: track.uri || track.identifier || track.isrc || query,
     author: track.author,
     ...(track.artworkUrl && { artworkUrl: track.artworkUrl }),
     duration: track.duration || 0,
-    addedAt: new Date(Date.parse(playlist.createdAt) + index).toISOString(),
-    addedBy: playlist.userId,
+    addedAt: playlist.createdAt + index,
     source: track.source || determineSource(track.uri || ''),
     identifier: track.identifier || (track.isrc ? `isrc:${track.isrc}` : query),
     isrc: track.isrc || null
@@ -39,13 +40,11 @@ function importedTrack(
 }
 
 function saveImport(playlist: Playlist, tracks: Track[]) {
-  const playlists = getPlaylistsCollection()
   let aggregate = { trackCount: 0, totalDuration: 0 }
   getDatabase().transaction(() => {
-    playlists.insert(playlist)
-    getTracksCollection().insert(tracks)
-    aggregate = getPlaylistAggregate(playlist._id)
-    playlists.update({ _id: playlist._id }, aggregate)
+    insertPlaylist(playlist)
+    insertTracks(tracks)
+    aggregate = refreshPlaylistTotals(playlist.id, playlist.modifiedAt)
   })
   playlistNamesByUser.invalidate(playlist.userId)
 
@@ -76,14 +75,14 @@ export function importPlaylist(
     return { status: 'name-too-long' } as const
   }
 
-  const timestamp = new Date().toISOString()
+  const timestamp = Date.now()
   const playlist: Playlist = {
-    _id: generateId(),
+    id: generateId(),
     userId,
     name,
     description: data.description || defaultDescription,
     createdAt: timestamp,
-    lastModified: timestamp,
+    modifiedAt: timestamp,
     playCount: 0,
     totalDuration: 0,
     trackCount: 0
@@ -97,13 +96,11 @@ export function importPlaylist(
     return { status: 'oversized', number: oversized + 1 } as const
   }
 
-  const playlists = getPlaylistsCollection()
-
-  if (playlists.findOne({ userId, name })) {
+  if (findPlaylist(userId, name)) {
     return { status: 'exists' } as const
   }
 
-  const error = validatePlaylistCreation(name, playlists.count({ userId }))
+  const error = validatePlaylistCreation(name, countPlaylists(userId))
 
   if (error) {
     return { status: error } as const

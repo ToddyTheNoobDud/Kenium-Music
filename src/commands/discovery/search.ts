@@ -24,11 +24,11 @@ import {
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { MUSIC_PLATFORMS } from '../../shared/emojis.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
+import { formatDuration, truncate } from '../../shared/format.ts'
 import type { PlayerLike } from '../../shared/helperTypes.ts'
 import type { Translations } from '../../shared/i18n.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
-import { formatDuration, truncate } from '../../shared/format.ts'
 
 const CONFIG = Object.freeze({
   INTERACTION_TIMEOUT: 45000,

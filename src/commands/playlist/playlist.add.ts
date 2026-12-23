@@ -12,14 +12,22 @@ import {
   appendPlaylistTracks,
   resolvePlaylistTracks
 } from '../../playlists/add.ts'
-import { suggestPlaylists, suggestTracks } from '../../playlists/autocomplete.ts'
-import { createButtons, createEmbed, editError, writeError } from '../../playlists/embed.ts'
+import {
+  suggestPlaylists,
+  suggestTracks
+} from '../../playlists/autocomplete.ts'
+import {
+  createButtons,
+  createEmbed,
+  editError,
+  writeError
+} from '../../playlists/embed.ts'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
+import { formatDuration } from '../../shared/format.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
-import { formatDuration } from '../../shared/format.ts'
-import { getPlaylistsCollection } from '../../storage/db.ts'
+import { findPlaylist } from '../../storage/db.ts'
 
 const options = {
   playlist: createStringOption({
@@ -43,15 +51,7 @@ class AddCommandBase extends SubCommand {
     const lang = getContextTranslations(ctx)
     const translations = lang.playlist.add
 
-    const playlistDb = getPlaylistsCollection().findOne(
-      {
-        userId,
-        name: playlistName
-      },
-      {
-        fields: ['_id', 'trackCount', 'totalDuration']
-      }
-    )
+    const playlistDb = findPlaylist(userId, playlistName)
 
     const missing = lang.playlist.notFoundDesc.replace('{name}', playlistName)
 
@@ -63,7 +63,7 @@ class AddCommandBase extends SubCommand {
       return
     }
 
-    const timestamp = new Date().toISOString()
+    const timestamp = Date.now()
     const nothingAdded = () =>
       editError(
         ctx,
@@ -73,7 +73,7 @@ class AddCommandBase extends SubCommand {
       )
 
     try {
-      const toAdd = await resolvePlaylistTracks(ctx, playlistDb._id, rawQuery)
+      const toAdd = await resolvePlaylistTracks(ctx, playlistDb.id, rawQuery)
 
       if (!toAdd.length) {
         return nothingAdded()

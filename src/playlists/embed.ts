@@ -1,4 +1,10 @@
-import { ActionRow, Button, ButtonStyle, type CommandContext, Embed } from 'seyfert'
+import {
+  ActionRow,
+  Button,
+  ButtonStyle,
+  type CommandContext,
+  Embed
+} from 'seyfert'
 import { COLORS, ICONS } from '../shared/constants.ts'
 
 const TITLE_ICONS = {
@@ -9,7 +15,11 @@ const TITLE_ICONS = {
   info: ICONS.info
 }
 
-type EmbedField = { name: string | number; value: string | number; inline?: boolean }
+type EmbedField = {
+  name: string | number
+  value: string | number
+  inline?: boolean
+}
 type ButtonConfig = {
   id: string
   label: string

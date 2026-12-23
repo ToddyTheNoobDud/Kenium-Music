@@ -7,8 +7,11 @@ import {
   replyToControl,
   safeDefer
 } from '../shared/interactions.ts'
-import { getPlaylistsCollection, getTracksCollection } from '../storage/db.ts'
-import type { PlaylistControl, PlaylistPlaybackControl } from './interactions.ts'
+import { findPlaylist } from '../storage/db.ts'
+import type {
+  PlaylistControl,
+  PlaylistPlaybackControl
+} from './interactions.ts'
 import { type PlaylistQuery, playlistView } from './page.ts'
 import { startPlaylistPlayback } from './playback.ts'
 
@@ -27,7 +30,9 @@ function existingBanner(interaction: ControlInteraction) {
 
   const url = gallery.items[0]?.media.url
 
-  return url && URL.parse(url)?.pathname.endsWith('/playlist.png') ? url : undefined
+  return url && URL.parse(url)?.pathname.endsWith('/playlist.png')
+    ? url
+    : undefined
 }
 
 async function displayPage(
@@ -36,7 +41,7 @@ async function displayPage(
   query: PlaylistQuery,
   page = 1
 ) {
-  const banner = query._id ? existingBanner(interaction) : undefined
+  const banner = query.id ? existingBanner(interaction) : undefined
   const body = await playlistView(query, t, page, banner)
 
   if (!body) {
@@ -58,16 +63,13 @@ async function playPlaylist(
   control: PlaylistPlaybackControl
 ) {
   const { userId, playlistName } = control
-  const playlist = getPlaylistsCollection().findOne(
-    { userId, name: playlistName },
-    { fields: ['_id'] }
-  )
+  const playlist = findPlaylist(userId, playlistName)
 
   if (!playlist) {
     return `❌ ${t.playlist.notFound}`
   }
 
-  if (!getTracksCollection().count({ playlistId: playlist._id })) {
+  if (!playlist.trackCount) {
     return `❌ ${t.playlist.view.empty}`
   }
 
@@ -86,7 +88,7 @@ async function playPlaylist(
     guildId: interaction.guildId,
     voiceChannel: voice.channelId,
     textChannel: interaction.channel.id,
-    playlistId: playlist._id,
+    playlistId: playlist.id,
     requester: interaction.user,
     shuffle
   })
@@ -119,13 +121,15 @@ async function runPlaylistControl(
   const { userId } = control
 
   if (control.kind === 'playlist-select') {
-    const id = interaction.isStringSelectMenu() ? interaction.values[0] : undefined
+    const id = interaction.isStringSelectMenu()
+      ? interaction.values[0]
+      : undefined
 
     if (!id) {
       return `❌ ${t.playlist.view.choosePlaylist}`
     }
 
-    return displayPage(interaction, t, { _id: id, userId })
+    return displayPage(interaction, t, { id, userId })
   }
 
   switch (control.action) {
@@ -133,20 +137,26 @@ async function runPlaylistControl(
       return displayPage(
         interaction,
         t,
-        { _id: control.playlistId, userId, avatarUrl: client.me?.avatarURL() },
+        { id: control.playlistId, userId, avatarUrl: client.me?.avatarURL() },
         control.page
       )
     case 'view':
-      return displayPage(interaction, t, { _id: control.playlistId, userId })
+      return displayPage(interaction, t, { id: control.playlistId, userId })
     case 'play':
     case 'shuffle':
       return playPlaylist(interaction, client, t, control)
     case 'previous':
     case 'next': {
       const page = control.page || 1
-      const target = control.action === 'previous' ? Math.max(1, page - 1) : page + 1
+      const target =
+        control.action === 'previous' ? Math.max(1, page - 1) : page + 1
 
-      return displayPage(interaction, t, { userId, name: control.playlistName }, target)
+      return displayPage(
+        interaction,
+        t,
+        { userId, name: control.playlistName },
+        target
+      )
     }
   }
 }
@@ -189,7 +199,11 @@ export async function handlePlaylistInteraction(
     const message = await runPlaylistControl(interaction, client, control, t)
 
     if (message) {
-      await replyToControl(interaction, message, update ? 'privateFollowup' : 'followup')
+      await replyToControl(
+        interaction,
+        message,
+        update ? 'privateFollowup' : 'followup'
+      )
     }
   } catch (error) {
     if (isInteractionExpired(error)) {
@@ -197,6 +211,10 @@ export async function handlePlaylistInteraction(
     }
 
     console.error('Playlist button error:', error)
-    await replyToControl(interaction, `❌ ${t.errors.general}`, update ? 'privateFollowup' : 'edit')
+    await replyToControl(
+      interaction,
+      `❌ ${t.errors.general}`,
+      update ? 'privateFollowup' : 'edit'
+    )
   }
 }

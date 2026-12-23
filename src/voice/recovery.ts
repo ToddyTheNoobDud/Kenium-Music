@@ -6,7 +6,7 @@ import {
   isTwentyFourSevenEnabled,
   updateGuildSettingsSync
 } from '../storage/guildSettings.ts'
-import { MAX_REJOIN_FAILURES, REJOIN_DELAY, RejoinBackoff } from './backoff.ts'
+import { MAX_REJOIN_FAILURES, RejoinBackoff } from './backoff.ts'
 import { update247Nickname } from './channels.ts'
 import { disconnectIdlePlayer } from './idle.ts'
 import {
@@ -19,7 +19,9 @@ import { rejoinSavedChannel } from './rejoin.ts'
 
 const NO_SONG_TIMEOUT = 600000
 
-const BULK_REJOIN_STAGGER = 2500
+// At most 80 starts per minute, leaving gateway capacity for other traffic.
+const REJOIN_INTERVAL_MS = 750
+const MAX_CONCURRENT_REJOINS = 8
 const BULK_REJOIN_DEDUPE_WINDOW = 15000
 const CLEANUP_INTERVAL = 300000
 const DEBOUNCE_DELAY = 50
@@ -59,7 +61,6 @@ type RecoveryJob = {
   client: UsingClient
   dueAt: number
   source: RecoverySource
-  timer: TimerLike
 }
 
 class VoiceManager {
@@ -75,8 +76,8 @@ class VoiceManager {
     CLEANUP_INTERVAL
   ).unref()
   lastBulkRecoveryAt = 0
-  nextRejoinAt = 0
-  nextRejoinStartAt = 0
+  private nextRejoinStartAt = 0
+  private nextRejoin?: { guildId: string; timer: TimerLike; startAt: number }
 
   cancelIdle(guildId: string) {
     clearTimeout(this.idleTimers.get(guildId))
@@ -84,25 +85,20 @@ class VoiceManager {
   }
 
   cancelRecovery(guildId: string) {
-    const job = this.recoveryJobs.get(guildId)
-
-    if (!job) {
-      return
-    }
-
-    clearTimeout(job.timer)
     this.recoveryJobs.delete(guildId)
+
+    if (this.nextRejoin?.guildId === guildId) {
+      clearTimeout(this.nextRejoin.timer)
+      this.nextRejoin = undefined
+      this.scheduleNextRejoin()
+    }
   }
 
   cancelAllRecovery() {
     this.lastBulkRecoveryAt = 0
-    this.nextRejoinAt = 0
     this.nextRejoinStartAt = 0
-
-    for (const job of this.recoveryJobs.values()) {
-      clearTimeout(job.timer)
-    }
-
+    clearTimeout(this.nextRejoin?.timer)
+    this.nextRejoin = undefined
     this.recoveryJobs.clear()
 
     for (const timer of this.pendingVoiceUpdates.values()) {
@@ -238,8 +234,7 @@ class VoiceManager {
   scheduleRejoin(
     client: UsingClient,
     guildId: string,
-    source: RecoverySource = 'retry',
-    minimumDelay = 0
+    source: RecoverySource = 'retry'
   ) {
     if (!gatewayHealthy || startupRecoveryPending) {
       return
@@ -261,42 +256,59 @@ class VoiceManager {
       this.blockedVoiceChannels.delete(guildId)
     }
 
-    const retryDelay = this.retryBackoff.getDelay(guildId)
-
     this.cancelIdle(guildId)
-    const now = Date.now()
-    const dueAt = Math.max(
-      now + retryDelay,
-      now + minimumDelay,
-      this.nextRejoinAt
-    )
-    const delay = dueAt - now
-    const existingJob = this.recoveryJobs.get(guildId)
+    const existing = this.recoveryJobs.get(guildId)
+    const eligibleAt = Date.now() + this.retryBackoff.getDelay(guildId)
+    const dueAt = existing ? Math.min(existing.dueAt, eligibleAt) : eligibleAt
+    this.recoveryJobs.set(guildId, { client, source, dueAt })
 
-    if (existingJob) {
-      existingJob.client = client
-      existingJob.source = source
+    if (!this.nextRejoin || dueAt < this.nextRejoin.startAt) {
+      this.scheduleNextRejoin()
+    }
+  }
 
-      if (existingJob.dueAt <= dueAt) {
-        return
-      }
-
-      clearTimeout(existingJob.timer)
+  private scheduleNextRejoin() {
+    if (this.rejoiningGuilds.size >= MAX_CONCURRENT_REJOINS) {
+      return
     }
 
-    this.nextRejoinAt = dueAt + BULK_REJOIN_STAGGER
+    // Backoff belongs to one guild. Equal deadlines keep insertion order.
+    let guildId: string | undefined
+    let earliest = Infinity
 
-    const timer = unrefTimeout(() => this.runRecovery(guildId, timer), delay)
-    this.recoveryJobs.set(guildId, { client, dueAt, source, timer })
+    for (const [id, job] of this.recoveryJobs) {
+      if (job.dueAt < earliest) {
+        guildId = id
+        earliest = job.dueAt
+      }
+    }
+
+    if (!guildId) {
+      return
+    }
+
+    const startAt = Math.max(earliest, this.nextRejoinStartAt)
+
+    if (this.nextRejoin && this.nextRejoin.startAt <= startAt) {
+      return
+    }
+
+    clearTimeout(this.nextRejoin?.timer)
+    const timer = unrefTimeout(
+      () => this.runRecovery(guildId, timer),
+      Math.max(0, startAt - Date.now())
+    )
+    this.nextRejoin = { guildId, timer, startAt }
   }
 
   private async runRecovery(guildId: string, timer: TimerLike) {
     const job = this.recoveryJobs.get(guildId)
 
-    if (!job || job.timer !== timer) {
+    if (!job || this.nextRejoin?.timer !== timer) {
       return
     }
 
+    this.nextRejoin = undefined
     this.recoveryJobs.delete(guildId)
 
     if (!gatewayHealthy) {
@@ -304,22 +316,15 @@ class VoiceManager {
     }
 
     if (this.rejoiningGuilds.has(guildId)) {
-      this.scheduleRejoin(job.client, guildId, job.source, REJOIN_DELAY)
+      this.scheduleRejoin(job.client, guildId, job.source)
+      this.scheduleNextRejoin()
 
       return
     }
 
-    const remainingDelay = this.nextRejoinStartAt - Date.now()
-
-    if (remainingDelay > 0) {
-      this.scheduleRejoin(job.client, guildId, job.source, remainingDelay)
-
-      return
-    }
-
-    this.nextRejoinStartAt = Date.now() + BULK_REJOIN_STAGGER
-
+    this.nextRejoinStartAt = Date.now() + REJOIN_INTERVAL_MS
     this.rejoiningGuilds.add(guildId)
+    this.scheduleNextRejoin()
 
     let outcome: RejoinOutcome
 
@@ -333,6 +338,10 @@ class VoiceManager {
       outcome = 'retry'
     } finally {
       this.rejoiningGuilds.delete(guildId)
+
+      if (!this.nextRejoin) {
+        this.scheduleNextRejoin()
+      }
     }
 
     const attempt = this.retryBackoff.count(guildId) + 1
@@ -501,14 +510,7 @@ class VoiceManager {
         continue
       }
 
-      this.scheduleRejoin(
-        client,
-        settings.guildId,
-        source,
-        REJOIN_DELAY +
-          scheduled * BULK_REJOIN_STAGGER +
-          Math.random() * BULK_REJOIN_STAGGER
-      )
+      this.scheduleRejoin(client, settings.guildId, source)
       scheduled++
     }
 

@@ -57,16 +57,28 @@ export class Database {
     this.connection.exec(sql)
   }
 
-  transaction(callback: () => void): void {
+  transaction(callback: () => void, immediate = false): void {
     if ('transaction' in this.connection) {
-      this.connection.transaction(callback)()
+      const transaction = this.connection.transaction(callback)
+
+      if (immediate) {
+        transaction.immediate()
+      } else {
+        transaction()
+      }
 
       return
     }
 
     // SQLite resolves repeated savepoint names to the innermost match.
     const nested = this.connection.isTransaction
-    this.exec(nested ? 'SAVEPOINT nested_write' : 'BEGIN')
+    this.exec(
+      nested
+        ? 'SAVEPOINT nested_write'
+        : immediate
+          ? 'BEGIN IMMEDIATE'
+          : 'BEGIN'
+    )
     try {
       callback()
       this.exec(nested ? 'RELEASE nested_write' : 'COMMIT')

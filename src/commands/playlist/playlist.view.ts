@@ -7,11 +7,11 @@ import {
   SubCommand
 } from 'seyfert'
 import English from '../../languages/en.ts'
+import { suggestPlaylists } from '../../playlists/autocomplete.ts'
 import { playlistView } from '../../playlists/page.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
-import { suggestPlaylists } from '../../playlists/autocomplete.ts'
 
 const options = {
   playlist: createStringOption({

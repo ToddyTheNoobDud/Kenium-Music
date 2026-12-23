@@ -18,10 +18,10 @@ import {
 } from '../../playlists/playback.ts'
 import { ICONS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
+import { formatDuration } from '../../shared/format.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import { getMemberVoiceState, safeDefer } from '../../shared/interactions.ts'
-import { formatDuration } from '../../shared/format.ts'
-import { getPlaylistsCollection } from '../../storage/db.ts'
+import { findPlaylist } from '../../storage/db.ts'
 
 const options = {
   playlist: createStringOption({
@@ -44,15 +44,7 @@ class PlayCommandBase extends SubCommand {
     const lang = getContextTranslations(ctx)
     const translations = lang.playlist.play
 
-    const playlistDb = getPlaylistsCollection().findOne(
-      {
-        userId: ctx.author.id,
-        name: playlistName
-      },
-      {
-        fields: ['_id', 'totalDuration']
-      }
-    )
+    const playlistDb = findPlaylist(ctx.author.id, playlistName)
 
     if (!playlistDb) {
       return writeError(
@@ -62,7 +54,7 @@ class PlayCommandBase extends SubCommand {
       )
     }
 
-    const dbTracks = playbackTracks(playlistDb._id)
+    const dbTracks = playbackTracks(playlistDb.id)
 
     if (dbTracks.length === 0) {
       return writeError(ctx, translations.empty, translations.emptyDesc)
@@ -87,7 +79,7 @@ class PlayCommandBase extends SubCommand {
         guildId: ctx.guildId as string,
         voiceChannel: voiceState.channelId,
         textChannel: ctx.channelId,
-        playlistId: playlistDb._id,
+        playlistId: playlistDb.id,
         tracks: dbTracks,
         requester: ctx.interaction.user,
         shuffle

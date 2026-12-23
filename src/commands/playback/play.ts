@@ -22,9 +22,9 @@ import {
 } from '../../playback/playback.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
+import { truncate } from '../../shared/format.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
 import { isInteractionExpired, safeDefer } from '../../shared/interactions.ts'
-import { truncate } from '../../shared/format.ts'
 
 const EMBED_COLOR = 0x100e09
 const MAX_TITLE_LENGTH = 70

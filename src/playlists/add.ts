@@ -2,10 +2,11 @@ import type { Track as ResolvedTrack } from 'aqualink'
 import type { CommandContext } from 'seyfert'
 import { LIMITS } from '../shared/constants.ts'
 import {
+  findPlaylist,
   getDatabase,
-  getPlaylistAggregate,
-  getPlaylistsCollection,
-  getTracksCollection
+  insertTracks,
+  playlistUris,
+  refreshPlaylistTotals
 } from '../storage/db.ts'
 import { generateId } from '../storage/simpleDB.ts'
 import {
@@ -48,7 +49,6 @@ function canonicalizeUri(uri: string): string {
 function playlistTrack(
   track: ResolvedTrack,
   playlistId: string,
-  userId: string,
   addedAt: number
 ) {
   const { info } = track
@@ -59,19 +59,16 @@ function playlistTrack(
   }
 
   const newTrack: Track = {
-    _id: generateId(),
+    id: generateId(),
     playlistId,
     title: info.title || 'Unknown',
     uri,
     author: info.author || 'Unknown',
     duration: info.length || 0,
-    addedAt: new Date(addedAt).toISOString(),
-    addedBy: userId,
+    addedAt,
     source: determineSource(uri),
     identifier: info.identifier || uri,
     isStream: info.isStream || false,
-    isSeekable: info.isSeekable ?? true,
-    position: info.position || 0,
     artworkUrl: info.artworkUrl || null,
     isrc: info.isrc || null
   }
@@ -93,7 +90,11 @@ async function resolveQueries(
 
   const queries = new Set(tokens)
   const remaining = queries.values()
-  const workers = Math.min(MAX_CONCURRENT_SEARCHES, LIMITS.MAX_TRACKS, queries.size)
+  const workers = Math.min(
+    MAX_CONCURRENT_SEARCHES,
+    LIMITS.MAX_TRACKS,
+    queries.size
+  )
 
   async function resolveNext() {
     for (const query of remaining) {
@@ -148,7 +149,6 @@ export async function resolvePlaylistTracks(
       const candidate = playlistTrack(
         track,
         playlistId,
-        ctx.author.id,
         baseTime + toAdd.length
       )
 
@@ -184,21 +184,15 @@ export function appendPlaylistTracks(
   userId: string,
   playlistName: string,
   toAdd: Track[],
-  timestamp: string
+  timestamp: number
 ) {
-  const currentPlaylist = getPlaylistsCollection().findOne(
-    { userId, name: playlistName },
-    { fields: ['_id'] }
-  )
+  const currentPlaylist = findPlaylist(userId, playlistName)
 
   if (!currentPlaylist) {
     return { status: 'not-found' } as const
   }
 
-  const existingRows = getTracksCollection().find(
-    { playlistId: currentPlaylist._id },
-    { fields: ['uri'] }
-  )
+  const existingRows = playlistUris(currentPlaylist.id)
   const committedCanonical = new Set(
     existingRows.map((track) => canonicalizeUri(track.uri))
   )
@@ -217,7 +211,7 @@ export function appendPlaylistTracks(
     }
 
     committedCanonical.add(key)
-    committedTracks.push({ ...track, playlistId: currentPlaylist._id })
+    committedTracks.push({ ...track, playlistId: currentPlaylist.id })
   }
 
   const primary = committedTracks[0]
@@ -228,12 +222,8 @@ export function appendPlaylistTracks(
 
   let aggregate = { trackCount: 0, totalDuration: 0 }
   getDatabase().transaction(() => {
-    getTracksCollection().insert(committedTracks)
-    aggregate = getPlaylistAggregate(currentPlaylist._id)
-    getPlaylistsCollection().update(
-      { _id: currentPlaylist._id },
-      { lastModified: timestamp, ...aggregate }
-    )
+    insertTracks(committedTracks)
+    aggregate = refreshPlaylistTotals(currentPlaylist.id, timestamp)
   })
   playlistNamesByUser.invalidate(userId)
 

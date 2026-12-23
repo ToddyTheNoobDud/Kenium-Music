@@ -1,23 +1,13 @@
 import { isValidLang } from '../shared/languages.ts'
-import {
-  type GuildSettingsRow,
-  getSettingsCollection as getSettingsDbCollection,
-  settingsCache
-} from './collections.ts'
+import { getDatabase, settingsCache } from './collections.ts'
 
-const toBool = (value: unknown): boolean =>
-  value === true || value === 1 || value === '1' || value === 'true'
-
-export interface GuildSettings extends Record<string, unknown> {
-  _id: string
+export interface GuildSettings {
   guildId: string
   twentyFourSevenEnabled: boolean
   voiceChannelId: string | null
   textChannelId: string | null
   lang: string | null
   last247DisableReason?: string | null
-  createdAt?: string
-  updatedAt?: string
 }
 
 class DatabaseError extends Error {
@@ -42,42 +32,15 @@ class ValidationError extends Error {
 }
 
 const GUILD_ID_RE = /^\d{17,20}$/
-const SETTINGS_FIELDS = [
-  'guildId',
-  'twentyFourSevenEnabled',
-  'voiceChannelId',
-  'textChannelId',
-  'lang',
-  'last247DisableReason',
-  'createdAt',
-  'updatedAt'
-] as const
-
 const isValidGuildId = (guildId: string) => GUILD_ID_RE.test(guildId)
 
 const createDefaultSettings = (guildId: string): GuildSettings => ({
-  _id: guildId,
   guildId,
   twentyFourSevenEnabled: false,
   voiceChannelId: null,
   textChannelId: null,
   lang: 'en'
 })
-
-function settingsFromRow(
-  guildId: string,
-  row: GuildSettingsRow
-): GuildSettings {
-  return {
-    ...row,
-    _id: row._id || guildId,
-    guildId: row.guildId || guildId,
-    twentyFourSevenEnabled: toBool(row.twentyFourSevenEnabled),
-    voiceChannelId: row.voiceChannelId ?? null,
-    textChannelId: row.textChannelId ?? null,
-    lang: row.lang ?? null
-  }
-}
 
 export const getGuildSettings = (guildId: string) => {
   if (!isValidGuildId(guildId)) {
@@ -91,12 +54,24 @@ export const getGuildSettings = (guildId: string) => {
   }
 
   try {
-    const collection = getSettingsDbCollection()
-    const found = collection.findById(guildId, { fields: [...SETTINGS_FIELDS] })
+    type Row = Omit<GuildSettings, 'twentyFourSevenEnabled'> & {
+      enabled247: number
+    }
+    const row = getDatabase()
+      .db.query<Row>(`
+      SELECT guildId, enabled247, voiceChannelId, textChannelId,
+             language AS lang, disableReason AS last247DisableReason
+      FROM guild_settings WHERE guildId = ?
+    `)
+      .get(guildId)
+    const settings = createDefaultSettings(guildId)
 
-    const settings = found
-      ? settingsFromRow(guildId, found)
-      : createDefaultSettings(guildId)
+    if (row) {
+      const { enabled247, ...fields } = row
+      Object.assign(settings, fields, {
+        twentyFourSevenEnabled: Boolean(enabled247)
+      })
+    }
 
     settingsCache.set(guildId, { ...settings })
 
@@ -115,25 +90,25 @@ export const updateGuildSettingsSync = (
   }
 
   try {
-    const collection = getSettingsDbCollection()
-    const base =
-      settingsCache.get(guildId) ??
-      collection.findById(guildId, { fields: [...SETTINGS_FIELDS] }) ??
-      createDefaultSettings(guildId)
-
-    const nowIso = new Date().toISOString()
-    const createdAt = base.createdAt ?? nowIso
-
-    const next = settingsFromRow(guildId, {
-      ...base,
-      ...updates,
-      _id: guildId,
-      guildId,
-      createdAt,
-      updatedAt: nowIso
-    })
-
-    collection.insert(next)
+    const next = { ...getGuildSettings(guildId), ...updates, guildId }
+    getDatabase()
+      .db.query(`
+      INSERT INTO guild_settings
+        (guildId, enabled247, voiceChannelId, textChannelId, language, disableReason)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(guildId) DO UPDATE SET
+        enabled247 = excluded.enabled247, voiceChannelId = excluded.voiceChannelId,
+        textChannelId = excluded.textChannelId, language = excluded.language,
+        disableReason = excluded.disableReason
+    `)
+      .run(
+        guildId,
+        Number(next.twentyFourSevenEnabled),
+        next.voiceChannelId,
+        next.textChannelId,
+        next.lang,
+        next.last247DisableReason ?? null
+      )
     settingsCache.set(guildId, { ...next })
 
     return { ...next }
@@ -203,28 +178,12 @@ export const setGuildLang = (guildId: string, lang: string): boolean => {
 
 export const purgeInvalidSettings = async () => {
   try {
-    const collection = getSettingsDbCollection()
-    const all = collection.find({}, { fields: ['_id'] })
-    const toDelete: string[] = []
-
-    for (const doc of all) {
-      if (!isValidGuildId(doc._id)) {
-        toDelete.push(doc._id)
-      }
-    }
-
-    if (toDelete.length > 0) {
-      let count = 0
-
-      for (let offset = 0; offset < toDelete.length; offset += 50) {
-        const chunk = toDelete.slice(offset, offset + 50)
-        collection.delete({ _id: { $in: chunk } })
-        count += chunk.length
-        await new Promise((resolve) => setTimeout(resolve, 0))
-      }
-
-      return count
-    }
+    return getDatabase()
+      .db.query(`
+      DELETE FROM guild_settings WHERE length(guildId) NOT BETWEEN 17 AND 20
+        OR guildId GLOB '*[^0-9]*'
+    `)
+      .run().changes
   } catch (err) {
     console.error('[DatabaseHelper] Failed to purge invalid settings:', err)
   }
@@ -234,26 +193,17 @@ export const purgeInvalidSettings = async () => {
 
 export const getAll247Settings = () => {
   try {
-    const collection = getSettingsDbCollection()
-    const docs = collection.find(
-      {
-        twentyFourSevenEnabled: 1,
-        voiceChannelId: { $ne: null }
-      },
-      { fields: ['guildId', 'voiceChannelId', 'textChannelId'] }
-    )
-
-    return docs.flatMap((doc) => {
-      if (!doc.voiceChannelId) {
-        return []
-      }
-
-      return {
-        guildId: doc.guildId || String(doc._id),
-        voiceChannelId: doc.voiceChannelId,
-        textChannelId: doc.textChannelId || null
-      }
-    })
+    return getDatabase()
+      .db.query<{
+        guildId: string
+        voiceChannelId: string
+        textChannelId: string | null
+      }>(`
+      SELECT guildId, voiceChannelId, NULLIF(textChannelId, '') AS textChannelId
+      FROM guild_settings WHERE enabled247 = 1 AND voiceChannelId IS NOT NULL
+        AND voiceChannelId != ''
+    `)
+      .all()
   } catch (error) {
     console.error('[db_helper] Failed to get all 24/7 settings:', error)
 

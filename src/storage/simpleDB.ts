@@ -1,11 +1,10 @@
+import * as crypto from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { type CollectionOptions, SQLiteCollection } from './collection.ts'
+import { initializeSchema } from './schema.ts'
 import { closeStatement, Database, type Statement } from './sqlite.ts'
 
-export { generateId } from './collection.ts'
-
-export const SCHEMA_VERSION = 7
+export const generateId: () => string = crypto.randomUUIDv7 ?? crypto.randomUUID
 
 interface SimpleDBOptions {
   dbPath?: string
@@ -19,10 +18,6 @@ interface CheckpointResult {
 
 export class SimpleDB {
   readonly db: Database
-  private readonly collections = new Map<
-    string,
-    SQLiteCollection<Record<string, unknown>>
-  >()
 
   private readonly checkpointStatement: Statement<CheckpointResult, []>
 
@@ -44,38 +39,21 @@ export class SimpleDB {
 
     // WAL and optimize can change the file even before tables are created.
     try {
-      const version = this.userVersion
-      const fresh =
-        version === 0 &&
-        !this.db
-          .query(
-            "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*' LIMIT 1"
-          )
-          .get()
-
-      if (version !== SCHEMA_VERSION && !fresh) {
-        throw new Error(
-          `Unsupported Kenium database schema v${version}; expected v${SCHEMA_VERSION} or an empty database`
-        )
-      }
+      this.db.exec(
+        'PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 1000; PRAGMA trusted_schema = OFF'
+      )
+      initializeSchema(this.db)
+      this.db.exec(`
+        PRAGMA journal_mode = WAL;
+        PRAGMA synchronous = NORMAL;
+        PRAGMA cache_size = -10000;
+        PRAGMA temp_store = MEMORY;
+        PRAGMA mmap_size = 268435456;
+        PRAGMA journal_size_limit = 5242880;
+      `)
     } catch (error) {
       this.db.close()
       throw error
-    }
-
-    for (const pragma of [
-      'busy_timeout = 1000',
-      'auto_vacuum = INCREMENTAL',
-      'journal_mode = WAL',
-      'synchronous = NORMAL',
-      'cache_size = -10000',
-      'temp_store = MEMORY',
-      'mmap_size = 268435456',
-      'foreign_keys = ON',
-      'journal_size_limit = 5242880',
-      'trusted_schema = OFF'
-    ]) {
-      this.db.exec(`PRAGMA ${pragma}`)
     }
 
     try {
@@ -101,26 +79,6 @@ export class SimpleDB {
         console.error('[SimpleDB] Optimize failed:', error)
       }
     }, SimpleDB.OPTIMIZE_INTERVAL_MS).unref()
-  }
-
-  collection<DocumentType extends Record<string, unknown>>(
-    name: string,
-    options?: CollectionOptions
-  ): SQLiteCollection<DocumentType> {
-    const existing = this.collections.get(name)
-
-    if (existing) {
-      return existing as SQLiteCollection<DocumentType>
-    }
-
-    const collection = new SQLiteCollection<DocumentType>(
-      this.db,
-      name,
-      options
-    )
-    this.collections.set(name, collection)
-
-    return collection
   }
 
   get userVersion() {
@@ -184,7 +142,6 @@ export class SimpleDB {
 
     this.checkpoint()
 
-    this.collections.clear()
     closeStatement(this.checkpointStatement)
 
     try {

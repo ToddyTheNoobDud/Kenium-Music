@@ -8,14 +8,22 @@ import {
   SubCommand
 } from 'seyfert'
 import English from '../../languages/en.ts'
-import { createButtons, createEmbed, writeError } from '../../playlists/embed.ts'
+import {
+  createButtons,
+  createEmbed,
+  writeError
+} from '../../playlists/embed.ts'
 import { validatePlaylistCreation } from '../../playlists/mutations.ts'
+import { playlistNamesByUser } from '../../playlists/nameCache.ts'
 import type { Playlist } from '../../playlists/types.ts'
 import { ICONS, LIMITS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
-import { playlistNamesByUser } from '../../playlists/nameCache.ts'
-import { getPlaylistsCollection } from '../../storage/db.ts'
+import {
+  countPlaylists,
+  findPlaylist,
+  insertPlaylist
+} from '../../storage/db.ts'
 import { generateId } from '../../storage/simpleDB.ts'
 
 const options = {
@@ -41,16 +49,10 @@ class CreateCommandBase extends SubCommand {
       )
     }
 
-    const existing = getPlaylistsCollection().findOne(
-      { userId, name },
-      { fields: ['_id'] }
-    )
+    const existing = findPlaylist(userId, name)
     const creation = existing
       ? 'exists'
-      : validatePlaylistCreation(
-          name,
-          getPlaylistsCollection().count({ userId })
-        )
+      : validatePlaylistCreation(name, countPlaylists(userId))
 
     if (creation === 'exists') {
       return writeError(ctx, t.exists, t.alreadyExists.replace('{name}', name))
@@ -64,18 +66,18 @@ class CreateCommandBase extends SubCommand {
       )
     }
 
-    const timestamp = new Date().toISOString()
+    const timestamp = Date.now()
     const playlist: Playlist = {
-      _id: generateId(),
+      id: generateId(),
       userId,
       name,
       createdAt: timestamp,
-      lastModified: timestamp,
+      modifiedAt: timestamp,
       playCount: 0,
       totalDuration: 0,
       trackCount: 0
     }
-    getPlaylistsCollection().insert(playlist)
+    insertPlaylist(playlist)
 
     playlistNamesByUser.invalidate(userId)
 
@@ -106,7 +108,7 @@ class CreateCommandBase extends SubCommand {
     const components = [
       createButtons([
         {
-          id: `playlist:view:${playlist._id}:${userId}`,
+          id: `playlist:view:${playlist.id}:${userId}`,
           label: t.viewPlaylist,
           emoji: ICONS.playlist,
           style: ButtonStyle.Primary

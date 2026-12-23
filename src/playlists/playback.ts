@@ -15,9 +15,9 @@ import type {
   UserLike
 } from '../shared/helperTypes.ts'
 import {
-  getPlaylistsCollection,
   getPlaylistTracks,
-  getTracksCollection
+  recordPlaylistPlay,
+  setTrackArtwork
 } from '../storage/db.ts'
 import { playlistCover } from './cover.ts'
 import type { PlaylistFileTrack } from './format.ts'
@@ -52,23 +52,12 @@ export type PlaylistTrackDoc = Pick<
   PlaylistFileTrack,
   'uri' | 'source' | 'identifier' | 'title' | 'author' | 'isrc'
 > & {
-  _id?: string
+  id?: string
   saveCover?: (id: string, url: string) => void
 }
 
 export function playbackTracks(playlistId: string): PlaylistTrackDoc[] {
-  const tracks = getPlaylistTracks(playlistId, {
-    fields: [
-      '_id',
-      'uri',
-      'source',
-      'identifier',
-      'title',
-      'author',
-      'isrc',
-      'artworkUrl'
-    ]
-  })
+  const tracks = getPlaylistTracks(playlistId)
 
   if (playlistCover(tracks)) {
     return tracks
@@ -83,7 +72,7 @@ export function playbackTracks(playlistId: string): PlaylistTrackDoc[] {
 
     saved = true
     try {
-      getTracksCollection().update({ _id: id, playlistId }, { artworkUrl })
+      setTrackArtwork(playlistId, id, artworkUrl)
     } catch (error) {
       console.warn('Could not save playlist artwork:', error)
     }
@@ -150,14 +139,14 @@ export const resolveTrack = async (
       if (firstTrack) {
         if (
           track.saveCover &&
-          track._id &&
+          track.id &&
           track.uri &&
           track.uri === (firstTrack.uri ?? firstTrack.info?.uri)
         ) {
           const url = artwork(firstTrack)
 
           if (url) {
-            track.saveCover(track._id, url)
+            track.saveCover(track.id, url)
           }
         }
 
@@ -279,13 +268,7 @@ export async function startPlaylistPlayback(
 
   // Playback has already started. A stats failure must not prompt a second enqueue.
   try {
-    getPlaylistsCollection().updateAtomic(
-      { _id: playlistId },
-      {
-        $inc: { playCount: 1 },
-        $set: { lastPlayedAt: new Date().toISOString() }
-      }
-    )
+    recordPlaylistPlay(playlistId)
   } catch (error) {
     console.error('Database error updating playlist stats:', error)
   }

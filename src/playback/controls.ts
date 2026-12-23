@@ -24,7 +24,11 @@ async function adjustVolume(player: Player, delta: number, t: Translations) {
   }
 }
 
-async function runPlayerControl(action: string, player: Player, t: Translations) {
+async function runPlayerControl(
+  action: string,
+  player: Player,
+  t: Translations
+) {
   switch (action) {
     case 'volume_down':
       return adjustVolume(player, -VOLUME_STEP, t)
@@ -34,7 +38,9 @@ async function runPlayerControl(action: string, player: Player, t: Translations)
       const played = await playPreviousTrack(player)
 
       return {
-        message: played ? `⏮️ ${t.player.previousPlayed}` : `❌ ${t.errors.previous}`,
+        message: played
+          ? `⏮️ ${t.player.previousPlayed}`
+          : `❌ ${t.errors.previous}`,
         refresh: false
       }
     }

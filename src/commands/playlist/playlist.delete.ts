@@ -7,16 +7,12 @@ import {
   SubCommand
 } from 'seyfert'
 import English from '../../languages/en.ts'
+import { suggestPlaylists } from '../../playlists/autocomplete.ts'
+import { createEmbed } from '../../playlists/embed.ts'
+import { playlistNamesByUser } from '../../playlists/nameCache.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
-import { suggestPlaylists } from '../../playlists/autocomplete.ts'
-import { playlistNamesByUser } from '../../playlists/nameCache.ts'
-import { createEmbed } from '../../playlists/embed.ts'
-import {
-  getDatabase,
-  getPlaylistsCollection,
-  getTracksCollection
-} from '../../storage/db.ts'
+import { deletePlaylist, findPlaylist } from '../../storage/db.ts'
 
 const options = {
   name: createStringOption({
@@ -34,13 +30,7 @@ class DeleteCommandBase extends SubCommand {
     const lang = getContextTranslations(ctx)
     const t = lang.playlist.delete
 
-    const playlist = getPlaylistsCollection().findOne(
-      {
-        userId,
-        name: playlistName
-      },
-      { fields: ['_id'] }
-    )
+    const playlist = findPlaylist(userId, playlistName)
 
     if (!playlist) {
       return ctx.write({
@@ -57,14 +47,7 @@ class DeleteCommandBase extends SubCommand {
       })
     }
 
-    getDatabase().transaction(() => {
-      const playlistId = playlist._id
-
-      if (playlistId) {
-        getTracksCollection().delete({ playlistId })
-        getPlaylistsCollection().delete({ _id: playlistId })
-      }
-    })
+    deletePlaylist(userId, playlist.id)
     playlistNamesByUser.invalidate(userId)
 
     const embed = createEmbed(

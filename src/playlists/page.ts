@@ -11,9 +11,15 @@ import {
 } from 'seyfert'
 import { readAsset } from '../shared/assets.ts'
 import { LIMITS } from '../shared/constants.ts'
-import type { Translations } from '../shared/i18n.ts'
 import { formatDuration } from '../shared/format.ts'
-import { getPlaylistsCollection, getPlaylistTracks } from '../storage/db.ts'
+import type { Translations } from '../shared/i18n.ts'
+import {
+  findPlaylist,
+  findPlaylistById,
+  getPlaylistTracks,
+  libraryTracks,
+  listPlaylists
+} from '../storage/db.ts'
 import { playlistCover } from './cover.ts'
 import type { Playlist, Track } from './types.ts'
 
@@ -70,7 +76,7 @@ function button(
   }
 }
 
-function topArtists(tracks: Track[]) {
+function topArtists(tracks: Pick<Track, 'author'>[]) {
   const artists = new Map<string, number>()
   for (const track of tracks) {
     if (track.author) {
@@ -88,7 +94,7 @@ function topArtists(tracks: Track[]) {
 }
 
 function modified(playlist: Playlist, t: Translations) {
-  const time = Date.parse(playlist.lastModified || playlist.createdAt)
+  const time = playlist.modifiedAt
 
   return Number.isFinite(time)
     ? `${t.playlist.modified} <t:${Math.floor(time / 1000)}:R>`
@@ -115,9 +121,7 @@ function stats(t: Translations, count: number, duration: number) {
 }
 
 function libraryEntry(playlist: Playlist, t: Translations, avatarUrl?: string) {
-  const tracks = getPlaylistTracks(playlist._id, {
-    fields: ['author', 'uri', 'artworkUrl']
-  })
+  const tracks = libraryTracks(playlist.id)
 
   const details = stats(t, playlist.trackCount, playlist.totalDuration)
   const content = [
@@ -132,10 +136,7 @@ function libraryEntry(playlist: Playlist, t: Translations, avatarUrl?: string) {
 }
 
 function library(userId: string, t: Translations, avatarUrl?: string) {
-  const playlists = getPlaylistsCollection().find(
-    { userId },
-    { sort: { lastModified: -1 }, limit: LIMITS.MAX_PLAYLISTS }
-  )
+  const playlists = listPlaylists(userId, LIMITS.MAX_PLAYLISTS)
   const components: RESTAPIContainerComponents[] = []
   const view = t.playlist.view
 
@@ -170,7 +171,7 @@ function library(userId: string, t: Translations, avatarUrl?: string) {
         placeholder: view.choosePlaylist,
         options: playlists.map((p) => ({
           label: p.name,
-          value: p._id,
+          value: p.id,
           description: stats(t, p.trackCount, p.totalDuration)
         }))
       }
@@ -229,7 +230,7 @@ function navigation(
   pages: number,
   t: Translations
 ) {
-  const { _id: id, userId } = playlist
+  const { id, userId } = playlist
   const browse = (id: string, target: number) =>
     `playlist:browse:${userId}:${id}:${target}`
   const nav = []
@@ -250,7 +251,7 @@ function navigation(
 export type PlaylistQuery = {
   userId: string
   name?: string | undefined
-  _id?: string
+  id?: string
   avatarUrl?: string | undefined
 }
 
@@ -260,23 +261,21 @@ export async function playlistView(
   page = 1,
   bannerUrl?: string
 ) {
-  const { userId, name, _id } = query
+  const { userId, name, id } = query
 
-  if (!_id && !name) {
+  if (!id && !name) {
     return library(userId, t, query.avatarUrl)
   }
 
-  const selected = getPlaylistsCollection().findOne(
-    _id ? { userId, _id } : { userId, name }
-  )
+  const selected = id
+    ? findPlaylistById(userId, id)
+    : findPlaylist(userId, name ?? '')
 
   if (!selected) {
     return
   }
 
-  const tracks = getPlaylistTracks(selected._id, {
-    fields: ['title', 'author', 'uri', 'duration', 'isStream']
-  })
+  const tracks = getPlaylistTracks(selected.id)
   const pages = Math.max(1, Math.ceil(tracks.length / PAGE_SIZE))
   const current = Math.max(1, Math.min(page, pages))
   const start = (current - 1) * PAGE_SIZE

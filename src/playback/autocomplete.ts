@@ -1,8 +1,8 @@
 import type { Track } from 'aqualink'
 import type { AutocompleteInteraction } from 'seyfert'
 import { type LRU, lru } from 'tiny-lru'
-import { isInteractionExpired } from '../shared/interactions.ts'
 import { truncate } from '../shared/format.ts'
+import { isInteractionExpired } from '../shared/interactions.ts'
 
 const MAX_RESULTS = 4
 const DEBOUNCE_MS = 200
