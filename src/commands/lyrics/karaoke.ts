@@ -21,20 +21,16 @@ import {
   karaokeContainer
 } from '../../lyrics/karaokeView.ts'
 import { findLyrics } from '../../lyrics/service.ts'
-import {
-  estimatedPosition,
-  findLyricIndex,
-  lineStart
-} from '../../lyrics/timing.ts'
+import { findLyricIndex, playbackClock } from '../../lyrics/timing.ts'
 import {
   buildLyricsQueryFromHints,
   extractLyricsSearchHints
 } from '../../lyrics/trackMatching.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
-import { getContextLanguage } from '../../shared/i18n.ts'
+import { getContextTranslations } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
 
-async function fetchLyrics(track: Track | null) {
+async function fetchLyrics(track: Track) {
   const hints = extractLyricsSearchHints(track)
   const query = buildLyricsQueryFromHints(hints)
 
@@ -44,19 +40,9 @@ async function fetchLyrics(track: Track | null) {
 
   const result = await findLyrics(query, hints, { requireSynced: true })
 
-  if (!result?.lines) {
-    return null
-  }
+  const lines = result?.lines?.filter((line) => cleanLyricText(line.line))
 
-  const lines = result.lines
-    .filter((line) => cleanLyricText(line.line))
-    .sort((a, b) => lineStart(a) - lineStart(b))
-
-  if (!lines.length) {
-    return null
-  }
-
-  return { lines, track: result.track }
+  return lines?.length ? { lines, track: result?.track } : null
 }
 
 class KaraokeCommand extends Command {
@@ -71,12 +57,11 @@ class KaraokeCommand extends Command {
       return
     }
 
-    const lang = getContextLanguage(ctx)
-    const t = ctx.t.get(lang)
+    const t = getContextTranslations(ctx)
     const sendError = async (text: string) => {
       const message = await ctx.editOrReply(
         {
-          components: [errorContainer(text, lang, ctx)],
+          components: [errorContainer(text, t)],
           flags: MessageFlags.IsComponentsV2
         },
         true
@@ -86,7 +71,7 @@ class KaraokeCommand extends Command {
 
     const player = ctx.client.aqua.players.get(guildId)
 
-    if (!player) {
+    if (!player?.current || player.destroyed) {
       return sendError(t.karaoke.noActivePlayer)
     }
 
@@ -124,18 +109,21 @@ class KaraokeCommand extends Command {
 
     const details = {
       t,
-      title: result.track?.title || track?.title || 'Karaoke',
-      artist: result.track?.author || track?.author || t.common.unknown,
+      title: result.track?.title || track.title || 'Karaoke',
+      artist: result.track?.author || track.author || t.common.unknown,
       artworkUrl:
         result.track?.albumArt ||
-        track?.info?.artworkUrl ||
-        track?.thumbnail ||
+        track.info.artworkUrl ||
+        track.thumbnail ||
         undefined,
-      uri: track?.info?.uri || track?.uri || undefined
+      uri: track.uri || undefined
     }
 
-    const lineIndex = findLyricIndex(result.lines, estimatedPosition(player))
-    const sendStartedAt = Date.now()
+    const lineIndex = findLyricIndex(
+      result.lines,
+      playbackClock(player).position
+    )
+    const sendStartedAt = performance.now()
     const message = await ctx.editOrReply(
       {
         components: [karaokeContainer(details, result.lines, lineIndex)],
@@ -160,7 +148,7 @@ class KaraokeCommand extends Command {
       lines: result.lines,
       player,
       lineIndex,
-      editLatencyMs: Date.now() - sendStartedAt
+      editLatencyMs: performance.now() - sendStartedAt
     })
   }
 }

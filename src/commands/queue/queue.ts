@@ -8,6 +8,7 @@ import {
   Middlewares
 } from 'seyfert'
 import English from '../../languages/en.ts'
+import { resyncKaraokeSession } from '../../lyrics/karaokeSession.ts'
 import { canUsePlayerControl } from '../../playback/playback.ts'
 import { emptyQueue, queuePage, queueView } from '../../playback/queueView.ts'
 import { dropPendingPlaylistLoads } from '../../playlists/playback.ts'
@@ -107,6 +108,7 @@ export async function showQueue(
 
     if (action === 'playpause') {
       await live.pause(!live.paused)
+      resyncKaraokeSession(live, 'state')
     } else if (action === 'loop') {
       live.setLoop(live.loop ? 0 : 1)
     } else if (action === 'clear') {

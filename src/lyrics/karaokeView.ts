@@ -2,7 +2,6 @@ import {
   ActionRow,
   Button,
   ButtonStyle,
-  type CommandContext,
   Container,
   Section,
   Separator,
@@ -23,15 +22,11 @@ export type LyricLine = {
 
 const divider = () => new Separator().setDivider(true).setSpacing(Spacing.Small)
 export const cleanLyricText = (text: string) => text.replace(/\s+/g, ' ').trim()
-export const errorContainer = (
-  msg: string,
-  lang: string,
-  ctx: CommandContext
-) =>
+export const errorContainer = (msg: string, t: Translations) =>
   new Container()
     .setColor(ERROR_COLOR)
     .addComponents(
-      new TextDisplay().setContent(`## [X] ${ctx.t.get(lang).karaoke.error}`),
+      new TextDisplay().setContent(`## [X] ${t.karaoke.error}`),
       divider(),
       new TextDisplay().setContent(msg)
     )

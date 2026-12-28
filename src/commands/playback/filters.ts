@@ -9,11 +9,12 @@ import {
   Options
 } from 'seyfert'
 import English from '../../languages/en.ts'
+import { resyncKaraokeSession } from '../../lyrics/karaokeSession.ts'
+import { deferPlayerControl } from '../../playback/playback.ts'
 import { EMBED_COLOR } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
-import { safeDefer } from '../../shared/interactions.ts'
 
 const options = {
   filters: createStringOption({
@@ -51,28 +52,11 @@ const options = {
 class FiltersCommand extends Command {
   public override async run(ctx: CommandContext<typeof options>) {
     try {
-      const { client } = ctx
       const lang = getContextLanguage(ctx)
       const t = ctx.t.get(lang)
-
-      if (!(await safeDefer(ctx, true))) {
-        return
-      }
-
-      const guildId = ctx.guildId
-
-      if (!guildId) {
-        return
-      }
-
-      const player = client.aqua.players.get(guildId)
+      const player = await deferPlayerControl(ctx, t)
 
       if (!player) {
-        await ctx.editOrReply({
-          content: t.player.noPlayer,
-          flags: 64
-        })
-
         return
       }
 
@@ -143,6 +127,7 @@ class FiltersCommand extends Command {
           return
       }
 
+      resyncKaraokeSession(player, 'state')
       const filterName = t.filters[filters]
       const appliedText =
         filters === 'clear'

@@ -9,6 +9,8 @@ import {
   Options
 } from 'seyfert'
 import English from '../../languages/en.ts'
+import { resyncKaraokeSession } from '../../lyrics/karaokeSession.ts'
+import { deferPlayerControl } from '../../playback/playback.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -25,15 +27,7 @@ class Seek extends Command {
   public override async run(ctx: CommandContext<typeof options>) {
     try {
       const t = ctx.t.get(getContextLanguage(ctx))
-      const { client } = ctx
-
-      const guildId = ctx.guildId
-
-      if (!guildId) {
-        return
-      }
-
-      const player = client.aqua.players.get(guildId)
+      const player = await deferPlayerControl(ctx, t)
 
       if (!player) {
         return
@@ -41,7 +35,8 @@ class Seek extends Command {
 
       const { time } = ctx.options
 
-      player.seek(time * 1000)
+      await player.seek(time * 1000)
+      resyncKaraokeSession(player, 'seek')
 
       await ctx.editOrReply({
         embeds: [

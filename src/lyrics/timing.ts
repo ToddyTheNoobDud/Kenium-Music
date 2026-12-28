@@ -4,52 +4,25 @@ import type { LyricLine } from './karaokeView.ts'
 export const lineStart = (line: LyricLine) =>
   line.range?.start ?? line.timestamp ?? 0
 
-export const isPaused = (player: Player) => player.paused || !player.playing
+export function playbackClock(player: Player, position?: number) {
+  const scale = player.filters?.filters.timescale
+  const speed =
+    player.paused || !player.playing
+      ? 0
+      : (scale?.speed ?? 1) * (scale?.rate ?? 1)
 
-export function estimatedPosition(player: Player) {
-  const position = Number.isFinite(player.position) ? player.position : 0
-
-  if (
-    isPaused(player) ||
-    !Number.isFinite(player.timestamp) ||
-    player.timestamp <= 0
-  ) {
-    return position
+  // Only the node's sample uses wall time. Local controls supply a position now.
+  if (position === undefined) {
+    const age =
+      player.timestamp > 0 ? Math.max(0, Date.now() - player.timestamp) : 0
+    position = (player.position || 0) + age * speed
   }
 
-  return position + Math.max(0, Date.now() - player.timestamp)
+  return { position, speed, at: performance.now() }
 }
 
-export function positionSnapshot(
-  player: Player,
-  position = estimatedPosition(player)
-) {
-  return {
-    position,
-    measuredAt: Date.now(),
-    playerPosition: player.position,
-    playerTimestamp: player.timestamp
-  }
-}
-
-export function currentPosition(
-  player: Player,
-  previous: ReturnType<typeof positionSnapshot>
-) {
-  if (player.timestamp !== previous.playerTimestamp) {
-    return estimatedPosition(player)
-  }
-
-  // Local seeks precede the next server timestamp.
-  if (player.position !== previous.playerPosition) {
-    return player.position
-  }
-
-  if (isPaused(player)) {
-    return previous.position
-  }
-
-  return previous.position + Math.max(0, Date.now() - previous.measuredAt)
+export function currentPosition(clock: ReturnType<typeof playbackClock>) {
+  return clock.position + (performance.now() - clock.at) * clock.speed
 }
 
 // Find the last line that has started, or -1 before the first lyric.

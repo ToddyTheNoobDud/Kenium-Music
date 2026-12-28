@@ -1,5 +1,6 @@
 import type { Player } from 'aqualink'
 import type { UsingClient } from 'seyfert'
+import { resyncKaraokeSession } from '../lyrics/karaokeSession.ts'
 import type { Translations } from '../shared/i18n.ts'
 import {
   type ControlInteraction,
@@ -46,10 +47,12 @@ async function runPlayerControl(
     }
     case 'resume':
       await player.pause(false)
+      resyncKaraokeSession(player, 'state')
 
       return { message: `▶️ ${t.player.resumed}`, refresh: true }
     case 'pause':
       await player.pause(true)
+      resyncKaraokeSession(player, 'state')
 
       return { message: `⏸️ ${t.player.paused}`, refresh: true }
     case 'skip':

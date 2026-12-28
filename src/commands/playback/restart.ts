@@ -7,6 +7,8 @@ import {
   Middlewares
 } from 'seyfert'
 import English from '../../languages/en.ts'
+import { resyncKaraokeSession } from '../../lyrics/karaokeSession.ts'
+import { deferPlayerControl } from '../../playback/playback.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import { getContextLanguage } from '../../shared/i18n.ts'
@@ -15,15 +17,14 @@ class restartStuff extends Command {
   public override async run(ctx: CommandContext): Promise<void> {
     try {
       const t = ctx.t.get(getContextLanguage(ctx))
-      const { client } = ctx
-
-      const player = client.aqua.players.get(String(ctx.guildId))
+      const player = await deferPlayerControl(ctx, t)
 
       if (!player) {
         return
       }
 
-      player.replay()
+      await player.replay()
+      resyncKaraokeSession(player, 'seek')
 
       await ctx.editOrReply({
         embeds: [

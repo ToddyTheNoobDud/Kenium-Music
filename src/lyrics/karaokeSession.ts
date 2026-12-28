@@ -6,6 +6,7 @@ import {
   type UsingClient,
   type WebhookMessage
 } from 'seyfert'
+import { extractDiscordApiCode } from '../shared/errorGuard.ts'
 import { getMemberVoiceState } from '../shared/interactions.ts'
 import { authorizeVoiceControl } from '../voice/authorization.ts'
 import {
@@ -17,14 +18,14 @@ import {
 import {
   currentPosition,
   findLyricIndex,
-  isPaused,
   lineStart,
-  positionSnapshot
+  playbackClock
 } from './timing.ts'
 
-const SESSION_TIMEOUT_MS = 300_000
+// Interaction webhooks expire after 15 minutes. Leave time for cleanup.
+const SESSION_TIMEOUT_MS = 14 * 60_000
 const SONG_END_BUFFER_MS = 5000
-const POSITION_CHECK_MS = 250
+const MAX_LEAD_MS = 500
 
 interface KaraokeStart {
   details: KaraokeDetails
@@ -37,11 +38,11 @@ interface KaraokeStart {
 
 interface KaraokeSession extends KaraokeStart {
   timer?: NodeJS.Timeout
-  timeout: NodeJS.Timeout
   collector: ReturnType<Message['createComponentCollector']>
-  trackKey: string
+  track: Track | null
   pendingEdit?: Promise<unknown>
-  timing: ReturnType<typeof positionSnapshot>
+  clock: ReturnType<typeof playbackClock>
+  endPosition: number
 }
 
 const sessions = new Map<string, KaraokeSession>()
@@ -50,41 +51,10 @@ export function autoDelete(message: Pick<Message, 'delete'>) {
   setTimeout(() => message.delete().catch(() => null), 10_000).unref()
 }
 
-function trackKey(track: Track | null | undefined) {
-  if (!track) {
-    return ''
-  }
-
-  return [track.uri, track.identifier, track.title, track.author]
-    .filter(Boolean)
-    .join('|')
-}
-
-function readPosition(session: KaraokeSession) {
-  const position = currentPosition(session.player, session.timing)
-  session.timing = positionSnapshot(session.player, position)
-
-  return position
-}
-
-function scheduleRefresh(
+async function refreshSession(
   guildId: string,
-  session: KaraokeSession,
-  endPosition: number
-) {
-  const next = session.lines[session.lineIndex + 1]
-  const nextPosition = next
-    ? lineStart(next) - session.editLatencyMs
-    : endPosition
-  const remaining = nextPosition - readPosition(session)
-  const delay = isPaused(session.player)
-    ? POSITION_CHECK_MS
-    : Math.min(POSITION_CHECK_MS, Math.max(0, remaining))
-  session.timer = setTimeout(() => refreshSession(guildId), delay)
-  session.timer.unref()
-}
-
-async function refreshSession(guildId: string) {
+  allowRewind = false
+): Promise<void> {
   const session = sessions.get(guildId)
 
   if (!session || session.pendingEdit) {
@@ -97,49 +67,73 @@ async function refreshSession(guildId: string) {
     return cleanupKaraokeSession(guildId)
   }
 
-  if (trackKey(session.player.current) !== session.trackKey) {
+  if (session.player.current !== session.track) {
     return cleanupKaraokeSession(guildId, 'changed')
   }
 
-  const paused = isPaused(session.player)
-  const position = readPosition(session)
-  const lastLine = session.lines.at(-1)
-  const endPosition = (lastLine ? lineStart(lastLine) : 0) + SONG_END_BUFFER_MS
+  const { clock, endPosition, lines, editLatencyMs } = session
+  const position = currentPosition(clock)
 
-  if (!paused && position >= endPosition) {
+  if (clock.speed && position >= endPosition) {
     return cleanupKaraokeSession(guildId, 'finished')
   }
 
-  const displayPosition = position + (paused ? 0 : session.editLatencyMs)
-  const index = findLyricIndex(session.lines, displayPosition)
+  const predicted = findLyricIndex(
+    lines,
+    position + editLatencyMs * clock.speed
+  )
+  // A faster edit can reduce the lead. Only a clock correction can rewind lyrics.
+  const index = allowRewind ? predicted : Math.max(session.lineIndex, predicted)
 
-  if (index !== session.lineIndex) {
-    const startedAt = Date.now()
-    session.lineIndex = index
-    session.pendingEdit = session.message.edit({
-      components: [karaokeContainer(session.details, session.lines, index)],
-      flags: MessageFlags.IsComponentsV2
-    })
-    try {
-      await session.pendingEdit
-      session.editLatencyMs = Date.now() - startedAt
-    } catch (error) {
-      const code = (error as { code?: number }).code
-
-      if (code === 10008 || code === 10065) {
-        if (sessions.get(guildId) === session) {
-          await cleanupKaraokeSession(guildId)
-        }
-
-        return
-      }
-    } finally {
-      session.pendingEdit = undefined
+  if (index === session.lineIndex) {
+    if (clock.speed) {
+      const next = lines[index + 1]
+      const delay = next
+        ? (lineStart(next) - position) / clock.speed - editLatencyMs
+        : (endPosition - position) / clock.speed
+      session.timer = setTimeout(
+        () => refreshSession(guildId),
+        Math.max(1, Math.ceil(delay))
+      )
+      session.timer.unref()
     }
+
+    return
   }
 
+  const startedAt = performance.now()
+  session.pendingEdit = session.message.edit({
+    components: [karaokeContainer(session.details, lines, index)],
+    flags: MessageFlags.IsComponentsV2
+  })
+
+  try {
+    await session.pendingEdit
+    session.lineIndex = index
+    const sample = Math.min(MAX_LEAD_MS, performance.now() - startedAt)
+    session.editLatencyMs = editLatencyMs
+      ? 0.8 * editLatencyMs + 0.2 * sample
+      : sample
+  } catch (error) {
+    if (sessions.get(guildId) !== session) {
+      return
+    }
+
+    const code = extractDiscordApiCode(error)
+
+    if (code === 10008 || code === 10065 || code === 10015) {
+      return cleanupKaraokeSession(guildId)
+    }
+
+    // Retry on the next player update instead of creating another retry loop.
+    return
+  } finally {
+    session.pendingEdit = undefined
+  }
+
+  // A seek or a new node sample may have arrived during the edit.
   if (sessions.get(guildId) === session) {
-    scheduleRefresh(guildId, session, endPosition)
+    return refreshSession(guildId, session.clock !== clock)
   }
 }
 
@@ -155,7 +149,6 @@ export async function cleanupKaraokeSession(
 
   sessions.delete(guildId)
   clearTimeout(session.timer)
-  clearTimeout(session.timeout)
   session.collector.stop('cleanup')
   await session.pendingEdit?.catch(() => null)
   await session.message
@@ -174,7 +167,15 @@ function stopCollector(
 ) {
   const collector = start.message.createComponentCollector({
     filter: (i) => i.isButton() && i.customId === 'ignore_karaoke-stop',
-    idle: SESSION_TIMEOUT_MS
+    timeout: SESSION_TIMEOUT_MS,
+    onStop: (reason) => {
+      if (sessions.get(guildId)?.message === start.message) {
+        void cleanupKaraokeSession(
+          guildId,
+          reason === 'timeout' ? 'finished' : 'error'
+        )
+      }
+    }
   })
   collector.run<ComponentInteraction>(
     'ignore_karaoke-stop',
@@ -223,17 +224,14 @@ export async function startKaraokeSession(
   const eviction = oldest ? cleanupKaraokeSession(oldest) : undefined
 
   const collector = stopCollector(client, guildId, start)
-  const timeout = setTimeout(
-    () => cleanupKaraokeSession(guildId, 'finished').catch(() => {}),
-    SESSION_TIMEOUT_MS
-  )
-  timeout.unref()
+  const last = start.lines.at(-1)
   sessions.set(guildId, {
     ...start,
-    timeout,
     collector,
-    trackKey: trackKey(start.player.current),
-    timing: positionSnapshot(start.player)
+    track: start.player.current,
+    editLatencyMs: Math.min(MAX_LEAD_MS, start.editLatencyMs),
+    endPosition: (last ? lineStart(last) : 0) + SONG_END_BUFFER_MS,
+    clock: playbackClock(start.player)
   })
   await Promise.all([eviction, refreshSession(guildId)])
 }
@@ -241,19 +239,34 @@ export async function startKaraokeSession(
 export const hasKaraokeSession = (guildId: string) =>
   Boolean(sessions.get(guildId)?.player?.connected)
 
-export function resyncKaraokeSession(guildId: string, position: unknown) {
+export function resyncKaraokeSession(
+  player: Player,
+  change: 'update' | 'seek' | 'state'
+) {
+  const guildId = player.guildId
+
+  if (!guildId) {
+    return
+  }
+
   const session = sessions.get(guildId)
 
-  if (!session || session.player.destroyed) {
+  if (!session || session.player !== player || player.destroyed) {
     return
   }
 
-  if (typeof position !== 'number' || !Number.isFinite(position)) {
+  if (change !== 'state' && !Number.isFinite(player.position)) {
     return
   }
 
-  session.timing = positionSnapshot(session.player, position)
-  void refreshSession(guildId)
+  const position =
+    change === 'state'
+      ? currentPosition(session.clock)
+      : change === 'seek'
+        ? player.position
+        : undefined
+  session.clock = playbackClock(player, position)
+  void refreshSession(guildId, true)
 }
 
 export async function syncKaraokeSessionTrack(
@@ -266,9 +279,7 @@ export async function syncKaraokeSessionTrack(
     return
   }
 
-  const key = trackKey(track)
-
-  if (!key || key !== session.trackKey) {
+  if (!track || track !== session.track) {
     await cleanupKaraokeSession(guildId, 'changed')
   }
 }
