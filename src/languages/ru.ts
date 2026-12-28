@@ -308,6 +308,11 @@ export default {
       shuffle: 'Перемешать'
     },
     delete: {
+      deletePrompt: 'Удалить **{name}**?',
+      deleteWarning: 'Плейлист и его треки будут удалены безвозвратно.',
+      exportFirst: 'Сначала экспортировать',
+      confirmDelete: 'Удалить',
+      cancel: 'Отмена',
       deleted: 'Плейлист удален',
       deletedDesc: 'Плейлист "{name}" успешно удален'
     },
@@ -326,6 +331,8 @@ export default {
       mode: 'Режим',
       shuffled: 'Перемешано',
       sequential: 'Последовательно',
+      playingIn: 'Играет в {channel}',
+      viewQueue: 'Показать очередь',
       playFailed: 'Воспроизведение не удалось',
       playFailedDesc: 'Не удалось воспроизвести плейлист. Попробуйте позже.'
     },

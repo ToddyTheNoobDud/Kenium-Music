@@ -306,6 +306,11 @@ export default {
       shuffle: 'シャッフル'
     },
     delete: {
+      deletePrompt: '**{name}** を削除しますか？',
+      deleteWarning: 'プレイリストとその中の曲が完全に削除されます。',
+      exportFirst: '先にエクスポート',
+      confirmDelete: '削除',
+      cancel: 'キャンセル',
       deleted: 'プレイリストが削除されました',
       deletedDesc: 'プレイリスト "{name}" が正常に削除されました'
     },
@@ -324,6 +329,8 @@ export default {
       mode: 'モード',
       shuffled: 'シャッフル済み',
       sequential: '順序',
+      playingIn: '{channel} で再生中',
+      viewQueue: 'キューを表示',
       playFailed: '再生に失敗しました',
       playFailedDesc:
         'プレイリストを再生できませんでした。後でもう一度お試しください。'

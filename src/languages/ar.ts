@@ -300,6 +300,11 @@ export default {
       shuffle: 'خلط'
     },
     delete: {
+      deletePrompt: 'هل تريد حذف **{name}**؟',
+      deleteWarning: 'سيؤدي هذا إلى حذف قائمة التشغيل ومقطوعاتها نهائيًا.',
+      exportFirst: 'تصدير أولًا',
+      confirmDelete: 'حذف',
+      cancel: 'إلغاء',
       deleted: 'تم حذف قائمة التشغيل',
       deletedDesc: 'تم حذف قائمة التشغيل "{name}" بنجاح'
     },
@@ -317,6 +322,8 @@ export default {
       mode: 'الوضع',
       shuffled: 'مخلوطة',
       sequential: 'متتالية',
+      playingIn: 'جارٍ التشغيل في {channel}',
+      viewQueue: 'عرض قائمة الانتظار',
       playFailed: 'فشل التشغيل',
       playFailedDesc: 'لا يمكن تشغيل قائمة التشغيل. يرجى المحاولة لاحقاً.'
     },

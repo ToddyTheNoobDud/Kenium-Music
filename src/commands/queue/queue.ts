@@ -15,6 +15,7 @@ import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
 import type { PlayerLike } from '../../shared/helperTypes.ts'
 import { getContextLanguage, type Translations } from '../../shared/i18n.ts'
+import type { ControlInteraction } from '../../shared/interactions.ts'
 
 const EPHEMERAL_FLAG = 64 | 32768
 const actions = [
@@ -45,8 +46,8 @@ function destination(action: QueueAction, page: number, size: number) {
   }
 }
 
-async function showQueue(
-  ctx: CommandContext,
+export async function showQueue(
+  ctx: CommandContext | ControlInteraction,
   player: PlayerLike,
   t: Translations
 ) {
@@ -70,9 +71,11 @@ async function showQueue(
 
   // A stopped collector cannot publish an edit after a pending voice check.
   let page: number | null = 1
+  const owner = 'interaction' in ctx ? ctx.interaction.user.id : ctx.user.id
   const collector = message.createComponentCollector({
     idle: 180_000,
-    filter: (i) => i.user.id === ctx.interaction.user.id && i.isButton(),
+    filter: (i) =>
+      i.user.id === owner && (i.isButton() || i.isMenuActionItem()),
     onStop: () => {
       page = null
       message.edit({ components: [] }).catch(() => null)

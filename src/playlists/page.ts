@@ -11,7 +11,11 @@ import {
 } from 'seyfert'
 import { readAsset } from '../shared/assets.ts'
 import { LIMITS } from '../shared/constants.ts'
-import { formatDuration } from '../shared/format.ts'
+import {
+  cleanMarkdown as clean,
+  formatDuration,
+  trackLabel
+} from '../shared/format.ts'
 import type { Translations } from '../shared/i18n.ts'
 import {
   findPlaylist,
@@ -24,26 +28,22 @@ import { playlistCover } from './cover.ts'
 import type { Playlist, Track } from './types.ts'
 
 const PAGE_SIZE = 5
+const reclining = readAsset('playlist-reclining').then((bytes) =>
+  new AttachmentBuilder()
+    .setFile('buffer', bytes)
+    .setName('playlist-reclining.png')
+)
 const banner = readAsset('playlist').then((bytes) =>
   new AttachmentBuilder().setFile('buffer', bytes).setName('playlist.png')
 )
 
-const text = (content: string) =>
+export const text = (content: string) =>
   ({ type: ComponentType.TextDisplay, content }) as const
 const divider = {
   type: ComponentType.Separator,
   divider: true,
   spacing: Spacing.Small
 } as const
-
-function clean(value: string, max = 60) {
-  const line = value.replace(/\s+/g, ' ').trim()
-
-  return (line.length > max ? `${line.slice(0, max - 1)}…` : line).replace(
-    /[\\`*_~|[\]<>]/g,
-    '\\$&'
-  )
-}
 
 function section(content: string, url?: string): RESTAPIContainerComponents {
   if (!url) {
@@ -61,7 +61,7 @@ function section(content: string, url?: string): RESTAPIContainerComponents {
   }
 }
 
-function button(
+export function button(
   custom_id: string,
   label: string,
   disabled = false,
@@ -102,13 +102,7 @@ function modified(playlist: Playlist, t: Translations) {
 }
 
 function trackLine(track: Track, index: number) {
-  const title = clean(track.title)
-  const url = URL.parse(track.uri)
-  const href =
-    url && ['https:', 'http:'].includes(url.protocol) && url.href.length <= 240
-      ? url.href.replaceAll(')', '%29').replaceAll('(', '%28')
-      : ''
-  const label = href ? `[${title}](${href})` : title
+  const label = trackLabel(track.title, track.uri)
   const heading = `\`${String(index + 1).padStart(2, '0')}\`  **${label}**`
   const duration = track.isStream ? '🔴' : formatDuration(track.duration)
   const author = clean(track.author || '')
@@ -116,16 +110,21 @@ function trackLine(track: Track, index: number) {
   return text(`${heading}\n-# ${author} · ${duration}`)
 }
 
-function stats(t: Translations, count: number, duration: number) {
+export function stats(t: Translations, count: number, duration: number) {
   return `${count} ${t.playlist.tracks} · ${formatDuration(duration)}`
 }
 
-function libraryEntry(playlist: Playlist, t: Translations, avatarUrl?: string) {
+export function playlistSummary(
+  playlist: Playlist,
+  t: Translations,
+  heading: string,
+  avatarUrl?: string
+) {
   const tracks = libraryTracks(playlist.id)
 
   const details = stats(t, playlist.trackCount, playlist.totalDuration)
   const content = [
-    `### ${clean(playlist.name)}`,
+    `### ${heading}`,
     topArtists(tracks),
     `-# ${details} · ${modified(playlist, t)}`
   ]
@@ -159,7 +158,10 @@ function library(userId: string, t: Translations, avatarUrl?: string) {
   )
 
   for (const playlist of playlists) {
-    components.push(divider, libraryEntry(playlist, t, avatarUrl))
+    components.push(
+      divider,
+      playlistSummary(playlist, t, clean(playlist.name), avatarUrl)
+    )
   }
 
   components.push({
@@ -306,6 +308,148 @@ export async function playlistView(
   )
 
   return message(components, bannerUrl ? [] : [await banner])
+}
+
+export async function playlistCreated(playlist: Playlist, t: Translations) {
+  const label = t.playlist.create
+
+  return message(
+    [
+      {
+        type: ComponentType.MediaGallery,
+        items: [{ media: { url: 'attachment://playlist.png' } }]
+      },
+      text(`## ${clean(playlist.name)}\n-# ${label.readyForTracks}`),
+      divider,
+      text(`${label.addTracks} · \`/playlists add\``),
+      {
+        type: ComponentType.ActionRow,
+        components: [
+          button(
+            `playlist:view:${playlist.id}:${playlist.userId}`,
+            label.viewPlaylist,
+            false,
+            ButtonStyle.Primary
+          )
+        ]
+      }
+    ],
+    [await banner]
+  )
+}
+
+export function playlistImported(
+  playlist: Playlist,
+  preview: Track[],
+  t: Translations
+) {
+  return message(
+    [
+      text(
+        `## ${clean(playlist.name)}\n-# ${t.playlist.import.imported} · ${stats(t, playlist.trackCount, playlist.totalDuration)}`
+      ),
+      divider,
+      ...preview.map(trackLine)
+    ],
+    []
+  )
+}
+
+const addBanner = readAsset('playlist-add').then((bytes) =>
+  new AttachmentBuilder().setFile('buffer', bytes).setName('playlist-add.png')
+)
+
+export async function playlistAdded(
+  playlist: Playlist,
+  result: {
+    count: number
+    primary: Track
+    aggregate: Pick<Playlist, 'trackCount' | 'totalDuration'>
+  },
+  t: Translations
+) {
+  const { count, primary, aggregate } = result
+  const label = t.playlist.add
+  const added = count === 1 ? label.trackAdded : label.tracksAdded
+  const more = count > 1 ? ` (+${count - 1})` : ''
+
+  return message(
+    [
+      {
+        type: ComponentType.MediaGallery,
+        items: [{ media: { url: 'attachment://playlist-add.png' } }]
+      },
+      text(
+        `## ${clean(playlist.name)}\n${count} ${added} · ${label.total}: ${aggregate.trackCount}/${LIMITS.MAX_TRACKS} · ${formatDuration(aggregate.totalDuration)}`
+      ),
+      divider,
+      text(
+        `**${trackLabel(primary.title, primary.uri)}**${more}\n-# ${clean(primary.author || t.common.unknown)} · ${clean(primary.source)}`
+      ),
+      {
+        type: ComponentType.ActionRow,
+        components: [
+          button(
+            `play_playlist_${playlist.name}_${playlist.userId}`,
+            label.playNow,
+            false,
+            ButtonStyle.Success
+          )
+        ]
+      }
+    ],
+    [await addBanner]
+  )
+}
+
+export async function playlistPlaybackPage(
+  playlist: Playlist,
+  t: Translations,
+  options: {
+    channelId: string
+    shuffle: boolean
+    accepted: number
+    total: number
+    queueSize: number
+    notes: string[]
+  }
+) {
+  const { channelId, shuffle, accepted, total, queueSize, notes } = options
+  const { play } = t.playlist
+  const mode = shuffle ? play.shuffled : play.sequential
+  const url = 'attachment://playlist-reclining.png'
+  const components: RESTAPIContainerComponents[] = [
+    { type: ComponentType.MediaGallery, items: [{ media: { url } }] },
+    text(
+      `## ${clean(playlist.name)}\n-# ${stats(t, total, playlist.totalDuration)} · ${mode}`
+    ),
+    divider,
+    text(
+      `${play.playingIn.replace('{channel}', `<#${channelId}>`)}\n-# ${t.playlist.add.added}: ${accepted}/${total} · ${t.player.queueSize}: ${queueSize}`
+    )
+  ]
+
+  if (notes.length) {
+    components.push(text(notes.join('\n')))
+  }
+
+  components.push({
+    type: ComponentType.ActionRow,
+    components: [
+      button(
+        `playlist:queue:${playlist.userId}`,
+        play.viewQueue,
+        false,
+        ButtonStyle.Primary
+      ),
+      button(
+        `playlist:view:${playlist.id}:${playlist.userId}`,
+        t.playlist.create.viewPlaylist
+      )
+    ]
+  })
+
+  return message(components, [await reclining])
 }
 
 function message(

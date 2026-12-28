@@ -296,6 +296,11 @@ export default {
       shuffle: 'สับเปลี่ยน'
     },
     delete: {
+      deletePrompt: 'ลบ **{name}** ไหม?',
+      deleteWarning: 'เพลย์ลิสต์และแทร็กในนั้นจะถูกลบอย่างถาวร',
+      exportFirst: 'ส่งออกก่อน',
+      confirmDelete: 'ลบ',
+      cancel: 'ยกเลิก',
       deleted: 'ลบเพลย์ลิสต์แล้ว',
       deletedDesc: 'ลบเพลย์ลิสต์ "{name}" สำเร็จแล้ว'
     },
@@ -313,6 +318,8 @@ export default {
       mode: 'โหมด',
       shuffled: 'สับเปลี่ยนแล้ว',
       sequential: 'ตามลำดับ',
+      playingIn: 'กำลังเล่นใน {channel}',
+      viewQueue: 'ดูคิว',
       playFailed: 'เล่นไม่สำเร็จ',
       playFailedDesc: 'ไม่สามารถเล่นเพลย์ลิสต์ได้ โปรดลองอีกครั้งในภายหลัง'
     },

@@ -11,14 +11,13 @@ import {
 } from 'seyfert'
 import English from '../../languages/en.ts'
 import { suggestPlaylists } from '../../playlists/autocomplete.ts'
-import { createEmbed, editError, writeError } from '../../playlists/embed.ts'
+import { editError, writeError } from '../../playlists/embed.ts'
+import { playlistPlaybackPage } from '../../playlists/page.ts'
 import {
   playbackTracks,
   startPlaylistPlayback
 } from '../../playlists/playback.ts'
-import { ICONS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
-import { formatDuration } from '../../shared/format.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import { getMemberVoiceState, safeDefer } from '../../shared/interactions.ts'
 import { findPlaylist } from '../../storage/db.ts'
@@ -129,50 +128,16 @@ class PlayCommandBase extends SubCommand {
         )
       }
 
-      return ctx.editOrReply({
-        embeds: [
-          createEmbed(
-            'success',
-            shuffle ? translations.shuffling : translations.playing,
-            notes.length > 0 ? `\n\n${notes.join('\n')}` : null,
-            [
-              {
-                name: `${ICONS.playlist} ${translations.playlist}`,
-                value: `**${playlistName}**`,
-                inline: true
-              },
-              {
-                name: `${ICONS.tracks} ${lang.playlist.add.added}`,
-                value: `${accepted}/${total}`,
-                inline: true
-              },
-              {
-                name: `${ICONS.duration} ${lang.player.duration}`,
-                value: formatDuration(playlistDb.totalDuration || 0),
-                inline: true
-              },
-              {
-                name: `${ICONS.music} ${translations.channel}`,
-                value: voiceState.channelId,
-                inline: true
-              },
-              {
-                name: `${ICONS.shuffle} ${translations.mode}`,
-                value: shuffle
-                  ? translations.shuffled
-                  : translations.sequential,
-                inline: true
-              },
-              {
-                name: `${ICONS.tracks} ${lang.player.queueSize}`,
-                value: String(queueSize),
-                inline: true
-              }
-            ],
-            ctx.client.me?.avatarURL()
-          )
-        ]
-      })
+      return ctx.editOrReply(
+        await playlistPlaybackPage(playlistDb, lang, {
+          channelId: voiceState.channelId,
+          shuffle,
+          accepted,
+          total,
+          queueSize,
+          notes
+        })
+      )
     } catch (err) {
       return editError(
         ctx,

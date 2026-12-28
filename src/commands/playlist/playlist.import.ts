@@ -11,10 +11,10 @@ import English from '../../languages/en.ts'
 import { playlistEmbed } from '../../playlists/embed.ts'
 import { importPlaylist } from '../../playlists/import.ts'
 import { PLAYLIST_TRACK_MAX_BYTES } from '../../playlists/mutations.ts'
+import { playlistImported } from '../../playlists/page.ts'
 import { LIMITS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { isExpiredInteraction } from '../../shared/errorGuard.ts'
-import { formatDuration } from '../../shared/format.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import { fetchImportFile, ImportFileError } from '../../shared/importFile.ts'
 import { safeDefer } from '../../shared/interactions.ts'
@@ -85,27 +85,9 @@ class ImportCommandBase extends SubCommand {
           )
       }
 
-      const { trackCount, totalDuration } = result.aggregate
-      const embed = playlistEmbed(
-        'success',
-        t.imported,
-        null,
-        [
-          { name: create.name, value: `**${name}**`, inline: true },
-          {
-            name: lang.playlist.tracks,
-            value: String(trackCount),
-            inline: true
-          },
-          {
-            name: lang.player.duration,
-            value: formatDuration(totalDuration),
-            inline: true
-          }
-        ],
-        avatar
+      await ctx.editOrReply(
+        playlistImported(result.playlist, result.preview, lang)
       )
-      await ctx.editOrReply({ embeds: [embed], flags: 64 })
     } catch (error) {
       if (isExpiredInteraction(error)) {
         return

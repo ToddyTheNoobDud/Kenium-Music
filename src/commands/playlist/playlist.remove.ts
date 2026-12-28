@@ -1,10 +1,14 @@
 import {
   type CommandContext,
+  ComponentType,
+  Container,
   createIntegerOption,
   createStringOption,
   Declare,
   LocalesT,
+  MessageFlags,
   Options,
+  type RESTAPIContainerComponents,
   SubCommand
 } from 'seyfert'
 import English from '../../languages/en.ts'
@@ -12,11 +16,17 @@ import {
   suggestPlaylists,
   suggestTrackPositions
 } from '../../playlists/autocomplete.ts'
-import { createEmbed, writeError } from '../../playlists/embed.ts'
+import { playlistCover } from '../../playlists/cover.ts'
+import { writeError } from '../../playlists/embed.ts'
+import type { PlaylistAggregate } from '../../playlists/mutations.ts'
 import { playlistNamesByUser } from '../../playlists/nameCache.ts'
-import { extractYouTubeId } from '../../playlists/trackSource.ts'
-import { ICONS } from '../../shared/constants.ts'
+import { stats, text } from '../../playlists/page.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
+import {
+  cleanMarkdown,
+  formatDuration,
+  trackLabel
+} from '../../shared/format.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import {
   deleteTrack,
@@ -59,11 +69,11 @@ class RemoveCommandBase extends SubCommand {
       )
     }
 
-    let totalTracks = 0
+    let totals: PlaylistAggregate = playlist
     let removedTrack: ReturnType<typeof getPlaylistTracks>[number] | undefined
 
     try {
-      totalTracks = playlist.trackCount
+      const totalTracks = playlist.trackCount
       removedTrack =
         index >= 1 && index <= totalTracks
           ? getPlaylistTracks(playlist.id, 1, index - 1)[0]
@@ -85,7 +95,7 @@ class RemoveCommandBase extends SubCommand {
           throw new Error('Track was not deleted; playlist metadata unchanged')
         }
 
-        totalTracks = refreshPlaylistTotals(playlist.id, Date.now()).trackCount
+        totals = refreshPlaylistTotals(playlist.id, Date.now())
       })
       playlistNamesByUser.invalidate(userId)
     } catch (dbError) {
@@ -94,44 +104,30 @@ class RemoveCommandBase extends SubCommand {
       return writeError(ctx, lang.errors.general, lang.errors.databaseError)
     }
 
-    const embed = createEmbed(
-      'success',
-      t.removed,
-      null,
-      [
-        {
-          name: `${ICONS.remove} ${t.removedTrack}`,
-          value: `**${removedTrack.title}**`,
-          inline: false
-        },
-        {
-          name: `${ICONS.artist} ${lang.playlist.artist}`,
-          value: removedTrack.author || lang.common.unknown,
-          inline: true
-        },
-        {
-          name: `${ICONS.source} ${lang.playlist.source}`,
-          value: removedTrack.source || lang.common.unknown,
-          inline: true
-        },
-        {
-          name: `${ICONS.tracks} ${t.remaining}`,
-          value: `${totalTracks} tracks`,
-          inline: true
-        }
-      ],
-      ctx.client.me?.avatarURL()
+    const track = removedTrack
+    const name = cleanMarkdown(playlist.name)
+    const cover = playlistCover([track])
+    const artist = cleanMarkdown(track.author || lang.common.unknown)
+    const details = text(
+      `**${trackLabel(track.title, track.uri)}**\n${artist} · ${formatDuration(track.duration)}`
     )
+    const components: RESTAPIContainerComponents[] = [
+      text(
+        `## ${name}\n-# ${t.removed} · ${stats(lang, totals.trackCount, totals.totalDuration)}`
+      ),
+      cover
+        ? {
+            type: ComponentType.Section,
+            components: [details],
+            accessory: { type: ComponentType.Thumbnail, media: { url: cover } }
+          }
+        : details
+    ]
 
-    const videoId = extractYouTubeId(removedTrack.uri)
-
-    if (videoId) {
-      embed.setThumbnail(
-        `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`
-      )
-    }
-
-    return ctx.write({ embeds: [embed], flags: 64 })
+    return ctx.write({
+      components: [new Container({ components })],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
+    })
   }
 }
 

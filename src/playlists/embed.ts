@@ -1,10 +1,4 @@
-import {
-  ActionRow,
-  Button,
-  ButtonStyle,
-  type CommandContext,
-  Embed
-} from 'seyfert'
+import { type CommandContext, Embed } from 'seyfert'
 import { COLORS, ICONS } from '../shared/constants.ts'
 
 const TITLE_ICONS = {
@@ -19,13 +13,6 @@ type EmbedField = {
   name: string | number
   value: string | number
   inline?: boolean
-}
-type ButtonConfig = {
-  id: string
-  label: string
-  style?: ButtonStyle
-  emoji?: string | { name: string }
-  disabled?: boolean
 }
 
 export function createEmbed(
@@ -58,29 +45,6 @@ export function createEmbed(
   }
 
   return embed
-}
-
-export function createButtons(configs: ButtonConfig[]) {
-  const row = new ActionRow<Button>()
-
-  for (const config of configs.slice(0, 5)) {
-    const button = new Button()
-      .setCustomId(config.id)
-      .setLabel(config.label)
-      .setStyle(config.style ?? ButtonStyle.Secondary)
-
-    if (config.emoji) {
-      button.setEmoji(config.emoji)
-    }
-
-    if (config.disabled) {
-      button.setDisabled(true)
-    }
-
-    row.addComponents(button)
-  }
-
-  return row
 }
 
 export function writeError(

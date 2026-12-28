@@ -1,5 +1,4 @@
 import {
-  ButtonStyle,
   type CommandContext,
   createStringOption,
   Declare,
@@ -8,15 +7,12 @@ import {
   SubCommand
 } from 'seyfert'
 import English from '../../languages/en.ts'
-import {
-  createButtons,
-  createEmbed,
-  writeError
-} from '../../playlists/embed.ts'
+import { writeError } from '../../playlists/embed.ts'
 import { validatePlaylistCreation } from '../../playlists/mutations.ts'
 import { playlistNamesByUser } from '../../playlists/nameCache.ts'
+import { playlistCreated } from '../../playlists/page.ts'
 import type { Playlist } from '../../playlists/types.ts'
-import { ICONS, LIMITS } from '../../shared/constants.ts'
+import { LIMITS } from '../../shared/constants.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import {
@@ -81,42 +77,7 @@ class CreateCommandBase extends SubCommand {
 
     playlistNamesByUser.invalidate(userId)
 
-    const embed = createEmbed(
-      'success',
-      t.created,
-      null,
-      [
-        {
-          name: `${ICONS.playlist} ${t.name}`,
-          value: `**${name}**`,
-          inline: true
-        },
-        {
-          name: `${ICONS.star} ${t.status}`,
-          value: t.readyForTracks,
-          inline: true
-        }
-      ],
-      ctx.client.me?.avatarURL()
-    )
-
-    embed.addFields({
-      name: `${ICONS.info} ${t.addTracks}`,
-      value: `\`/playlists add playlist:${name}\``
-    })
-
-    const components = [
-      createButtons([
-        {
-          id: `playlist:view:${playlist.id}:${userId}`,
-          label: t.viewPlaylist,
-          emoji: ICONS.playlist,
-          style: ButtonStyle.Primary
-        }
-      ])
-    ]
-
-    return ctx.write({ embeds: [embed], components, flags: 64 })
+    return ctx.write(await playlistCreated(playlist, lang))
   }
 }
 

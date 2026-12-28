@@ -301,6 +301,11 @@ export default {
       shuffle: 'এলোমেলো'
     },
     delete: {
+      deletePrompt: '**{name}** মুছবেন?',
+      deleteWarning: 'প্লেলিস্ট ও এর ট্র্যাকগুলো স্থায়ীভাবে মুছে যাবে।',
+      exportFirst: 'আগে এক্সপোর্ট করুন',
+      confirmDelete: 'মুছুন',
+      cancel: 'বাতিল',
       deleted: 'প্লেলিস্ট মুছে ফেলা হয়েছে',
       deletedDesc: 'প্লেলিস্ট "{name}" সফলভাবে মুছে ফেলা হয়েছে'
     },
@@ -318,6 +323,8 @@ export default {
       mode: 'মোড',
       shuffled: 'এলোমেলো',
       sequential: 'ক্রমিক',
+      playingIn: '{channel}-এ চলছে',
+      viewQueue: 'সারি দেখুন',
       playFailed: 'বাজানো ব্যর্থ',
       playFailedDesc: 'প্লেলিস্ট বাজাতে পারেনি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।'
     },

@@ -1,11 +1,27 @@
-import { type APIContainerComponent, Container } from 'seyfert'
-import { formatDuration, truncate } from '../shared/format.ts'
+import {
+  type APIMenuActionItemComponentWithCustomId,
+  type APIOverflowMenuGroup,
+  ButtonStyle,
+  ComponentType,
+  Container,
+  MenuActionItemStyle,
+  type RESTAPIContainerComponents,
+  Spacing,
+  ThumbnailSize
+} from 'seyfert'
+import { cleanMarkdown, formatDuration, trackLabel } from '../shared/format.ts'
 import type { PlayerLike, TrackLike } from '../shared/helperTypes.ts'
 import type { Translations } from '../shared/i18n.ts'
 import { getTrackRequester } from './trackRequester.ts'
 
 const TRACKS_PER_PAGE = 5
-type Component = APIContainerComponent['components'][number]
+const text = (content: string) =>
+  ({ type: ComponentType.TextDisplay, content }) as const
+const divider = {
+  type: ComponentType.Separator,
+  divider: true,
+  spacing: Spacing.Small
+} as const
 
 export function queuePage(size: number, requested: number) {
   const pages = Math.max(1, Math.ceil(size / TRACKS_PER_PAGE))
@@ -15,127 +31,106 @@ export function queuePage(size: number, requested: number) {
   return { page, pages, start, end: Math.min(start + TRACKS_PER_PAGE, size) }
 }
 
-function trackMeta(track: TrackLike, t: Translations, showRequester = false) {
-  const artist = truncate(track.info?.author ?? t.common.unknown, 36)
-  const requester = showRequester && getTrackRequester(track.requester).id
-  const credit = requester ? ` • ${t.player.requestedBy} <@${requester}>` : ''
-  const length = track.info?.length ?? 0
+function progress(position: number, length: number) {
+  const elapsed = Math.max(0, Math.min(position, length))
+  const knob = Math.round((elapsed / length) * 17)
+  const bar = `${'─'.repeat(knob)}●${'─'.repeat(17 - knob)}`
 
-  return `${t.player.author}: ${artist} • ${length > 0 ? formatDuration(length) : 'LIVE'}${credit}`
+  return `\`${formatDuration(elapsed)}\` ${bar} \`${formatDuration(length)}\``
 }
 
-function progressBar(position: number, length: number) {
-  if (length <= 0) {
-    return '🔴 LIVE'
+function trackLength(track: TrackLike) {
+  if (track.isStream || track.info?.isStream) {
+    return 0
   }
 
-  const ratio = Math.min(Math.max(position / length, 0), 1)
-  const knob = Math.round(ratio * 17)
+  const length = track.info?.length ?? track.length ?? track.duration ?? 0
 
-  return `${'─'.repeat(knob)}●${'─'.repeat(17 - knob)}`
+  return Number.isFinite(length) && length > 0 ? length : 0
 }
 
-function nowPlaying(
+function trackRow(
   track: TrackLike,
-  position: number,
-  t: Translations
-): Component {
-  const title = truncate(track.info?.title ?? t.common.unknown, 60)
-  const length = track.info?.length ?? 0
-  const percent = length > 0 ? Math.round((position / length) * 100) : 0
-  const bar = progressBar(position, length)
+  t: Translations,
+  row: { position: number } | { number: number; startsAt?: number }
+): RESTAPIContainerComponents {
+  const info = track.info ?? track
+  const label = trackLabel(info.title || t.common.unknown, info.uri)
+  const artist = cleanMarkdown(info.author || t.common.unknown, 36)
+  const length = trackLength(track)
   const duration = length > 0 ? formatDuration(length) : 'LIVE'
-  const content = [
-    `### ${t.queue.nowPlaying}`,
-    `**[${title}](${track.info?.uri ?? '#'})**`,
-    `-# ${trackMeta(track, t, true)}`,
-    `\`${formatDuration(position)}\`  ${bar}  \`${duration}\`  **${percent}%**`
-  ].join('\n')
+  const current = 'position' in row
+  let content: string
 
-  const url = track.info?.artworkUrl || track.thumbnail
+  if (current) {
+    const requester = getTrackRequester(track.requester).id
+    const credit = requester
+      ? `\n-# ${t.player.requestedBy} <@${requester}>`
+      : ''
+    const time = length > 0 ? progress(row.position, length) : duration
+    content = `## ${label}\n${artist}\n${time}${credit}`
+  } else {
+    const number = String(row.number).padStart(2, '0')
+    const time = row.startsAt
+      ? ` · <t:${Math.floor(row.startsAt / 1000)}:t>`
+      : ''
+    content = `\`${number}\`  **${label}**\n-# ${artist} · ${duration}${time}`
+  }
 
-  if (!url) {
-    return { type: 10, content }
+  const url = info.artworkUrl || track.thumbnail
+
+  if (!url || !/^https?:\/\//i.test(url)) {
+    return text(content)
   }
 
   return {
-    type: 9,
-    components: [{ type: 10, content }],
-    accessory: { type: 11, media: { url } }
+    type: ComponentType.Section,
+    components: [text(content)],
+    accessory: {
+      type: ComponentType.Thumbnail,
+      size: current ? ThumbnailSize.Large : ThumbnailSize.Small,
+      media: { url }
+    }
   }
 }
 
-function pageButton(action: string, emoji: string, disabled: boolean) {
+function button(
+  action: 'prev' | 'next' | 'playpause',
+  label: string,
+  disabled: boolean
+) {
   return {
-    type: 2,
-    style: 2,
-    emoji: { name: emoji },
+    type: ComponentType.Button,
     custom_id: `ignore_queue_${action}`,
-    disabled
+    label,
+    disabled,
+    style: action === 'playpause' ? ButtonStyle.Primary : ButtonStyle.Secondary
   } as const
 }
 
-function controls(
-  player: PlayerLike,
-  page: number,
-  pages: number,
-  t: Translations['queue']
-): Component[] {
-  return [
-    {
-      type: 1,
-      components: [
-        pageButton('first', '⏮️', page === 1),
-        pageButton('prev', '◀️', page === 1),
-        {
-          type: 2,
-          style: 1,
-          emoji: { name: player.paused ? '▶️' : '⏸️' },
-          custom_id: 'ignore_queue_playpause',
-          label: player.paused ? t.resume : t.pause
-        },
-        pageButton('next', '▶️', page === pages),
-        pageButton('last', '⏭️', page === pages)
-      ]
-    },
-    { type: 14, divider: true, spacing: 1 },
-    {
-      type: 1,
-      components: [
-        {
-          type: 2,
-          style: player.loop ? 3 : 2,
-          emoji: { name: '🔁' },
-          custom_id: 'ignore_queue_loop',
-          label: player.loop ? t.loopOn : t.loopOff
-        },
-        {
-          type: 2,
-          style: 1,
-          emoji: { name: '🔄' },
-          custom_id: 'ignore_queue_refresh',
-          label: t.refresh
-        },
-        {
-          type: 2,
-          style: 4,
-          emoji: { name: '🗑️' },
-          custom_id: 'ignore_queue_clear',
-          label: t.clear
-        }
-      ]
-    }
-  ]
+function menuItem(
+  action: string,
+  label: string,
+  disabled = false
+): APIMenuActionItemComponentWithCustomId {
+  return {
+    type: ComponentType.MenuActionItem,
+    custom_id: `ignore_queue_${action}`,
+    label,
+    disabled,
+    style:
+      action === 'clear'
+        ? MenuActionItemStyle.Danger
+        : MenuActionItemStyle.Default
+  }
 }
 
 export function emptyQueue(t: Translations['queue']) {
   return new Container({
     components: [
-      { type: 10, content: t.queueEmpty },
-      { type: 14, divider: true, spacing: 1 },
-      { type: 10, content: t.noTracksInQueue },
-      { type: 14, divider: true, spacing: 1 },
-      { type: 10, content: t.tip }
+      text(`## ${t.queueEmpty}`),
+      text(t.noTracksInQueue),
+      text(`-# ${t.tip}`)
     ]
   })
 }
@@ -146,46 +141,92 @@ export function queueView(
   t: Translations
 ) {
   const size = player.queue.size
-  const { page, pages, start, end } = queuePage(size, requested)
-  const label = t.queue.page
-    .replace('{current}', String(page))
-    .replace('{total}', String(pages))
-  const components: Component[] = [
-    {
-      type: 10,
-      content: `## ${t.queue.title}\n-# ${label} • ${size} ${t.playlist.tracks}`
-    },
-    { type: 14, divider: true, spacing: 1 }
-  ]
 
-  if (player.current) {
-    components.push(nowPlaying(player.current, player.position ?? 0, t))
+  if (!size && !player.current) {
+    return emptyQueue(t.queue)
   }
 
-  if (size > 0) {
-    const tracks = player.queue.toArray().slice(start, end)
-    const lines = tracks.map((track: TrackLike, index: number) => {
-      const title = truncate(track.info?.title ?? t.common.unknown, 52)
-      const uri = track.info?.uri ?? '#'
+  const { page, pages, start, end } = queuePage(size, requested)
+  const q = t.queue
+  const pageLabel = (target: number) =>
+    q.page
+      .replace('{current}', String(target))
+      .replace('{total}', String(pages))
+  const components: RESTAPIContainerComponents[] = []
 
-      return `**${start + index + 1}.** [\`${title}\`](${uri})\n-# ${trackMeta(track, t)}`
-    })
-    const range =
-      pages > 1 ? ` (${start + 1}-${end} ${t.common.of} ${size})` : ''
+  if (player.current) {
     components.push(
-      { type: 14, divider: true, spacing: 1 },
-      { type: 10, content: `### ${t.queue.comingUp}${range}` },
-      {
-        type: 10,
-        content: lines.join('\n\n') || `*${t.queue.noTracksInQueue}*`
+      trackRow(player.current, t, { position: player.position ?? 0 })
+    )
+
+    if (size) {
+      components.push(divider)
+    }
+  }
+
+  if (size) {
+    const pagination = pages > 1 ? ` · ${pageLabel(page)}` : ''
+    components.push(text(`### ${q.title} · ${size}${pagination}`))
+    const tracks = player.queue.toArray()
+    const length = player.current && trackLength(player.current)
+    const elapsed = player.position ?? 0
+    let startsAt =
+      player.playing &&
+      !player.paused &&
+      !player.loop &&
+      length &&
+      length > elapsed
+        ? Date.now() + length - elapsed
+        : undefined
+
+    for (let index = startsAt ? 0 : start; index < end; index++) {
+      const track = tracks[index]
+
+      if (!track) break
+
+      if (index >= start) {
+        components.push(trackRow(track, t, { number: index + 1, startsAt }))
       }
+
+      const duration = trackLength(track)
+      startsAt = startsAt && duration ? startsAt + duration : undefined
+    }
+  }
+
+  components.push(divider)
+
+  const controls = []
+  const groups: APIOverflowMenuGroup[] = [
+    {
+      components: [
+        menuItem('refresh', q.refresh),
+        menuItem('loop', player.loop ? q.loopOn : q.loopOff)
+      ]
+    }
+  ]
+
+  if (pages > 1) {
+    controls.push(
+      button('prev', t.common.previous, page === 1),
+      button('next', t.common.next, page === pages)
     )
   }
 
-  components.push(
-    { type: 14, divider: true, spacing: 2 },
-    ...controls(player, page, pages, t.queue)
+  if (pages > 2) {
+    groups.push({
+      components: [
+        menuItem('first', pageLabel(1), page === 1),
+        menuItem('last', pageLabel(pages), page === pages)
+      ]
+    })
+  }
+
+  groups.push({ components: [menuItem('clear', q.clear)] })
+  controls.push(
+    button('playpause', player.paused ? q.resume : q.pause, !player.current),
+    { type: ComponentType.OverflowMenu, groups } as const
   )
+  components.push({ type: ComponentType.ActionRow, components: controls })
 
   return new Container({ components })
 }

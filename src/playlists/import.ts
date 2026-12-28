@@ -108,6 +108,7 @@ export function importPlaylist(
 
   return {
     status: 'imported',
-    aggregate: saveImport(playlist, tracks)
+    playlist: { ...playlist, ...saveImport(playlist, tracks) },
+    preview: tracks.slice(0, 3)
   } as const
 }

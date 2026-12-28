@@ -1,4 +1,5 @@
 import { ComponentType, type UsingClient } from 'seyfert'
+import { showQueue } from '../commands/queue/queue.ts'
 import type { Translations } from '../shared/i18n.ts'
 import {
   type ControlInteraction,
@@ -133,6 +134,22 @@ async function runPlaylistControl(
   }
 
   switch (control.action) {
+    case 'queue': {
+      const player =
+        interaction.guildId && client.aqua.players.get(interaction.guildId)
+
+      if (!player || player.destroyed) {
+        return t.queue.noActivePlayerFound
+      }
+
+      const voice = await getMemberVoiceState(interaction)
+
+      if (!voice?.channelId || voice.channelId !== player.voiceChannel) {
+        return t.errors.sameVoice
+      }
+
+      return showQueue(interaction, player, t)
+    }
     case 'browse':
       return displayPage(
         interaction,

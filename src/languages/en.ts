@@ -303,6 +303,11 @@ export default {
       shuffle: 'Shuffle'
     },
     delete: {
+      deletePrompt: 'Delete **{name}**?',
+      deleteWarning: 'This permanently removes the playlist and its tracks.',
+      exportFirst: 'Export first',
+      confirmDelete: 'Delete',
+      cancel: 'Cancel',
       deleted: 'Playlist Deleted',
       deletedDesc: 'Successfully deleted playlist "{name}"'
     },
@@ -320,6 +325,8 @@ export default {
       mode: 'Mode',
       shuffled: 'Shuffled',
       sequential: 'Sequential',
+      playingIn: 'Playing in {channel}',
+      viewQueue: 'View Queue',
       playFailed: 'Play Failed',
       playFailedDesc: 'Could not play playlist. Please try again later.'
     },

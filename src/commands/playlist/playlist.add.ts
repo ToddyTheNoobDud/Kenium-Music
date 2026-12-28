@@ -1,5 +1,4 @@
 import {
-  ButtonStyle,
   type CommandContext,
   createStringOption,
   Declare,
@@ -16,15 +15,9 @@ import {
   suggestPlaylists,
   suggestTracks
 } from '../../playlists/autocomplete.ts'
-import {
-  createButtons,
-  createEmbed,
-  editError,
-  writeError
-} from '../../playlists/embed.ts'
-import { ICONS, LIMITS } from '../../shared/constants.ts'
+import { editError, writeError } from '../../playlists/embed.ts'
+import { playlistAdded } from '../../playlists/page.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
-import { formatDuration } from '../../shared/format.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
 import { findPlaylist } from '../../storage/db.ts'
@@ -94,60 +87,7 @@ class AddCommandBase extends SubCommand {
         return nothingAdded()
       }
 
-      const { primary, aggregate, count } = result
-
-      const embed = createEmbed(
-        'success',
-        count > 1 ? translations.tracksAdded : translations.trackAdded,
-        null,
-        [
-          {
-            name: `${ICONS.music} ${count > 1 ? lang.playlist.tracks : translations.track}`,
-            value:
-              count > 1
-                ? `**${primary.title}** (+${count - 1})`
-                : `**${primary.title}**`,
-            inline: false
-          },
-          {
-            name: `${ICONS.artist} ${lang.playlist.artist}`,
-            value: primary.author,
-            inline: true
-          },
-          {
-            name: `${ICONS.source} ${lang.playlist.source}`,
-            value: primary.source,
-            inline: true
-          },
-          {
-            name: `${ICONS.tracks} ${translations.added}`,
-            value: String(count),
-            inline: true
-          },
-          {
-            name: `${ICONS.playlist} ${translations.total}`,
-            value: `${aggregate.trackCount}/${LIMITS.MAX_TRACKS}`,
-            inline: true
-          },
-          {
-            name: `${ICONS.duration} ${lang.player.duration}`,
-            value: formatDuration(aggregate.totalDuration),
-            inline: true
-          }
-        ],
-        ctx.client.me?.avatarURL()
-      )
-
-      const buttons = createButtons([
-        {
-          id: `play_playlist_${playlistName}_${userId}`,
-          label: translations.playNow,
-          emoji: ICONS.play,
-          style: ButtonStyle.Success
-        }
-      ])
-
-      return ctx.editOrReply({ embeds: [embed], components: [buttons] })
+      return ctx.editOrReply(await playlistAdded(playlistDb, result, lang))
     } catch (err) {
       console.error('Failed to add playlist tracks:', err)
 

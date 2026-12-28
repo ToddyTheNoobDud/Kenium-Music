@@ -1,5 +1,4 @@
 import {
-  AttachmentBuilder,
   type CommandContext,
   createStringOption,
   Declare,
@@ -9,11 +8,10 @@ import {
 } from 'seyfert'
 import English from '../../languages/en.ts'
 import { suggestPlaylists } from '../../playlists/autocomplete.ts'
-import { playlistEmbed } from '../../playlists/embed.ts'
-import { playlistTracksToKeniumText } from '../../playlists/format.ts'
+import { missingPlaylist, playlistExport } from '../../playlists/export.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
-import { findPlaylist, getPlaylistTracks } from '../../storage/db.ts'
+import { findPlaylist } from '../../storage/db.ts'
 
 const options = {
   name: createStringOption({
@@ -26,37 +24,13 @@ const options = {
 
 class ExportCommandBase extends SubCommand {
   async run(ctx: CommandContext<typeof options>) {
-    const { name: playlistName } = ctx.options
-    const userId = ctx.author.id
-    const t = getContextTranslations(ctx).playlist
+    const { name } = ctx.options
+    const t = getContextTranslations(ctx)
+    const playlist = findPlaylist(ctx.author.id, name)
 
-    const playlist = findPlaylist(userId, playlistName)
-
-    if (!playlist) {
-      return ctx.write({
-        embeds: [
-          playlistEmbed(
-            'error',
-            t.notFound,
-            t.notFoundDesc.replace('{name}', playlistName),
-            [],
-            ctx.client.me?.avatarURL()
-          )
-        ],
-        flags: 64
-      })
-    }
-
-    const tracks = getPlaylistTracks(playlist.id)
-    const randomId = Math.random().toString(36).substring(2, 10).toUpperCase()
-    const content = playlistTracksToKeniumText(playlistName, tracks, randomId)
-    const fileName = `${playlistName}.txt`
-    const buffer = Buffer.from(content, 'utf-8')
-    const attachment = new AttachmentBuilder()
-      .setFile('buffer', buffer)
-      .setName(fileName)
-
-    await ctx.write({ files: [attachment], flags: 64 })
+    return ctx.write(
+      playlist ? playlistExport(t, playlist) : missingPlaylist(t, name)
+    )
   }
 }
 

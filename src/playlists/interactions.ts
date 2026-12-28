@@ -6,6 +6,7 @@ export interface PlaylistPlaybackControl {
 }
 
 export type PlaylistControl =
+  | { kind: 'playlist'; action: 'queue'; userId: string }
   | {
       kind: 'playlist'
       action: 'browse'
@@ -55,6 +56,15 @@ export function classifyInteractionId(customId: string): Control {
 
   const idParts = customId.split(':')
   const [prefix, action, owner, playlistId, page] = idParts
+
+  if (
+    prefix === 'playlist' &&
+    action === 'queue' &&
+    owner &&
+    idParts.length === 3
+  ) {
+    return { kind: 'playlist', action, userId: owner }
+  }
 
   if (
     prefix === 'playlist' &&

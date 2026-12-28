@@ -26,6 +26,7 @@ export interface QueueLike<T = TrackLike> {
 }
 
 interface TrackInfoLike {
+  isStream?: boolean
   title?: string
   author?: string
   length?: number
@@ -35,6 +36,7 @@ interface TrackInfoLike {
 }
 
 export interface TrackLike {
+  isStream?: boolean
   pluginInfo?: Record<string, unknown>
   identifier?: string
   sourceName?: string

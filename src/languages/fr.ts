@@ -312,6 +312,12 @@ export default {
       shuffle: 'Mélanger'
     },
     delete: {
+      deletePrompt: 'Supprimer **{name}** ?',
+      deleteWarning:
+        'La playlist et ses pistes seront définitivement supprimées.',
+      exportFirst: 'Exporter d’abord',
+      confirmDelete: 'Supprimer',
+      cancel: 'Annuler',
       deleted: 'Playlist Supprimée',
       deletedDesc: 'Playlist "{name}" supprimée avec succès'
     },
@@ -329,6 +335,8 @@ export default {
       mode: 'Mode',
       shuffled: 'Mélangée',
       sequential: 'Séquentiel',
+      playingIn: 'Lecture dans {channel}',
+      viewQueue: 'Voir la file',
       playFailed: 'Lecture Échouée',
       playFailedDesc:
         'Impossible de jouer la playlist. Veuillez réessayer plus tard.'

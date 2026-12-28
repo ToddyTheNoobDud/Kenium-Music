@@ -304,6 +304,12 @@ export default {
       shuffle: 'Karıştır'
     },
     delete: {
+      deletePrompt: '**{name}** silinsin mi?',
+      deleteWarning:
+        'Oynatma listesi ve içindeki parçalar kalıcı olarak silinecek.',
+      exportFirst: 'Önce dışa aktar',
+      confirmDelete: 'Sil',
+      cancel: 'İptal',
       deleted: 'Oynatma Listesi Silindi',
       deletedDesc: '"{name}" oynatma listesi başarıyla silindi'
     },
@@ -321,6 +327,8 @@ export default {
       mode: 'Mod',
       shuffled: 'Karıştırılmış',
       sequential: 'Sıralı',
+      playingIn: '{channel} kanalında çalıyor',
+      viewQueue: 'Sırayı göster',
       playFailed: 'Çalma Başarısız',
       playFailedDesc:
         'Oynatma listesi çalınamadı. Lütfen daha sonra tekrar dene.'

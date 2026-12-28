@@ -307,6 +307,11 @@ export default {
       shuffle: 'Embaralhar'
     },
     delete: {
+      deletePrompt: 'Excluir **{name}**?',
+      deleteWarning: 'Isso exclui permanentemente a playlist e suas músicas.',
+      exportFirst: 'Exportar primeiro',
+      confirmDelete: 'Excluir',
+      cancel: 'Cancelar',
       deleted: 'Playlist Deletada',
       deletedDesc: 'Playlist "{name}" deletada com sucesso'
     },
@@ -324,6 +329,8 @@ export default {
       mode: 'Modo',
       shuffled: 'Embaralhada',
       sequential: 'Sequencial',
+      playingIn: 'Tocando em {channel}',
+      viewQueue: 'Ver fila',
       playFailed: 'Falha ao Tocar',
       playFailedDesc:
         'Não foi possível tocar a playlist. Tente novamente mais tarde.'

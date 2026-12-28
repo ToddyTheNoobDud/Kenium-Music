@@ -300,6 +300,11 @@ export default {
       shuffle: 'फेंटें'
     },
     delete: {
+      deletePrompt: '**{name}** हटाएँ?',
+      deleteWarning: 'प्लेलिस्ट और उसके ट्रैक हमेशा के लिए हट जाएँगे।',
+      exportFirst: 'पहले एक्सपोर्ट करें',
+      confirmDelete: 'हटाएँ',
+      cancel: 'रद्द करें',
       deleted: 'प्लेलिस्ट हटाई गई',
       deletedDesc: 'प्लेलिस्ट "{name}" सफलतापूर्वक हटाई गई'
     },
@@ -317,6 +322,8 @@ export default {
       mode: 'मोड',
       shuffled: 'फेंटा गया',
       sequential: 'क्रमिक',
+      playingIn: '{channel} में चल रहा है',
+      viewQueue: 'कतार देखें',
       playFailed: 'बजाना विफल',
       playFailedDesc: 'प्लेलिस्ट नहीं बजा सके। कृपया बाद में पुनः प्रयास करें।'
     },
