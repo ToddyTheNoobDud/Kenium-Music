@@ -3,6 +3,8 @@ import {
   Button,
   ButtonStyle,
   Container,
+  MediaGallery,
+  MediaGalleryItem,
   Section,
   Separator,
   Spacing,
@@ -12,8 +14,6 @@ import {
 
 import type { Translations } from '../shared/i18n.ts'
 
-const ACCENT_COLOR = '#100e09'
-const ERROR_COLOR = '#e74c3c'
 export type LyricLine = {
   line: string
   timestamp?: number
@@ -23,25 +23,27 @@ export type LyricLine = {
 const divider = () => new Separator().setDivider(true).setSpacing(Spacing.Small)
 export const cleanLyricText = (text: string) => text.replace(/\s+/g, ' ').trim()
 export const errorContainer = (msg: string, t: Translations) =>
-  new Container()
-    .setColor(ERROR_COLOR)
-    .addComponents(
-      new TextDisplay().setContent(`## [X] ${t.karaoke.error}`),
-      divider(),
-      new TextDisplay().setContent(msg)
-    )
+  new Container().addComponents(
+    new TextDisplay().setContent(`### ${t.karaoke.label}\n${msg}`)
+  )
 
-export const endedContainer = (
-  reason: 'stopped' | 'finished' | 'error' | 'changed',
-  t: Translations
-) =>
-  new Container()
-    .setColor(ERROR_COLOR)
-    .addComponents(
-      new TextDisplay().setContent(`## ${t.karaoke.sessionEnded}`),
-      divider(),
-      new TextDisplay().setContent(t.karaoke[reason])
-    )
+export type KaraokeEnd = 'finished' | 'error' | 'changed' | { stoppedBy: string }
+
+export function endedContainer(details: KaraokeDetails, reason: KaraokeEnd) {
+  const { karaoke } = details.t
+  const status =
+    typeof reason === 'object'
+      ? karaoke.stopped.replace('{user}', `<@${reason.stoppedBy}>`)
+      : reason === 'error'
+        ? karaoke.sessionEnded
+        : `${karaoke.sessionEnded} · ${karaoke[reason]}`
+
+  return new Container().addComponents(
+    songHeader(details),
+    divider(),
+    new TextDisplay().setContent(status)
+  )
+}
 
 const viewportLine = (line: LyricLine, kind: 'past' | 'current' | 'next') => {
   const t = cleanLyricText(line.line) || '...'
@@ -71,13 +73,13 @@ function viewport(t: Translations, lines: LyricLine[], lineIndex: number) {
   const parts: string[] = []
 
   if (past) {
-    parts.push(viewportLine(past, 'past'), '')
+    parts.push(viewportLine(past, 'past'))
   }
 
   parts.push(viewportLine(currentLine, 'current'))
 
   if (next) {
-    parts.push('', `-# ${t.common.next}`, viewportLine(next, 'next'))
+    parts.push('', viewportLine(next, 'next'))
   } else if (lineIndex === lines.length - 1) {
     parts.push('', `-# ${t.karaoke.final}`)
   }
@@ -89,8 +91,25 @@ export type KaraokeDetails = {
   t: Translations
   artist: string
   artworkUrl?: string
+  bannerUrl?: string
   title: string
   uri?: string
+}
+
+function songHeader(
+  { t, title, artist, artworkUrl, uri }: KaraokeDetails,
+  stop?: Button
+) {
+  const linked = uri ? `[${title}](${uri})` : title
+  const text = new TextDisplay().setContent(
+    `### ${linked}\n-# ${artist || t.common.unknown} · ${t.karaoke.label}`
+  )
+
+  const accessory = stop ?? (artworkUrl && new Thumbnail().setMedia(artworkUrl))
+
+  return accessory
+    ? new Section().addComponents(text).setAccessory(accessory)
+    : text
 }
 
 export const karaokeContainer = (
@@ -104,41 +123,29 @@ export const karaokeContainer = (
     .setLabel(t.karaoke.stop)
     .setStyle(ButtonStyle.Secondary)
 
-  const linked = details.uri
-    ? `[${details.title}](${details.uri})`
-    : details.title
-  const headerText = `## KARAOKE\n**${linked}**\n-# ${details.artist || t.common.unknown}  •  ${t.lyrics.syncedLyrics}`
-  const header = details.artworkUrl
-    ? new Section()
-        .addComponents(new TextDisplay().setContent(headerText))
-        .setAccessory(new Thumbnail().setMedia(details.artworkUrl))
-    : new TextDisplay().setContent(headerText)
-
-  if (!lines.length) {
-    return new Container()
-      .setColor(ACCENT_COLOR)
-      .addComponents(
-        header,
-        divider(),
-        new TextDisplay().setContent(t.karaoke.noLyricsAvailable)
-      )
-  }
-
-  const content = viewport(t, lines, lineIndex)
-
-  if (content === null) {
-    return new Container()
-      .setColor(ACCENT_COLOR)
-      .addComponents(new TextDisplay().setContent('...'))
-  }
-
-  return new Container()
-    .setColor(ACCENT_COLOR)
-    .addComponents(
-      header,
+  const content = lines.length
+    ? viewport(t, lines, lineIndex) ?? '...'
+    : t.karaoke.noLyricsAvailable
+  if (details.bannerUrl && lines.length) {
+    return new Container().addComponents(
+      new MediaGallery().addItems(
+        new MediaGalleryItem().setMedia(details.bannerUrl)
+      ),
+      songHeader(details, stop),
       divider(),
-      new TextDisplay().setContent(content),
-      divider(),
-      new ActionRow().addComponents(stop)
+      new TextDisplay().setContent(content)
     )
+  }
+
+  const card = new Container().addComponents(
+    songHeader(details),
+    divider(),
+    new TextDisplay().setContent(content)
+  )
+
+  if (lines.length) {
+    card.addComponents(divider(), new ActionRow().addComponents(stop))
+  }
+
+  return card
 }

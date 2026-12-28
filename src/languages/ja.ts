@@ -193,18 +193,18 @@ export default {
     generated: 'TTSメッセージを生成しました'
   },
   karaoke: {
-    error: 'カラオケエラー',
+    label: 'カラオケ',
     sessionEnded: 'カラオケセッションが終了しました',
     noActivePlayer: 'アクティブなプレイヤーが見つかりません',
     sessionAlreadyActive:
-      'このサーバーでは既にアクティブなカラオケセッションがあります。終了するまで待つか、現在のセッションを停止するためにコマンドを再度使用してください。',
+      'カラオケはすでに進行中です。新しく始める前に現在のセッションを終了してください。',
     noLyricsAvailable:
       '同期された歌詞が利用できません。別の曲を試してください。',
     stop: '停止',
     final: '最後の行',
     changed: '曲が変わりました',
     finished: '曲が終了しました',
-    stopped: 'ユーザーがセッションを停止しました。'
+    stopped: '{user} がカラオケを終了しました。'
   },
   roulette: {
     playingRandom: '🎲 ランダムなトラックを再生中: **{title}** - **{author}**',

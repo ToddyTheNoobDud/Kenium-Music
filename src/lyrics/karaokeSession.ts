@@ -12,6 +12,7 @@ import { authorizeVoiceControl } from '../voice/authorization.ts'
 import {
   endedContainer,
   type KaraokeDetails,
+  type KaraokeEnd,
   karaokeContainer,
   type LyricLine
 } from './karaokeView.ts'
@@ -139,7 +140,7 @@ async function refreshSession(
 
 export async function cleanupKaraokeSession(
   guildId: string,
-  reason: 'stopped' | 'finished' | 'error' | 'changed' = 'error'
+  reason: KaraokeEnd = 'error'
 ) {
   const session = sessions.get(guildId)
 
@@ -153,7 +154,9 @@ export async function cleanupKaraokeSession(
   await session.pendingEdit?.catch(() => null)
   await session.message
     .edit({
-      components: [endedContainer(reason, session.details.t)],
+      components: [endedContainer(session.details, reason)],
+      attachments: [],
+      allowed_mentions: { parse: [] },
       flags: MessageFlags.IsComponentsV2
     })
     .catch(() => null)
@@ -202,11 +205,10 @@ function stopCollector(
         return
       }
 
-      await cleanupKaraokeSession(guildId, 'stopped')
-      await interaction.write({
-        content: `${t.karaoke.sessionEnded} · <@${interaction.user.id}>`,
-        flags: 64
-      })
+      await Promise.all([
+        interaction.deferUpdate(),
+        cleanupKaraokeSession(guildId, { stoppedBy: interaction.user.id })
+      ])
     }
   )
 

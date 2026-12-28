@@ -190,17 +190,17 @@ export default {
     generated: 'Generated TTS message'
   },
   karaoke: {
-    error: 'Karaoke Error',
+    label: 'Karaoke',
     sessionEnded: 'Karaoke session ended',
     noActivePlayer: 'No active player found',
     sessionAlreadyActive:
-      'There is already an active karaoke session in this server. Please wait for it to finish or use the command again to stop the current session.',
+      'Karaoke is already running. Use Stop on the current session before starting another.',
     noLyricsAvailable: 'No synced lyrics available. Try a different song.',
     stop: 'Stop',
     final: 'Final line',
     changed: 'Track changed.',
     finished: 'Track finished.',
-    stopped: 'Session stopped by a user.'
+    stopped: 'Stopped by {user}'
   },
   roulette: {
     playingRandom: '🎲 Playing random track: **{title}** by **{author}**',

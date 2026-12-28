@@ -191,18 +191,18 @@ export default {
     generated: 'TTS mesajı oluşturuldu'
   },
   karaoke: {
-    error: 'Karaoke Hatası',
+    label: 'Karaoke',
     sessionEnded: 'Karaoke oturumu sona erdi',
     noActivePlayer: 'Aktif oynatıcı bulunamadı',
     sessionAlreadyActive:
-      'Bu sunucuda zaten aktif bir karaoke oturumu var. Bitmesini bekleyin veya mevcut oturumu durdurmak için komutu tekrar kullanın.',
+      'Karaoke zaten devam ediyor. Yeni bir oturum başlatmadan önce mevcut oturumu durdurun.',
     noLyricsAvailable:
       'Senkronize şarkı sözü mevcut değil. Farklı bir şarkı deneyin.',
     stop: 'Durdur',
     final: 'Son satır',
     changed: 'Parça değişti',
     finished: 'Parça bitti',
-    stopped: 'Oturumu bir kullanıcı durdurdu.'
+    stopped: '{user} karaokeyi durdurdu.'
   },
   roulette: {
     playingRandom: '🎲 Rastgele parça oynatılıyor: **{title}** - **{author}**',

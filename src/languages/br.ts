@@ -193,18 +193,18 @@ export default {
     generated: 'Mensagem TTS gerada'
   },
   karaoke: {
-    error: 'Erro no Karaoke',
+    label: 'Karaokê',
     sessionEnded: 'Sessão de karaoke encerrada',
     noActivePlayer: 'Nenhum reprodutor ativo encontrado',
     sessionAlreadyActive:
-      'Já existe uma sessão de karaoke ativa neste servidor. Aguarde ela terminar ou use o comando novamente para parar a sessão atual.',
+      'Já tem um karaokê em andamento. Encerre a sessão atual antes de iniciar outra.',
     noLyricsAvailable:
       'Nenhuma letra sincronizada disponível. Tente uma música diferente.',
     stop: 'Parar',
     final: 'Último verso',
     changed: 'A faixa mudou',
     finished: 'A faixa terminou',
-    stopped: 'Sessão encerrada por um usuário.'
+    stopped: 'Karaokê encerrado por {user}'
   },
   roulette: {
     playingRandom: '🎲 Tocando música aleatória: **{title}** por **{author}**',

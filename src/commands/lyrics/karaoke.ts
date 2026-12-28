@@ -26,6 +26,7 @@ import {
   buildLyricsQueryFromHints,
   extractLyricsSearchHints
 } from '../../lyrics/trackMatching.ts'
+import { resolveBanner } from '../../playback/nowPlaying.ts'
 import { defineCommand } from '../../shared/defineCommand.ts'
 import { getContextTranslations } from '../../shared/i18n.ts'
 import { safeDefer } from '../../shared/interactions.ts'
@@ -62,6 +63,7 @@ class KaraokeCommand extends Command {
       const message = await ctx.editOrReply(
         {
           components: [errorContainer(text, t)],
+          attachments: [],
           flags: MessageFlags.IsComponentsV2
         },
         true
@@ -107,8 +109,16 @@ class KaraokeCommand extends Command {
       return sendError(t.karaoke.noLyricsAvailable)
     }
 
+    const { url, file } = await resolveBanner(player, track)
+    const bannerError = startError()
+
+    if (bannerError) {
+      return sendError(bannerError)
+    }
+
     const details = {
       t,
+      bannerUrl: url,
       title: result.track?.title || track.title || 'Karaoke',
       artist: result.track?.author || track.author || t.common.unknown,
       artworkUrl:
@@ -127,6 +137,7 @@ class KaraokeCommand extends Command {
     const message = await ctx.editOrReply(
       {
         components: [karaokeContainer(details, result.lines, lineIndex)],
+        ...(file && { files: [file] }),
         flags: MessageFlags.IsComponentsV2
       },
       true
@@ -140,6 +151,12 @@ class KaraokeCommand extends Command {
 
     if (replyError) {
       return sendError(replyError)
+    }
+
+    if (file) {
+      details.bannerUrl = message.attachments?.find(
+        (item) => item.filename === file.data.filename
+      )?.url ?? url
     }
 
     await startKaraokeSession(ctx.client, guildId, {

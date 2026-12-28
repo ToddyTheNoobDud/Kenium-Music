@@ -177,17 +177,27 @@ function existingBanner(player: CardOwner, track: TrackLike) {
   }
 }
 
-export async function startCard(
+export async function resolveBanner(
   player: Partial<PlayerLike>,
   track: TrackLike,
-  client: CardClient,
-  controls = true
+  controls = false
 ) {
   const existing = existingBanner(player, track)
   const file = existing
     ? undefined
     : await getBanner(track, controls ? player : undefined)
   const url = file ? `attachment://${file.data.filename}` : (existing ?? '')
+
+  return { url, file }
+}
+
+export async function startCard(
+  player: Partial<PlayerLike>,
+  track: TrackLike,
+  client: CardClient,
+  controls = true
+) {
+  const { url, file } = await resolveBanner(player, track, controls)
   const body = {
     components: [createNowPlayingEmbed(player, track, client, controls, url)],
     flags: controls ? NOW_PLAYING_FLAGS : MessageFlags.IsComponentsV2,
