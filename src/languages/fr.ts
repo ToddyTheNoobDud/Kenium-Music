@@ -95,10 +95,21 @@ export default {
     previousPlayed: 'Lecture de la chanson précédente',
     previousAdded: 'Chanson précédente ajoutée',
     removedSong: 'Chanson supprimée',
-    seeked: 'Position recherchée dans la chanson',
     fileAdded: 'Ajouté à la file',
     noTrackFound: 'Aucune piste trouvée',
     autoplay: 'lectureauto'
+  },
+  seek: {
+    time: 'Position : 90, 1:30, 1h20m, +15, -30s ou 50%',
+    invalid:
+      'Indiquez une position avant {end}, par exemple 0:00, +10s ou 50%.',
+    unavailable: 'Vous ne pouvez pas changer la position dans ce morceau.',
+    changed: 'Le morceau a changé. Relancez /seek.',
+    forward: 'Avancer de {time}',
+    back: 'Reculer de {time}',
+    skipped: 'Avance de {time}',
+    rewound: 'Retour de {time}',
+    failed: 'Impossible de changer la position. Réessayez.'
   },
   mode247: {
     title: 'Mode 24/7',
@@ -394,7 +405,6 @@ export default {
     song: 'Titre du morceau',
     filter: 'Filtre audio',
     file: 'Fichier',
-    seconds: 'Position en secondes',
     text: 'Texte à lire à voix haute',
     playlist: 'Nom de la playlist',
     tracks: 'Titres ou URL séparés par des virgules ou sauts de ligne',

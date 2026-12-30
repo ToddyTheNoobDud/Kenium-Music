@@ -12,6 +12,7 @@ import {
 } from 'seyfert'
 import English from '../languages/en.ts'
 import { MUSIC_PLATFORMS, PLAYBACK_E } from '../shared/emojis.ts'
+import { formatDuration } from '../shared/format.ts'
 import type { PlayerLike, QueueLike, TrackLike } from '../shared/helperTypes.ts'
 import { getContextLanguage } from '../shared/i18n.ts'
 import { bannerName, cancelBanners, getBanner } from './preview.ts'
@@ -344,18 +345,12 @@ type NowPlayingUIOptions = {
   artworkUrl?: string
 }
 
-function formatTime(ms: number) {
-  const seconds = Math.floor(ms / 1000)
-
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
-function playbackProgress(options: NowPlayingUIOptions) {
+export function playbackProgress(options: NowPlayingUIOptions) {
   const { position = 0, length = 0 } = options
   const elapsed = Math.max(0, position)
 
   if (length <= 0 || !Number.isFinite(length)) {
-    return `\`${formatTime(elapsed)}\``
+    return `\`${formatDuration(elapsed)}\``
   }
 
   const played = Math.min(elapsed, length)
@@ -363,7 +358,7 @@ function playbackProgress(options: NowPlayingUIOptions) {
   const filled = Math.round((steps * played) / length)
   const bar = `${'━'.repeat(filled)}●${'─'.repeat(steps - filled)}`
 
-  return `\`${formatTime(played)}\` ${bar} \`${formatTime(length)}\``
+  return `\`${formatDuration(played)}\` ${bar} \`${formatDuration(length)}\``
 }
 
 function platformLink(uri?: string | null) {

@@ -22,6 +22,15 @@ class skipCmds extends Command {
         return
       }
 
+      if (!player.current) {
+        return await ctx.editOrReply({
+          embeds: [
+            new Embed().setDescription(t.player.noTrack).setColor(0x100e09)
+          ],
+          flags: 64
+        })
+      }
+
       await player.stop()
 
       await ctx.editOrReply({

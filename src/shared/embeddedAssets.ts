@@ -7,8 +7,8 @@ import reclining from '../../assets/playlist-reclining.png' with {
 }
 
 export {
+  add as 'playlist-add',
   kenium,
   playlist,
-  add as 'playlist-add',
   reclining as 'playlist-reclining'
 }

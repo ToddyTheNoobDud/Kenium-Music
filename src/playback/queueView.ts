@@ -182,7 +182,9 @@ export function queueView(
     for (let index = startsAt ? 0 : start; index < end; index++) {
       const track = tracks[index]
 
-      if (!track) break
+      if (!track) {
+        break
+      }
 
       if (index >= start) {
         components.push(trackRow(track, t, { number: index + 1, startsAt }))

@@ -93,10 +93,20 @@ export default {
     previousPlayed: 'Önceki şarkı çalıyor',
     previousAdded: 'Önceki şarkı kuyruğa eklendi',
     removedSong: 'Şarkı kaldırıldı',
-    seeked: 'Şarkıda ilerlendi',
     fileAdded: 'Kuyruğa eklendi',
     noTrackFound: 'Parça bulunamadı',
     autoplay: 'otomatikçal'
+  },
+  seek: {
+    time: 'Konum: 90, 1:30, 1h20m, +15, -30s veya 50%',
+    invalid: '{end} öncesinde bir konum girin. Örneğin: 0:00, +10s veya 50%.',
+    unavailable: 'Bu parçada konumu değiştiremezsiniz.',
+    changed: 'Parça değişti. /seek komutunu tekrar çalıştırın.',
+    forward: '{time} ileri',
+    back: '{time} geri',
+    skipped: '{time} ileri alındı',
+    rewound: '{time} geri alındı',
+    failed: 'Konum değiştirilemedi. Tekrar deneyin.'
   },
   mode247: {
     title: '24/7 Modu',
@@ -385,7 +395,6 @@ export default {
     song: 'Şarkı adı',
     filter: 'Ses filtresi',
     file: 'Dosya',
-    seconds: 'Saniye olarak konum',
     text: 'Okunacak metin',
     playlist: 'Liste adı',
     tracks: 'Virgül veya satırla ayrılan adlar veya URL’ler',

@@ -95,10 +95,20 @@ export default {
     previousPlayed: '前の曲を再生中',
     previousAdded: '前の曲を追加しました',
     removedSong: '曲を削除しました',
-    seeked: '曲をシークしました',
     fileAdded: 'キューに追加しました',
     noTrackFound: 'トラックが見つかりません',
     autoplay: '自動再生'
+  },
+  seek: {
+    time: '再生位置：90、1:30、1h20m、+15、-30s または 50%',
+    invalid: '{end} より前の位置を入力してください。例：0:00、+10s、50%',
+    unavailable: 'この曲では再生位置を変更できません。',
+    changed: '曲が変わりました。もう一度 /seek を実行してください。',
+    forward: '{time}進む',
+    back: '{time}戻る',
+    skipped: '{time}進めました',
+    rewound: '{time}戻しました',
+    failed: '再生位置を変更できませんでした。もう一度お試しください。'
   },
   mode247: {
     title: '24/7モード',
@@ -389,7 +399,6 @@ export default {
     song: '曲名',
     filter: '音声フィルター',
     file: 'ファイル',
-    seconds: '再生位置（秒）',
     text: '読み上げるテキスト',
     playlist: 'プレイリスト名',
     tracks: '曲名またはURL（カンマか改行で区切る）',

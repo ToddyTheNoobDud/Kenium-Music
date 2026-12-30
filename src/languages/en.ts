@@ -90,10 +90,20 @@ export default {
     previousPlayed: 'Playing the previous song',
     previousAdded: 'Added the previous song to the queue',
     removedSong: 'Removed the song',
-    seeked: 'Seeked the song',
     fileAdded: 'Added to queue',
     noTrackFound: 'No track found',
     autoplay: 'autoplay'
+  },
+  seek: {
+    time: 'Position: 90, 1:30, 1h20m, +15, -30s or 50%',
+    invalid: 'Enter a position before {end}, e.g. 0:00, +10s or 50%.',
+    unavailable: 'You can’t seek in this track.',
+    changed: 'The track changed. Run /seek again.',
+    forward: 'Forward {time}',
+    back: 'Back {time}',
+    skipped: 'Skipped ahead {time}',
+    rewound: 'Rewound {time}',
+    failed: 'Could not change the position. Try again.'
   },
   mode247: {
     title: '24/7 Mode',
@@ -382,7 +392,6 @@ export default {
     song: 'Song title',
     filter: 'Audio filter',
     file: 'File',
-    seconds: 'Position in seconds',
     text: 'Text to read aloud',
     playlist: 'Playlist name',
     tracks: 'Track names or URLs separated by commas or newlines',

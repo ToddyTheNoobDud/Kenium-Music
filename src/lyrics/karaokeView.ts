@@ -27,7 +27,8 @@ export const errorContainer = (msg: string, t: Translations) =>
     new TextDisplay().setContent(`### ${t.karaoke.label}\n${msg}`)
   )
 
-export type KaraokeEnd = 'finished' | 'error' | 'changed' | { stoppedBy: string }
+export type KaraokeEnd =
+  'finished' | 'error' | 'changed' | { stoppedBy: string }
 
 export function endedContainer(details: KaraokeDetails, reason: KaraokeEnd) {
   const { karaoke } = details.t
@@ -124,7 +125,7 @@ export const karaokeContainer = (
     .setStyle(ButtonStyle.Secondary)
 
   const content = lines.length
-    ? viewport(t, lines, lineIndex) ?? '...'
+    ? (viewport(t, lines, lineIndex) ?? '...')
     : t.karaoke.noLyricsAvailable
   if (details.bannerUrl && lines.length) {
     return new Container().addComponents(

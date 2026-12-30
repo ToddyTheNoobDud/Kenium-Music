@@ -154,9 +154,10 @@ class KaraokeCommand extends Command {
     }
 
     if (file) {
-      details.bannerUrl = message.attachments?.find(
-        (item) => item.filename === file.data.filename
-      )?.url ?? url
+      details.bannerUrl =
+        message.attachments?.find(
+          (item) => item.filename === file.data.filename
+        )?.url ?? url
     }
 
     await startKaraokeSession(ctx.client, guildId, {

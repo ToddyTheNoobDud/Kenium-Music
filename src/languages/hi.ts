@@ -91,10 +91,20 @@ export default {
     previousPlayed: 'पिछला गाना बजाया',
     previousAdded: 'पिछला गाना जोड़ा',
     removedSong: 'गाना हटाया',
-    seeked: 'गाने में स्थिति बदली',
     fileAdded: 'कतार में जोड़ा',
     noTrackFound: 'कोई ट्रैक नहीं मिला',
     autoplay: 'ऑटोप्ले'
+  },
+  seek: {
+    time: 'स्थिति: 90, 1:30, 1h20m, +15, -30s या 50%',
+    invalid: '{end} से पहले की स्थिति दर्ज करें, जैसे 0:00, +10s या 50%।',
+    unavailable: 'इस गाने में आप प्लेबैक की स्थिति नहीं बदल सकते।',
+    changed: 'गाना बदल गया है। /seek फिर से चलाएँ।',
+    forward: '{time} आगे',
+    back: '{time} पीछे',
+    skipped: '{time} आगे बढ़ाया',
+    rewound: '{time} पीछे किया',
+    failed: 'स्थिति नहीं बदली जा सकी। फिर से कोशिश करें।'
   },
   mode247: {
     title: '24/7 मोड',
@@ -378,7 +388,6 @@ export default {
     song: 'गाने का नाम',
     filter: 'ऑडियो फ़िल्टर',
     file: 'फ़ाइल',
-    seconds: 'सेकंड में स्थिति',
     text: 'बोलने के लिए पाठ',
     playlist: 'प्लेलिस्ट का नाम',
     tracks: 'नाम या URL को अल्पविराम या नई पंक्ति से अलग करें',
